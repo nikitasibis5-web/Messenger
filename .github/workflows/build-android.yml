@@ -49,6 +49,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Validate JavaScript
+        run: node --check enhancements.js && node --check native-bridge.js && node --check scripts/patch-android-manifest.js
+
       - name: Prepare web files
         run: npm run build:web
 
