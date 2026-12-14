@@ -381,8 +381,7 @@ a{color:var(--accent)}
 <div class="seg"><button class="seg-btn active" id="seg-login" onclick="setAuthMode('login')">Вход</button><button class="seg-btn" id="seg-reg" onclick="setAuthMode('reg')">Регистрация</button></div>
 <div class="phone-row"><select class="ctry country-select" id="a-cc"></select><input type="tel" id="a-phone" placeholder="Номер телефона" inputmode="numeric"></div>
 <input type="text" id="a-name" placeholder="Ваше имя" maxlength="20" style="display:none">
-<input type="password" id="a-pin" placeholder="PIN-код (4–8 цифр)" inputmode="numeric" maxlength="8">
-<input type="password" id="a-pin2" placeholder="Повторите PIN" inputmode="numeric" maxlength="8" style="display:none">
+
 <button class="btn-primary" id="a-go" onclick="authSubmit()">Войти</button>
 <button class="btn-secondary" onclick="openModal('modal-transfer-in')">У меня есть код переноса</button>
 <div class="auth-status" id="auth-status"></div>
@@ -659,90 +658,74 @@ const cs=await dbAll('chats');cs.forEach(c=>state.chats[c.id]=c);
 const prof=await kvGet('profile'),acc=await kvGet('account');
 if(prof&&prof.phone)Object.assign(state.profile,prof);
 if(acc&&acc.phone)state.account=acc;
-if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){await initApp();if(!state.account)setTimeout(()=>openModal('modal-setpin'),700);}
+if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){await initApp();}
 else document.getElementById('auth-screen').classList.add('active');}
 window.addEventListener('error',e=>{try{toast('Ошибка: '+(e.message||''),'error');}catch(_){}});
 
 function authMsg(m,cls){const el=document.getElementById('auth-status');el.className='auth-status'+(cls?' '+cls:'');el.innerText=m||'';}
 function setAuthMode(m){state.authMode=m;const reg=m==='reg';
 document.getElementById('seg-login').classList.toggle('active',!reg);document.getElementById('seg-reg').classList.toggle('active',reg);
-document.getElementById('a-name').style.display=reg?'block':'none';document.getElementById('a-pin2').style.display=reg?'block':'none';
+document.getElementById('a-name').style.display=reg?'block':'none';
 document.getElementById('a-go').innerText=reg?'Создать аккаунт':'Войти';authMsg('');}
-function readAuth(){return{phone:cleanPhone(document.getElementById('a-cc').value+document.getElementById('a-phone').value),name:document.getElementById('a-name').value.trim(),pin:document.getElementById('a-pin').value.trim(),pin2:document.getElementById('a-pin2').value.trim()};}
+function readAuth(){return{phone:cleanPhone(document.getElementById('a-cc').value+document.getElementById('a-phone').value),name:document.getElementById('a-name').value.trim()};}
 async function authSubmit(){
 const f=readAuth(),btn=document.getElementById('a-go');
 if(f.phone.length<10)return authMsg('Введите полный номер (10+ цифр)','err');
-if(!/^\d{4,8}$/.test(f.pin))return authMsg('PIN — от 4 до 8 цифр','err');
 btn.disabled=true;
 try{
 if(state.authMode==='reg'){
-if(f.name.length<2){authMsg('Введите имя (2+ символа)','err');return;}
-if(f.pin!==f.pin2){authMsg('PIN-коды не совпадают','err');return;}
+if(f.name.length<2)return authMsg('Введите имя (2+ символа)','err');
 authMsg('Проверяем, свободен ли номер…');
 let exists=null;try{exists=await dirFind(f.phone);}catch(e){authMsg('Нет связи с сервером аккаунтов. Проверь интернет и попробуй снова.','err');return;}
 if(exists){authMsg('Этот номер уже зарегистрирован. Переключись на «Вход».','err');return;}
-const h=pinHash(f.phone,f.pin);
 authMsg('Создаём аккаунт в сети CyberForce…');
-let dirId=null;try{dirId=await dirPut(f.phone,{pin:h,n:f.name,b:'',xp:0,lv:1,th:'cyber',ts:Date.now()},null);}catch(e){}
+let dirId=null;try{dirId=await dirPut(f.phone,{pin:'',n:f.name,b:'',xp:0,lv:1,th:'cyber',ts:Date.now()},null);}catch(e){}
 await wipeStores();
 state.profile={phone:f.phone,name:f.name,avatar:'',bio:'',xp:0,level:1,role:f.phone===ADMIN_PHONE?'creator':'user',theme:'cyber'};
-state.account={phone:f.phone,pinHash:h,dirId:dirId,synced:!!dirId};
+state.account={phone:f.phone,pinHash:'',dirId:dirId,synced:!!dirId};
 saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);await initApp();
 toast(dirId?'Аккаунт создан и синхронизирован ☁️':'Аккаунт создан локально. Синхронизируй в настройках.',dirId?'success':'error',3600);
 }else{
 authMsg('Ищем аккаунт в сети CyberForce…');
 let rec=null,net=true;try{rec=await dirFind(f.phone);}catch(e){net=false;}
-const h=pinHash(f.phone,f.pin);
 if(rec){
-if(rec.pin!==h){authMsg('Неверный PIN-код','err');return;}
 if(state.profile.phone&&state.profile.phone!==f.phone)await wipeStores();
 const samePhone=state.profile.phone===f.phone;
 state.profile={phone:f.phone,name:rec.n||'Пользователь',bio:rec.b||'',avatar:samePhone?state.profile.avatar:'',xp:rec.xp||0,level:rec.lv||1,theme:rec.th||'cyber',role:f.phone===ADMIN_PHONE?'creator':'user'};
-state.account={phone:f.phone,pinHash:h,dirId:rec.id,synced:true};
-saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);await initApp();
-toast('С возвращением, '+state.profile.name+'!','success');
-}else if(net){
-if(state.account&&state.account.phone===f.phone&&state.account.pinHash===h){localStorage.removeItem(LOGGED_OUT);await initApp();toast('Офлайн-вход выполнен','success');}
-else authMsg('Аккаунт с таким номером не найден. Зарегистрируйся.','err');
-}else{
-if(state.account&&state.account.phone===f.phone&&state.account.pinHash===h){localStorage.removeItem(LOGGED_OUT);await initApp();toast('Офлайн-вход выполнен','success');}
+state.account={phone:f.phone,pinHash:'',dirId:rec.id,synced:true};
+saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);await initApp();toast('С возвращением, '+state.profile.name+'!','success');
+}else if(net&&state.profile.phone===f.phone){localStorage.removeItem(LOGGED_OUT);await initApp();toast('Вход выполнен','success');}
+else if(net)authMsg('Аккаунт с таким номером не найден. Зарегистрируйся.','err');
+else if(state.profile.phone===f.phone){localStorage.removeItem(LOGGED_OUT);await initApp();toast('Офлайн-вход выполнен','success');}
 else authMsg('Нет связи с сервером аккаунтов. Попробуй позже или используй код переноса.','err');
-}}}finally{btn.disabled=false;}}
-async function setupPin(){
-const p=document.getElementById('sp-pin').value.trim(),p2=document.getElementById('sp-pin2').value.trim();
-if(!/^\d{4,8}$/.test(p))return toast('PIN — от 4 до 8 цифр','error');
-if(p!==p2)return toast('PIN-коды не совпадают','error');
-const phone=cleanPhone(state.profile.phone);if(!phone)return;
-const h=pinHash(phone,p);
-try{const ex=await dirFind(phone);if(ex){state.account={phone,pinHash:ex.pin,dirId:ex.id,synced:true};saveAccount();updateAcctStatus();closeModal('modal-setpin');return toast('Номер уже в сети. Для входа используй свой PIN.','error',4000);}}catch(e){}
-state.account={phone,pinHash:h,dirId:null,synced:false};saveAccount();closeModal('modal-setpin');
-await syncAccount(true);}
+}}finally{btn.disabled=false;}}
+async function setupPin(){closeModal('modal-setpin');await syncAccount(true);}
 async function syncAccount(manual){
-if(!state.account||!state.account.phone){if(manual)openModal('modal-setpin');return;}
-try{const id=await dirPut(state.account.phone,{pin:state.account.pinHash,n:state.profile.name,b:state.profile.bio||'',xp:state.profile.xp||0,lv:state.profile.level||1,th:state.profile.theme||'cyber',ts:Date.now()},state.account.dirId);
+if(!state.account||!state.account.phone){if(manual)toast('Сначала войди в аккаунт','error');return;}
+try{const id=await dirPut(state.account.phone,{pin:'',n:state.profile.name,b:state.profile.bio||'',xp:state.profile.xp||0,lv:state.profile.level||1,th:state.profile.theme||'cyber',ts:Date.now()},state.account.dirId);
 state.account.dirId=id;state.account.synced=true;saveAccount();updateAcctStatus();if(manual)toast('Аккаунт синхронизирован ☁️','success');}
 catch(e){state.account.synced=false;saveAccount();updateAcctStatus();if(manual)toast('Нет связи с сервером аккаунтов. Попробуй позже.','error');}}
 function updateAcctStatus(){const el=document.getElementById('acct-status');if(!el)return;
-if(!state.account)el.innerText='Локальный аккаунт · PIN не задан';
+if(!state.account)el.innerText='Локальный аккаунт';
 else el.innerText=(state.account.synced&&state.account.dirId?'Синхронизирован ☁️ · вход из любого браузера':'Локальный аккаунт · нужна синхронизация');}
 function openTransferOut(){
-if(!state.account||!state.account.pinHash)return openModal('modal-setpin');
-const p=state.profile,code='CF12-'+b64enc(JSON.stringify({p:p.phone,h:state.account.pinHash,n:p.name,b:p.bio||'',x:p.xp||0,l:p.level||1,t:p.theme||'cyber'}));
+if(!state.account||!state.account.phone)return toast('Сначала войди в аккаунт','error');
+const p=state.profile,code='CF12-'+b64enc(JSON.stringify({p:p.phone,h:'',n:p.name,b:p.bio||'',x:p.xp||0,l:p.level||1,t:p.theme||'cyber'}));
 document.getElementById('transfer-out').value=code;openModal('modal-transfer-out');}
 async function restoreTransfer(){
 const raw=document.getElementById('transfer-code').value.trim();
 if(!raw.startsWith('CF12-'))return toast('Неверный формат кода','error');
 let d;try{d=JSON.parse(b64dec(raw.slice(5)));}catch(e){return toast('Код повреждён','error');}
-if(!d.p||!d.h)return toast('В коде нет данных аккаунта','error');
+if(!d.p)return toast('В коде нет данных аккаунта','error');
 if(state.profile.phone&&state.profile.phone!==d.p)await wipeStores();
 const same=state.profile.phone===d.p;
 state.profile={phone:d.p,name:d.n||'Пользователь',bio:d.b||'',avatar:same?state.profile.avatar:'',xp:d.x||0,level:d.l||1,theme:d.t||'cyber',role:d.p===ADMIN_PHONE?'creator':'user'};
-state.account={phone:d.p,pinHash:d.h,dirId:null,synced:false};
+state.account={phone:d.p,pinHash:'',dirId:null,synced:false};
 saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);
 closeModal('modal-transfer-in');document.getElementById('transfer-code').value='';
 await initApp();toast('Аккаунт перенесён ✅','success');syncAccount(false);}
 async function wipeStores(){for(const s of ['chats','messages','stories','scheduled','comments'])await dbClear(s);state.chats={};state.msgCache={};state.stories=[];state.scheduled=[];state.outbox=[];state.blocked=[];state.quests={};chatSig='';contactsSig='';saveBlocked();saveQuests();saveOutbox();}
-async function logout(){const ok=await confirmDlg('Выйти?','Данные останутся на устройстве. Аккаунт доступен по номеру и PIN в любом браузере.','Выйти',true);if(!ok)return;localStorage.setItem(LOGGED_OUT,'1');location.reload();}
+async function logout(){const ok=await confirmDlg('Выйти?','Данные останутся на устройстве. Для входа потребуется только номер телефона.','Выйти',true);if(!ok)return;localStorage.setItem(LOGGED_OUT,'1');location.reload();}
 
 let schedInterval=null,reconnectInterval=null;
 async function initApp(){document.getElementById('auth-screen').classList.remove('active');document.getElementById('app-screen').classList.add('active');
@@ -1306,7 +1289,7 @@ r.className='ripple';r.style.width=r.style.height=size+'px';r.style.left=(x-size
 document.addEventListener('keydown',e=>{
 if(e.key==='Enter'&&e.target.id==='msg-input'&&!e.shiftKey&&state.settings.enterSend){e.preventDefault();sendMsg();}
 if(e.key==='Enter'&&e.target.id==='cm-input'&&!e.shiftKey){e.preventDefault();submitComment();}
-if(e.key==='Enter'&&(e.target.id==='a-pin'||e.target.id==='a-pin2'||e.target.id==='a-phone')){e.preventDefault();authSubmit();}
+if(e.key==='Enter'&&e.target.id==='a-phone'){e.preventDefault();authSubmit();}
 if(e.key==='Enter'&&(e.target.id==='c-phone'||e.target.id==='m-phone')){e.preventDefault();checkContact(e.target.id.charAt(0));}
 if(e.key==='Escape'){closeEmojiPanel();if(state.selectMode)exitSelectMode();closeMsgSearch();}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.activeChat){const c=state.chats[state.activeChat];if(c&&!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){const a=state.msgCache[c.id]||[],ids=a.filter(m=>!m.out).slice(-100).map(m=>m.id);if(ids.length)sendToPeer(c.id,{type:'read',ids});c.unread=0;saveChat(c);renderChats();}}});
