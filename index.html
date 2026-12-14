@@ -550,7 +550,7 @@ a{color:var(--accent)}
 "use strict";
 const LOGGED_OUT='cf_logged_out',AI_ID='cyber_chat_ai',FAV_ID='favorites',NEWS_ID='channel_news',ADMIN_PHONE='79960712790';
 const COUNTRIES=[['7','🇷🇺 +7'],['375','🇧🇾 +375'],['380','🇺🇦 +380'],['1','🇺🇸 +1'],['44','🇬🇧 +44'],['49','🇩🇪 +49'],['33','🇫🇷 +33'],['86','🇨🇳 +86'],['81','🇯🇵 +81'],['82','🇰🇷 +82'],['91','🇮🇳 +91'],['55','🇧🇷 +55'],['61','🇦🇺 +61'],['972','🇮🇱 +972'],['90','🇹🇷 +90'],['48','🇵🇱 +48'],['77','🇰🇿 +77'],['998','🇺🇿 +998']];
-const API_URL='https://cyberforce-api-production.up.railway.app',DIR_NS='cf12:';
+const API_URL='https://cyberforce-shared-api-production.up.railway.app',DIR_NS='cf12:';
 const LEVEL_BONUSES={1:'Голосовые сообщения',2:'Файлы до 25 МБ',3:'Невидимые сообщения',4:'Отложенные сообщения',5:'Файлы до 50 МБ',6:'Кастомные темы',7:'Приоритетная поддержка',8:'Файлы до 100 МБ',9:'Эксклюзивный значок',10:'Анимированные эмодзи',11:'Создание опросов',12:'Закрепление',13:'Реакции',14:'Редактирование',15:'Файлы до 250 МБ',16:'Создание каналов',17:'Группы до 50 человек',18:'Отложенные до 24ч',19:'Невидимые до 5 мин',20:'Премиум статус',21:'Кастомный фон',22:'Эксклюзивные темы',23:'VIP поддержка',24:'Группы до 100',25:'Файлы до 500 МБ',26:'Каналы 1000+',27:'Менеджер',28:'Приоритет',29:'Легендарный',30:'ВСЁ'};
 const STORY_BGS=['linear-gradient(135deg,#6c5ce7,#00d2ff)','linear-gradient(135deg,#e91e63,#ff80ab)','linear-gradient(135deg,#2ecc71,#27ae60)','linear-gradient(135deg,#ff6b35,#ffa502)','linear-gradient(135deg,#0f2027,#2c5364)','linear-gradient(135deg,#c026d3,#f59e0b)'];
 const WALLPAPERS={default:{name:'Чистый',css:'none',size:''},aurora:{name:'Аврора',css:'radial-gradient(900px 500px at 10% -10%,rgba(108,92,231,.2),transparent 60%),radial-gradient(800px 500px at 110% 110%,rgba(0,210,255,.15),transparent 60%)',size:''},grid:{name:'Сетка',css:'linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px)',size:'26px 26px'},dots:{name:'Точки',css:'radial-gradient(rgba(255,255,255,.08) 1px,transparent 1px)',size:'20px 20px'},waves:{name:'Волны',css:'repeating-linear-gradient(45deg,rgba(108,92,231,.06) 0 12px,transparent 12px 26px)',size:''},sunset:{name:'Закат',css:'linear-gradient(160deg,rgba(255,107,53,.14),rgba(192,38,211,.14))',size:''}};
@@ -1126,9 +1126,12 @@ if(!(c.admins||[]).includes(me))return toast('Публиковать может 
 const text=document.getElementById('post-text').value.trim();if(!text&&!state.postPhoto)return toast('Добавьте текст или фото','error');
 const m={id:uid(),chatId:NEWS_ID,kind:state.postPhoto?'image':'text',content:state.postPhoto||'',text,author:state.profile.name,authorPhone:me,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};
 try{
-const r=await fetchT(API_URL+'/api/news',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({authorPhone:me,post:m})},20000);
+const {auth}=await getFirebasePhoneAuth();if(auth.authStateReady)await auth.authStateReady();
+const user=auth.currentUser;if(!user)return toast('Для публикации войди по SMS в аккаунт владельца канала.','error',4200);
+const token=await user.getIdToken();
+const r=await fetchT(API_URL+'/api/news',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({post:m})},20000);
 if(!r.ok)throw new Error('news_write_'+r.status);
-}catch(e){return toast('Не удалось опубликовать пост на сервере. Проверь интернет.','error',4200);}
+}catch(e){return toast('Не удалось опубликовать пост. Проверь SMS-вход владельца канала и интернет.','error',4200);}
 await ensureMessages(NEWS_ID);state.msgCache[NEWS_ID].push(m);saveMsg(m);touchLast(c,m);saveChat(c);appendMessage(m);scrollBottom();state.postPhoto='';closeModal('modal-post');renderChats();addXP(15);playSound('send');toast('Пост опубликован для всех пользователей','success');}
 async function openComments(postId){const c=state.chats[state.activeChat];if(!c)return;if(!c.commentsEnabled)return toast('Владелец отключил комментарии','error');
 const a=state.msgCache[c.id]||[],post=a.find(x=>x.id===postId);if(!post)return;state.activePost=postId;
