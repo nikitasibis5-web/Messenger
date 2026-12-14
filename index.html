@@ -391,7 +391,7 @@ a{color:var(--accent)}
 <input type="text" id="a-name" placeholder="Ваше имя" maxlength="20" style="display:none">
 
 <button class="btn-primary" id="a-go" onclick="authSubmit()">Войти</button>
-<button class="btn-secondary" onclick="openModal('modal-transfer-in')">У меня есть код переноса</button>
+
 <div class="auth-status" id="auth-status"></div>
 </div></div>
 
@@ -444,7 +444,7 @@ a{color:var(--accent)}
 <div class="tab-content" id="tab-3"><div class="chat-list">
 <div class="chat-item" onclick="openProfile()"><div class="avatar" id="settings-avatar">?</div><div class="chat-info"><div class="chat-name">Профиль</div><div class="chat-preview">Имя, аватар, статус</div></div></div>
 <div class="setting-row"><div class="s-ico">☁️</div><div class="s-info"><div class="s-name">Аккаунт</div><div class="s-desc" id="acct-status">Проверка…</div></div><button class="mini-btn" onclick="syncAccount(true)">Синхронизировать</button></div>
-<div class="chat-item" onclick="openTransferOut()"><div class="avatar" style="background:linear-gradient(135deg,var(--accent),var(--primary2))">🔑</div><div class="chat-info"><div class="chat-name">Перенести аккаунт</div><div class="chat-preview">Код для входа в другом браузере</div></div></div>
+
 <div class="chat-item" onclick="openLevelsModal()"><div class="avatar" style="background:var(--gold);color:#000">🏆</div><div class="chat-info"><div class="chat-name">Уровни и бонусы</div><div class="chat-preview">Список 1–30</div></div></div>
 <div class="chat-item" onclick="openThemesModal()"><div class="avatar" style="background:var(--surface2)">🎨</div><div class="chat-info"><div class="chat-name">Темы</div><div class="chat-preview">14 вариантов</div></div></div>
 <div class="chat-item" onclick="openModal('modal-appearance')"><div class="avatar" style="background:linear-gradient(135deg,var(--accent),var(--primary))">🖼</div><div class="chat-info"><div class="chat-name">Оформление чатов</div><div class="chat-preview">Обои и размер текста</div></div></div>
@@ -508,8 +508,8 @@ a{color:var(--accent)}
 <div id="comments-sheet" class="bottom-sheet"><div class="sheet-content"><div class="sheet-handle"></div><div class="cm-head"><svg style="width:18px;height:18px;color:var(--primary2)"><use href="#i-comment"/></svg>Комментарии</div><div class="cm-post" id="cm-post"></div><div class="cm-list" id="cm-list"></div><div class="cm-compose"><textarea id="cm-input" rows="1" placeholder="Написать комментарий…"></textarea><button class="send-btn" onclick="submitComment()"><svg><use href="#i-arrow-up"/></svg></button></div><button class="btn-cancel" onclick="closeSheet('comments-sheet')" style="margin-top:10px;width:100%;padding:12px;border-radius:10px;font-weight:600;flex-shrink:0">Закрыть</button></div></div>
 
 <div id="modal-new-chat" class="modal"><div class="modal-box"><h3>Найти контакт</h3><div class="picker-label">Номер должен быть зарегистрирован</div><div class="phone-row"><select class="ctry country-select" id="m-cc"></select><input type="tel" id="m-phone" placeholder="Номер телефона" inputmode="numeric"></div><button class="btn-primary" onclick="checkContact('m')">Проверить номер</button><div id="m-result"></div><button class="btn-cancel" onclick="closeModal('modal-new-chat')">Закрыть</button></div></div>
-<div id="modal-transfer-in" class="modal"><div class="modal-box"><h3>Перенос аккаунта</h3><div class="confirm-text">Вставь код из другого браузера:<br>Настройки → Перенести аккаунт</div><textarea id="transfer-code" rows="4" placeholder="CF12-…"></textarea><button class="btn-primary" onclick="restoreTransfer()">Восстановить аккаунт</button><button class="btn-cancel" onclick="closeModal('modal-transfer-in')">Отмена</button></div></div>
-<div id="modal-transfer-out" class="modal"><div class="modal-box"><h3>Код переноса</h3><div class="confirm-text">Вставь этот код на экране входа в другом браузере → «У меня есть код переноса». Никому его не показывай.</div><textarea id="transfer-out" rows="4" readonly></textarea><button class="btn-primary" onclick="copyText(document.getElementById('transfer-out').value)">Скопировать код</button><button class="btn-cancel" onclick="closeModal('modal-transfer-out')">Закрыть</button></div></div>
+
+
 
 <div id="modal-new-group" class="modal"><div class="modal-box"><h3>Создать группу</h3><input type="text" id="group-name" placeholder="Название группы"><div class="picked-chips" id="group-chips"></div><div class="picker-label">Нажми на контакт, чтобы добавить:</div><div class="contact-picker" id="group-picker"></div><input type="tel" id="group-members" placeholder="Или номера через запятую"><button class="btn-primary" onclick="createGroup()">Создать</button><button class="btn-cancel" onclick="closeModal('modal-new-group')">Отмена</button></div></div>
 <div id="modal-new-channel" class="modal"><div class="modal-box"><h3>Создать канал</h3><input type="text" id="channel-name" placeholder="Название канала"><textarea id="channel-desc" rows="2" placeholder="Описание"></textarea><div class="picked-chips" id="channel-chips"></div><div class="picker-label">Подписчики из контактов:</div><div class="contact-picker" id="channel-picker"></div><div class="setting-row" style="margin-top:4px"><div class="s-ico">💬</div><div class="s-info"><div class="s-name">Комментарии</div><div class="s-desc">Читатели смогут обсуждать посты</div></div><div class="switch on" id="sw-new-comments" onclick="this.classList.toggle('on')"></div></div><button class="btn-primary" onclick="createChannel()">Создать</button><button class="btn-cancel" onclick="closeModal('modal-new-channel')">Отмена</button></div></div>
@@ -575,8 +575,6 @@ for(let i=0;i<64;i++){const S1=rr(e,6)^rr(e,11)^rr(e,25),ch=(e&f)^(~e&g),t1=(h+S
 H=[(H[0]+a)>>>0,(H[1]+b)>>>0,(H[2]+c)>>>0,(H[3]+d)>>>0,(H[4]+e)>>>0,(H[5]+f)>>>0,(H[6]+g)>>>0,(H[7]+h)>>>0];}
 return H.map(x=>x.toString(16).padStart(8,'0')).join('');}
 function dirKey(phone){return DIR_NS+sha256Hex('cf.salt.12|'+phone).slice(0,40);}
-function b64enc(s){const b=new TextEncoder().encode(s);let r='';for(let i=0;i<b.length;i++)r+=String.fromCharCode(b[i]);return btoa(r);}
-function b64dec(s){const bin=atob(s),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return new TextDecoder().decode(b);}
 function fetchT(url,opt,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||12000);return fetch(url,Object.assign({},opt,{signal:c.signal})).finally(()=>clearTimeout(t));}
 async function dirFind(phone){
 const key=dirKey(phone),r=await fetchT(API_URL+'/api/accounts/'+key,{cache:'no-store'});
@@ -708,7 +706,7 @@ saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);await initApp();
 }else if(net&&state.profile.phone===f.phone){localStorage.removeItem(LOGGED_OUT);await initApp();toast('Вход выполнен','success');}
 else if(net)authMsg('Аккаунт с таким номером не найден. Зарегистрируйся.','err');
 else if(state.profile.phone===f.phone){localStorage.removeItem(LOGGED_OUT);await initApp();toast('Офлайн-вход выполнен','success');}
-else authMsg('Нет связи с сервером аккаунтов. Попробуй позже или используй код переноса.','err');
+else authMsg('Сервер аккаунтов не отвечает. Проверь подключение и попробуй ещё раз.','err');
 }}finally{btn.disabled=false;}}
 async function syncAccount(manual){
 if(!state.account||!state.account.phone){if(manual)toast('Сначала войди в аккаунт','error');return;}
@@ -718,22 +716,6 @@ catch(e){state.account.synced=false;saveAccount();updateAcctStatus();if(manual)t
 function updateAcctStatus(){const el=document.getElementById('acct-status');if(!el)return;
 if(!state.account)el.innerText='Локальный аккаунт';
 else el.innerText=(state.account.synced&&state.account.dirId?'Синхронизирован ☁️ · вход из любого браузера':'Локальный аккаунт · нужна синхронизация');}
-function openTransferOut(){
-if(!state.account||!state.account.phone)return toast('Сначала войди в аккаунт','error');
-const p=state.profile,code='CF12-'+b64enc(JSON.stringify({p:p.phone,h:'',n:p.name,b:p.bio||'',x:p.xp||0,l:p.level||1,t:p.theme||'cyber'}));
-document.getElementById('transfer-out').value=code;openModal('modal-transfer-out');}
-async function restoreTransfer(){
-const raw=document.getElementById('transfer-code').value.trim();
-if(!raw.startsWith('CF12-'))return toast('Неверный формат кода','error');
-let d;try{d=JSON.parse(b64dec(raw.slice(5)));}catch(e){return toast('Код повреждён','error');}
-if(!d.p)return toast('В коде нет данных аккаунта','error');
-if(state.profile.phone&&state.profile.phone!==d.p)await wipeStores();
-const same=state.profile.phone===d.p;
-state.profile={phone:d.p,name:d.n||'Пользователь',bio:d.b||'',avatar:same?state.profile.avatar:'',xp:d.x||0,level:d.l||1,theme:d.t||'cyber',role:d.p===ADMIN_PHONE?'creator':'user'};
-state.account={phone:d.p,pinHash:'',dirId:null,synced:false};
-saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);
-closeModal('modal-transfer-in');document.getElementById('transfer-code').value='';
-await initApp();toast('Аккаунт перенесён ✅','success');syncAccount(false);}
 async function wipeStores(){for(const s of ['chats','messages','stories','scheduled','comments'])await dbClear(s);state.chats={};state.msgCache={};state.stories=[];state.scheduled=[];state.outbox=[];state.blocked=[];state.quests={};chatSig='';contactsSig='';saveBlocked();saveQuests();saveOutbox();}
 async function logout(){const ok=await confirmDlg('Выйти?','Данные останутся на устройстве. Для входа потребуется только номер телефона.','Выйти',true);if(!ok)return;localStorage.setItem(LOGGED_OUT,'1');location.reload();}
 
