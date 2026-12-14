@@ -11,6 +11,8 @@ on:
       - "icon.svg"
       - "package.json"
       - "capacitor.config.json"
+      - "native-bridge.js"
+      - "scripts/**"
       - ".github/workflows/build-android.yml"
 
 permissions:
@@ -42,6 +44,9 @@ jobs:
 
       - name: Create Android project
         run: npx cap add android
+
+      - name: Add Android runtime permissions
+        run: node scripts/patch-android-manifest.js
 
       - name: Sync Android project
         run: npx cap sync android
