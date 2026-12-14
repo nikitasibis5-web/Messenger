@@ -1,0 +1,10 @@
+{
+  "name": "cyberforce-api",
+  "private": true,
+  "scripts": {
+    "start": "bun run index.ts"
+  },
+  "dependencies": {
+    "postgres": "3.4.5"
+  }
+}
