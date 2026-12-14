@@ -675,7 +675,7 @@ const cs=await dbAll('chats');cs.forEach(c=>state.chats[c.id]=c);
 const prof=await kvGet('profile'),acc=await kvGet('account');
 if(prof&&prof.phone)Object.assign(state.profile,prof);
 if(acc&&acc.phone)state.account=acc;
-if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){if(acc&&acc.email&&(!cfAuth||!cfAuth.currentUser||!cfAuth.currentUser.emailVerified)){document.getElementById('auth-screen').classList.add('active');authMsg('Для входа через Gmail сначала подтверди почту по ссылке из письма.','err');}else await initApp();}
+if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){const u=cfAuth&&cfAuth.currentUser,authPhone=cleanPhone(u&&(u.phoneNumber||u.displayName)||''),sessionOk=!!(u&&authPhone===cleanPhone(prof.phone)&&(!u.email||u.emailVerified));if(sessionOk){await initApp();}else{document.getElementById('auth-screen').classList.add('active');authMsg(u&&u.email&&!u.emailVerified?'Подтверди Gmail по ссылке из письма, затем войди.':'Для доступа войди через Gmail или подтверди номер SMS-кодом.','err');}}
 else document.getElementById('auth-screen').classList.add('active');}
 window.addEventListener('error',e=>{try{toast('Ошибка: '+(e.message||''),'error');}catch(_){}});
 
