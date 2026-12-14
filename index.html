@@ -387,10 +387,12 @@ a{color:var(--accent)}
 <div id="auth-screen"><div class="auth-card">
 <h1>CyberForce</h1><p>Один аккаунт — любой браузер</p>
 <div class="seg"><button class="seg-btn active" id="seg-login" onclick="setAuthMode('login')">Вход</button><button class="seg-btn" id="seg-reg" onclick="setAuthMode('reg')">Регистрация</button></div>
-<input type="email" id="a-email" placeholder="Электронная почта" autocomplete="email">
-<input type="password" id="a-password" placeholder="Пароль (не менее 6 символов)" autocomplete="current-password">
-<div class="phone-row" id="a-phone-row"><select class="ctry country-select" id="a-cc"></select><input type="tel" id="a-phone" placeholder="Номер для контактов" inputmode="numeric" autocomplete="tel"></div>
+<div class="seg" style="margin-top:-6px"><button class="seg-btn active" id="method-email" onclick="setAuthMethod('email')">Gmail</button><button class="seg-btn" id="method-phone" onclick="setAuthMethod('phone')">Телефон + SMS</button></div>
+<div id="email-fields"><input type="email" id="a-email" placeholder="Электронная почта" autocomplete="email"><input type="password" id="a-password" placeholder="Пароль (не менее 6 символов)" autocomplete="current-password"></div>
+<div class="phone-row" id="a-phone-row" style="display:none"><select class="ctry country-select" id="a-cc"></select><input type="tel" id="a-phone" placeholder="Номер телефона" inputmode="tel" autocomplete="tel"></div>
 <input type="text" id="a-name" placeholder="Ваше имя" maxlength="20" style="display:none">
+<div id="sms-step" style="display:none"><input type="text" id="a-sms-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-значный код из SMS"><button class="btn-primary" id="a-confirm-sms" onclick="confirmAuthSms()">Подтвердить код</button></div>
+<div id="recaptcha-container"></div>
 <button class="btn-primary" id="a-go" onclick="authSubmit()">Войти</button>
 <button class="btn-secondary" id="a-reset" onclick="resetEmailPassword()" style="display:block">Забыли пароль?</button>
 <div class="auth-status" id="auth-status"></div>
@@ -670,18 +672,14 @@ const cs=await dbAll('chats');cs.forEach(c=>state.chats[c.id]=c);
 const prof=await kvGet('profile'),acc=await kvGet('account');
 if(prof&&prof.phone)Object.assign(state.profile,prof);
 if(acc&&acc.phone)state.account=acc;
-if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){await initApp();}
+if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){if(acc&&acc.email&&cfAuth&&cfAuth.currentUser&&!cfAuth.currentUser.emailVerified){document.getElementById('auth-screen').classList.add('active');authMsg('Подтверди почту по ссылке из письма, чтобы войти.','err');}else await initApp();}
 else document.getElementById('auth-screen').classList.add('active');}
 window.addEventListener('error',e=>{try{toast('Ошибка: '+(e.message||''),'error');}catch(_){}});
 
 function authMsg(m,cls){const el=document.getElementById('auth-status');el.className='auth-status'+(cls?' '+cls:'');el.innerText=m||'';}
-function setAuthMode(m){state.authMode=m;const reg=m==='reg';
-document.getElementById('seg-login').classList.toggle('active',!reg);document.getElementById('seg-reg').classList.toggle('active',reg);
-document.getElementById('a-name').style.display=reg?'block':'none';
-document.getElementById('a-phone-row').style.display=reg?'flex':'none';
-document.getElementById('a-reset').style.display=reg?'none':'block';
-document.getElementById('a-password').autocomplete=reg?'new-password':'current-password';
-document.getElementById('a-go').innerText=reg?'Создать аккаунт':'Войти';authMsg('');}
+let authMethod='email',pendingSmsConfirmation=null,pendingAuthForm=null;
+function setAuthMethod(m){authMethod=m;document.getElementById('method-email').classList.toggle('active',m==='email');document.getElementById('method-phone').classList.toggle('active',m==='phone');document.getElementById('email-fields').style.display=m==='email'?'block':'none';document.getElementById('a-phone-row').style.display=(m==='phone'||state.authMode==='reg')?'flex':'none';document.getElementById('a-reset').style.display=m==='email'&&state.authMode!=='reg'?'block':'none';document.getElementById('sms-step').style.display='none';document.getElementById('a-go').style.display='block';authMsg('');}
+function setAuthMode(m){state.authMode=m;const reg=m==='reg';document.getElementById('seg-login').classList.toggle('active',!reg);document.getElementById('seg-reg').classList.toggle('active',reg);document.getElementById('a-name').style.display=reg?'block':'none';document.getElementById('a-phone-row').style.display=(authMethod==='phone'||reg)?'flex':'none';document.getElementById('a-reset').style.display=authMethod==='email'&&!reg?'block':'none';document.getElementById('a-password').autocomplete=reg?'new-password':'current-password';document.getElementById('a-go').innerText=reg?'Продолжить регистрацию':'Войти';document.getElementById('sms-step').style.display='none';document.getElementById('a-go').style.display='block';pendingSmsConfirmation=null;pendingAuthForm=null;authMsg('');}
 function readAuth(){return{email:document.getElementById('a-email').value.trim().toLowerCase(),password:document.getElementById('a-password').value,phone:cleanPhone(document.getElementById('a-cc').value+document.getElementById('a-phone').value),name:document.getElementById('a-name').value.trim()};}
 const firebaseConfig={apiKey:"AIzaSyAB1TUc5Rqv1tYiEW60oaYHC8kFVONj1Ws",authDomain:"cybersengerr.firebaseapp.com",projectId:"cybersengerr",storageBucket:"cybersengerr.firebasestorage.app",messagingSenderId:"626336468510",appId:"1:626336468510:web:3b736af4e152170b52680f",measurementId:"G-04FG83GDG1"};
 let cfAuth=null;
@@ -690,39 +688,73 @@ function authErrorMessage(e){const c=e&&e.code||'';return ({'auth/invalid-email'
 async function authSubmit(){
 const f=readAuth(),btn=document.getElementById('a-go');
 if(!cfAuth)return authMsg('Firebase не загрузился. Проверь интернет и настройки Firebase.','err');
-if(!f.email||!/^\S+@\S+\.\S+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
+if(authMethod==='phone'||state.authMode==='reg'){
+ if(f.phone.length<10)return authMsg('Введи полный номер телефона.','err');
+ if(state.authMode==='reg'&&f.name.length<2)return authMsg('Укажи имя (минимум 2 символа).','err');
+ if(authMethod==='email'&&state.authMode==='reg'){
+  if(!f.email||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(f.email))return authMsg('Введи корректную почту Gmail.','err');
+  if(f.password.length<6)return authMsg('Пароль должен содержать минимум 6 символов.','err');
+ }
+ btn.disabled=true;
+ try{
+  authMsg('Отправляем SMS-код…');
+  if(window.cfRecaptcha){try{window.cfRecaptcha.clear();}catch(e){}}
+  window.cfRecaptcha=new firebase.auth.RecaptchaVerifier('recaptcha-container',{size:'invisible'});
+  await window.cfRecaptcha.render();
+  pendingSmsConfirmation=await cfAuth.signInWithPhoneNumber('+'+f.phone,window.cfRecaptcha);
+  pendingAuthForm=f;
+  document.getElementById('sms-step').style.display='block';
+  document.getElementById('a-go').style.display='none';
+  authMsg('Код отправлен на +'+f.phone+'. Введи 6 цифр из SMS.','ok');
+ }catch(e){authMsg(authErrorMessage(e),'err');}
+ finally{btn.disabled=false;}
+ return;
+}
+if(!f.email||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
 if(f.password.length<6)return authMsg('Пароль должен содержать минимум 6 символов.','err');
-if(state.authMode==='reg'&&(f.name.length<2||f.phone.length<10))return authMsg('Для регистрации укажи имя и полный номер телефона для контактов.','err');
 btn.disabled=true;
 try{
-let credential;
-if(state.authMode==='reg'){
-authMsg('Создаём аккаунт по почте…');
-const exists=await dirFind(f.phone).catch(()=>null);
-if(exists&&state.profile.phone!==f.phone)return authMsg('Этот номер уже привязан к другому аккаунту CyberForce. Используй свой прежний аккаунт на этом устройстве для переноса.', 'err');
-credential=await cfAuth.createUserWithEmailAndPassword(f.email,f.password);
-await credential.user.updateProfile({displayName:f.phone});
-await credential.user.sendEmailVerification().catch(()=>{});
-const dirId=await dirPut(f.phone,{...(exists||{}),pin:'',n:f.name,b:(exists&&exists.b)||'',xp:(exists&&exists.xp)||0,lv:(exists&&exists.lv)||1,th:(exists&&exists.th)||'cyber',email:f.email,ts:Date.now()},null).catch(()=>null);
-await wipeStores();
-state.profile={phone:f.phone,name:f.name,avatar:(exists&&state.profile.phone===f.phone?state.profile.avatar:''),bio:(exists&&state.profile.phone===f.phone?state.profile.bio:'')||'',xp:(exists&&state.profile.phone===f.phone?state.profile.xp:0)||0,level:(exists&&state.profile.phone===f.phone?state.profile.level:1)||1,role:f.phone===ADMIN_PHONE?'creator':'user',theme:(exists&&state.profile.phone===f.phone?state.profile.theme:'cyber')||'cyber'};
-state.account={phone:f.phone,email:f.email,uid:credential.user.uid,dirId:dirId,synced:!!dirId};
-saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);await initApp();
-toast('Аккаунт создан! Проверь почту для подтверждения адреса.','success',5000);
-}else{
-authMsg('Входим через Firebase…');
-credential=await cfAuth.signInWithEmailAndPassword(f.email,f.password);
-let phone=cleanPhone(credential.user.displayName||'');
-if(!phone)throw new Error('В аккаунте не сохранён номер телефона. Обратись к поддержке CyberForce.');
-let rec=null;try{rec=await dirFind(phone);}catch(e){throw new Error('Не удалось загрузить профиль с сервера. Проверь интернет.');}
-if(state.profile.phone&&state.profile.phone!==phone)await wipeStores();
-const samePhone=state.profile.phone===phone;
-state.profile={phone,name:(rec&&rec.n)||credential.user.displayName||'Пользователь',bio:(rec&&rec.b)||'',avatar:samePhone?state.profile.avatar:'',xp:(rec&&rec.xp)||0,level:(rec&&rec.lv)||1,theme:(rec&&rec.th)||'cyber',role:phone===ADMIN_PHONE?'creator':'user'};
-state.account={phone,email:f.email,uid:credential.user.uid,dirId:rec&&rec.id||null,synced:!!rec};
-saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);await initApp();toast('С возвращением, '+state.profile.name+'!','success');
-}
+ authMsg('Входим через Firebase…');
+ const credential=await cfAuth.signInWithEmailAndPassword(f.email,f.password);
+ if(!credential.user.emailVerified){await credential.user.sendEmailVerification().catch(()=>{});await cfAuth.signOut();throw new Error('Почта ещё не подтверждена. Мы отправили письмо со ссылкой. Открой его и подтверди адрес, затем войди снова.');}
+ const phone=cleanPhone(credential.user.displayName||'');
+ if(!phone)throw new Error('В аккаунте не сохранён номер телефона. Обратись в поддержку CyberForce.');
+ let rec=null;try{rec=await dirFind(phone);}catch(e){throw new Error('Не удалось загрузить профиль с сервера. Проверь интернет.');}
+ if(state.profile.phone&&state.profile.phone!==phone)await wipeStores();
+ const samePhone=state.profile.phone===phone;
+ state.profile={phone,name:(rec&&rec.n)||'Пользователь',bio:(rec&&rec.b)||'',avatar:samePhone?state.profile.avatar:'',xp:(rec&&rec.xp)||0,level:(rec&&rec.lv)||1,theme:(rec&&rec.th)||'cyber',role:phone===ADMIN_PHONE?'creator':'user'};
+ state.account={phone,email:f.email,uid:credential.user.uid,dirId:rec&&rec.id||null,synced:!!rec};
+ saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);await initApp();toast('С возвращением, '+state.profile.name+'!','success');
 }catch(e){authMsg(authErrorMessage(e),'err');}
 finally{btn.disabled=false;}
+}
+async function confirmAuthSms(){
+ const code=document.getElementById('a-sms-code').value.trim(),f=pendingAuthForm;
+ if(!pendingSmsConfirmation||!f)return authMsg('Сначала запроси SMS-код.','err');
+ if(!/^\\d{6}$/.test(code))return authMsg('Введи все 6 цифр из SMS.','err');
+ const b=document.getElementById('a-confirm-sms');b.disabled=true;
+ try{
+  authMsg('Проверяем SMS-код…');
+  const result=await pendingSmsConfirmation.confirm(code),user=result.user,phone=cleanPhone(user.phoneNumber||f.phone);
+  if(authMethod==='email'){
+   const credential=firebase.auth.EmailAuthProvider.credential(f.email,f.password);
+   await user.linkWithCredential(credential);
+   await user.updateProfile({displayName:phone});
+   await user.sendEmailVerification();
+   await cfAuth.signOut();
+   document.getElementById('sms-step').style.display='none';document.getElementById('a-go').style.display='block';document.getElementById('a-sms-code').value='';
+   pendingSmsConfirmation=null;pendingAuthForm=null;
+   authMsg('Номер подтверждён! На '+f.email+' отправлено письмо со ссылкой. Перейди по ней, чтобы подтвердить Gmail, затем войди.','ok');
+   return;
+  }
+  let rec=null;try{rec=await dirFind(phone);}catch(e){}
+  if(state.profile.phone&&state.profile.phone!==phone)await wipeStores();
+  const nm=f.name||(rec&&rec.n)||'Пользователь';
+  if(!rec||f.name)await dirPut(phone,{...(rec||{}),pin:'',n:nm,b:(rec&&rec.b)||'',xp:(rec&&rec.xp)||0,lv:(rec&&rec.lv)||1,th:(rec&&rec.th)||'cyber',ts:Date.now()},rec&&rec.id).catch(()=>null);
+  state.profile={phone,name:nm,bio:(rec&&rec.b)||'',avatar:state.profile.phone===phone?state.profile.avatar:'',xp:(rec&&rec.xp)||0,level:(rec&&rec.lv)||1,role:phone===ADMIN_PHONE?'creator':'user',theme:(rec&&rec.th)||'cyber'};
+  state.account={phone,email:user.email||'',uid:user.uid,dirId:rec&&rec.id||null,synced:!!rec};saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);pendingSmsConfirmation=null;pendingAuthForm=null;await initApp();toast('Номер подтверждён. Добро пожаловать!','success');
+ }catch(e){authMsg(authErrorMessage(e),'err');}
+ finally{b.disabled=false;}
 }
 async function resetEmailPassword(){const email=document.getElementById('a-email').value.trim();if(!email||!/^\S+@\S+\.\S+$/.test(email))return authMsg('Сначала введи свою почту.','err');try{if(!cfAuth)throw new Error('Firebase не загрузился.');await cfAuth.sendPasswordResetEmail(email);authMsg('Ссылка для сброса пароля отправлена на почту. Проверь также папку «Спам».','ok');}catch(e){authMsg(authErrorMessage(e),'err');}}
 async function syncAccount(manual){
