@@ -430,7 +430,9 @@ a{color:var(--accent)}
 
 <div class="tab-content" id="tab-1">
 <div style="padding:12px">
-<div class="picker-label">Проверь номер перед добавлением</div>
+<div class="picker-label">Найди друзей по номеру или через телефонную книгу</div>
+<button class="btn-secondary" onclick="importPhoneContacts()">📒 Открыть телефонную книгу</button>
+<div class="picker-label" style="margin-top:12px">Или проверь номер вручную</div>
 <div class="phone-row"><select class="ctry country-select" id="c-cc"></select><input type="tel" id="c-phone" placeholder="Номер телефона" inputmode="numeric"></div>
 <button class="btn-primary" onclick="checkContact('c')">Проверить номер</button>
 <div id="c-result"></div>
@@ -909,6 +911,26 @@ if(!res){box.innerHTML='';return;}
 if(res.checking){box.innerHTML='<div class="verify checking"><div class="spinner"></div><div>Проверяем номер в сети CyberForce…</div></div>';return;}
 if(res.ok){box.innerHTML='<div class="verify ok"><div class="avatar">'+escapeHtml((res.name||'?').charAt(0).toUpperCase())+'</div><div style="flex:1;min-width:0"><b>'+escapeHtml(res.name)+'</b><div class="v-sub">✅ Номер зарегистрирован'+(res.source==='p2p'?' · сейчас в сети':'')+'</div></div></div><button class="btn-primary" onclick="addVerified(\''+p+'\')">Добавить в контакты</button>';return;}
 box.innerHTML='<div class="verify bad"><div style="font-size:1.3rem">🚫</div><div style="flex:1"><b>Номер не найден</b><div class="v-sub">'+escapeHtml(res.reason||'')+'</div></div></div>';}
+async function importPhoneContacts(){
+ if(!navigator.contacts||typeof navigator.contacts.select!=='function'){toast('Этот браузер не поддерживает выбор контактов. Используй поиск по номеру ниже.','error',5000);return;}
+ try{
+  const picked=await navigator.contacts.select(['name','tel'],{multiple:true});
+  if(!picked||!picked.length)return;
+  let added=0,checked=0;
+  for(const entry of picked){
+   const raw=(entry.tel||[])[0]||'',phone=cleanPhone(raw);
+   if(phone.length<10||phone===cleanPhone(state.profile.phone))continue;
+   checked++;
+   let rec=null;try{rec=await dirFind(phone);}catch(e){}
+   if(!rec)continue;
+   if(!state.chats[phone])state.chats[phone]={id:phone,name:(rec.n||((entry.name||[])[0])||'Контакт'),unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};
+   else if(rec.n)state.chats[phone].name=rec.n;
+   saveChat(state.chats[phone]);added++;
+  }
+  contactsSig='';renderContacts();renderChats();
+  toast(added?'Добавлено контактов CyberForce: '+added:'Среди выбранных контактов пока нет пользователей CyberForce.',added?'success':'error',5000);
+ }catch(e){if(e&&e.name!=='AbortError')toast('Не удалось открыть контакты: '+(e.message||'ошибка браузера'),'error',5000);}
+}
 async function checkContact(p){
 const phone=cleanPhone(document.getElementById(p+'-cc').value+document.getElementById(p+'-phone').value);
 state.verified[p]=null;
