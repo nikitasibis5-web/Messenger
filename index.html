@@ -409,7 +409,6 @@ a{color:var(--accent)}
 
 <div id="app-screen">
 <div class="header"><h2>CyberForce</h2><div class="header-actions">
-<button class="icon-btn" id="btn-install-app" title="Установить CyberForce" style="display:none" onclick="installCyberForce()">⬇</button>
 <button class="icon-btn" id="btn-sound" onclick="toggleSetting('sounds')"></button>
 <button class="icon-btn" onclick="openGroupModal()"><svg><use href="#i-user-plus"/></svg></button>
 <button class="icon-btn" onclick="openChannelModal()"><svg><use href="#i-mega"/></svg></button>
@@ -474,7 +473,6 @@ a{color:var(--accent)}
 <div class="chat-item" onclick="openScheduledModal()"><div class="avatar" style="background:var(--surface2)">⏰</div><div class="chat-info"><div class="chat-name">Отложенные сообщения</div><div class="chat-preview" id="sched-count-preview">Пока пусто</div></div></div>
 <div class="chat-item" onclick="exportBackup()"><div class="avatar" style="background:var(--success)">💾</div><div class="chat-info"><div class="chat-name">Экспорт данных</div><div class="chat-preview">Резервная копия .json</div></div></div>
 <div class="chat-item" onclick="document.getElementById('importInput').click()"><div class="avatar" style="background:var(--accent)">📥</div><div class="chat-info"><div class="chat-name">Импорт данных</div><div class="chat-preview">Восстановить из копии</div></div></div>
-<div class="chat-item" onclick="downloadApp()"><div class="avatar" style="background:linear-gradient(135deg,var(--primary),var(--accent))"><svg style="width:22px;height:22px"><use href="#i-download"/></svg></div><div class="chat-info"><div class="chat-name">Скачать .html</div><div class="chat-preview">Сохранить приложение файлом</div></div></div>
 <div class="chat-item" onclick="clearAllData()"><div class="avatar" style="background:var(--danger)">🗑</div><div class="chat-info"><div class="chat-name" style="color:var(--danger)">Очистить все данные</div><div class="chat-preview">Полный сброс приложения</div></div></div>
 <button class="btn-primary" style="background:var(--danger);margin-top:16px" onclick="logout()">Выйти</button>
 </div></div>
@@ -796,12 +794,12 @@ function applySettings(){document.documentElement.style.setProperty('--msgfs',(s
 function setFontSize(v){state.settings.fontSize=Number(v);document.documentElement.style.setProperty('--msgfs',v+'px');document.getElementById('font-val').innerText=v;saveSettings();}
 function renderWpGrid(){const g=document.getElementById('wp-grid');if(!g)return;g.innerHTML=Object.keys(WALLPAPERS).map(k=>{const w=WALLPAPERS[k];return '<div class="wp-opt '+(state.settings.wallpaper===k?'active':'')+'" style="background-image:'+w.css+';background-size:'+w.size+'" onclick="setWallpaper(\''+k+'\')">'+w.name+'</div>';}).join('');}
 function setWallpaper(k,silent){state.settings.wallpaper=k;const w=WALLPAPERS[k]||WALLPAPERS.default,m=document.getElementById('messages');m.style.backgroundImage=w.css;m.style.backgroundSize=w.size;saveSettings();renderWpGrid();if(!silent)toast('Обои применены','success');}
-function toggleSetting(k){if(k==='notifications'&&!state.settings.notifications){if(!('Notification' in window))return toast('Уведомления не поддерживаются','error');Notification.requestPermission().then(p=>{state.settings.notifications=p==='granted';saveSettings();applySettings();toast(p==='granted'?'Уведомления включены':'Разрешение не выдано',p==='granted'?'success':'error');});return;}state.settings[k]=!state.settings[k];saveSettings();applySettings();if(k==='sounds'&&state.settings.sounds)playSound('react');}
+async function toggleSetting(k){if(k==='notifications'&&!state.settings.notifications){try{let granted=false;if(window.CyberForceNative&&window.CyberForceNative.isNative){granted=await window.CyberForceNative.requestNotifications();}else if('Notification' in window){granted=(await Notification.requestPermission())==='granted';}else{toast('Уведомления недоступны на этом устройстве','error');return;}state.settings.notifications=!!granted;saveSettings();applySettings();toast(granted?'Системные уведомления включены':'Разрешение на уведомления не выдано',granted?'success':'error');}catch(e){console.warn('Notification permission error',e);toast('Не удалось включить уведомления','error');}return;}state.settings[k]=!state.settings[k];saveSettings();applySettings();if(k==='sounds'&&state.settings.sounds)playSound('react');}
 async function updateStorageInfo(){const el=document.getElementById('storage-info');if(!el)return;if(navigator.storage&&navigator.storage.estimate){try{const e=await navigator.storage.estimate();el.innerText='IndexedDB · занято '+((e.usage||0)/1048576).toFixed(1)+' МБ';}catch(_){el.innerText='IndexedDB';}}else el.innerText='IndexedDB';}
 let audioCtx=null;
 function playSound(type){if(!state.settings.sounds)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();const t=audioCtx.currentTime,seq=type==='send'?[[880,0,.08]]:type==='receive'?[[660,0,.09],[990,.09,.08]]:type==='level'?[[523,0,.1],[659,.1,.1],[784,.2,.16]]:type==='error'?[[220,0,.15]]:[[1200,0,.06]];seq.forEach(a=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=a[0];g.gain.setValueAtTime(.0001,t+a[1]);g.gain.exponentialRampToValueAtTime(.12,t+a[1]+.01);g.gain.exponentialRampToValueAtTime(.0001,t+a[1]+a[2]);o.connect(g);g.connect(audioCtx.destination);o.start(t+a[1]);o.stop(t+a[1]+a[2]+.02);});}catch(e){}}
 function haptic(ms){if(state.settings.haptics&&navigator.vibrate)try{navigator.vibrate(ms||8);}catch(e){}}
-function notify(title,body){if(!state.settings.notifications||!document.hidden)return;if('Notification' in window&&Notification.permission==='granted'){try{new Notification(title,{body});}catch(e){}}}
+function notify(title,body){if(!state.settings.notifications||!document.hidden)return;if(window.CyberForceNative&&window.CyberForceNative.isNative){window.CyberForceNative.showNotification(title,body).catch(e=>console.warn('Native notification failed',e));return;}if('Notification' in window&&Notification.permission==='granted'){try{new Notification(title,{body});}catch(e){}}}
 function addXP(amount){state.profile.xp=(state.profile.xp||0)+amount;const nl=Math.min(30,Math.floor(state.profile.xp/100)+1);if(nl>state.profile.level){state.profile.level=nl;if(amount>0)setTimeout(()=>{toast('Уровень '+nl+'! Открыто: '+(LEVEL_BONUSES[nl]||''),'level',4200);playSound('level');haptic([20,40,20]);},150);syncAccount(false);}saveProfile();updateQuestUI();}
 function getMaxFileSize(){const l=state.profile.level||1;if(l>=25)return 524288000;if(l>=15)return 262144000;if(l>=8)return 104857600;if(l>=5)return 52428800;if(l>=2)return 26214400;return 10485760;}
 function openLevelsModal(){const list=document.getElementById('levels-list');list.innerHTML='';for(let i=1;i<=30;i++){const un=(state.profile.level||1)>=i,d=document.createElement('div');d.className='level-row';d.innerHTML='<div><b style="color:'+(un?'var(--success)':'var(--text2)')+'">Уровень '+i+'</b><div class="level-bonus">'+LEVEL_BONUSES[i]+'</div></div><div>'+(un?'✅':'🔒')+'</div>';list.appendChild(d);}openModal('modal-levels');}
@@ -1359,28 +1357,15 @@ window.addEventListener('resize',()=>{syncVV();moveInk();});
 if(window.visualViewport){visualViewport.addEventListener('resize',()=>{syncVV();if(state.activeChat)updateScrollFab();});visualViewport.addEventListener('scroll',syncVV);}
 document.getElementById('msg-input').addEventListener('focus',()=>{setTimeout(()=>{syncVV();scrollBottom();},300);});
 document.getElementById('cm-input').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,90)+'px';});
-let cyberForceInstallPrompt=null;
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();cyberForceInstallPrompt=e;const b=document.getElementById('btn-install-app');if(b)b.style.display='flex';});
-async function installCyberForce(){if(!cyberForceInstallPrompt){toast('Открой меню браузера и выбери «Установить приложение» или «Добавить на главный экран».','info',5000);return;}cyberForceInstallPrompt.prompt();await cyberForceInstallPrompt.userChoice;cyberForceInstallPrompt=null;const b=document.getElementById('btn-install-app');if(b)b.style.display='none';}
-window.addEventListener('appinstalled',()=>{const b=document.getElementById('btn-install-app');if(b)b.style.display='none';toast('CyberForce установлена!','success');});
 
 boot();
-if("serviceWorker" in navigator && location.protocol === "https:"){
+if("serviceWorker" in navigator && location.protocol === "https:" && !(window.CyberForceNative&&window.CyberForceNative.isNative)){
   let hadController=!!navigator.serviceWorker.controller,swReloaded=false;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadController&&!swReloaded){swReloaded=true;location.reload();}hadController=true;});
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(reg=>reg.update()).catch(err=>console.warn("CyberForce offline mode unavailable:",err)));
 }
 </script>
 
-<style>
-#cyberforce-apk-download{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:95;display:flex;align-items:center;gap:9px;padding:13px 18px;border-radius:999px;background:linear-gradient(135deg,#6c5ce7,#00bcd4);color:#fff;text-decoration:none;font:700 14px/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.2)}
-#cyberforce-apk-download:active{transform:scale(.96)}
-#cyberforce-apk-download svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-</style>
-<a id="cyberforce-apk-download" href="./downloads/CyberForce.apk" download="CyberForce.apk" aria-label="Скачать приложение CyberForce для Android">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>
-<span>Скачать APK</span>
-</a>
 
 </body>
 </html>
