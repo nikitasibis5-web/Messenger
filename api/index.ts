@@ -7,6 +7,9 @@ const PROJECT_ID = "cybersengerr";
 const ADMIN_PHONE = "79960712790";
 const allowedOrigins = new Set([
   "https://nikitasibis5-web.github.io",
+  "capacitor://localhost",
+  "https://localhost",
+  "http://localhost",
   "http://localhost:3000",
   "http://127.0.0.1:5500"
 ]);
