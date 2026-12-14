@@ -542,7 +542,7 @@ a{color:var(--accent)}
 "use strict";
 const LOGGED_OUT='cf_logged_out',AI_ID='cyber_chat_ai',FAV_ID='favorites',NEWS_ID='channel_news',ADMIN_PHONE='79960712790';
 const COUNTRIES=[['7','🇷🇺 +7'],['375','🇧🇾 +375'],['380','🇺🇦 +380'],['1','🇺🇸 +1'],['44','🇬🇧 +44'],['49','🇩🇪 +49'],['33','🇫🇷 +33'],['86','🇨🇳 +86'],['81','🇯🇵 +81'],['82','🇰🇷 +82'],['91','🇮🇳 +91'],['55','🇧🇷 +55'],['61','🇦🇺 +61'],['972','🇮🇱 +972'],['90','🇹🇷 +90'],['48','🇵🇱 +48'],['77','🇰🇿 +77'],['998','🇺🇿 +998']];
-const DIR_URL='https://api.restful-api.dev/objects',DIR_NS='cf12:';
+const API_URL='https://cyberforce-api-production.up.railway.app',DIR_NS='cf12:';
 const LEVEL_BONUSES={1:'Голосовые сообщения',2:'Файлы до 25 МБ',3:'Невидимые сообщения',4:'Отложенные сообщения',5:'Файлы до 50 МБ',6:'Кастомные темы',7:'Приоритетная поддержка',8:'Файлы до 100 МБ',9:'Эксклюзивный значок',10:'Анимированные эмодзи',11:'Создание опросов',12:'Закрепление',13:'Реакции',14:'Редактирование',15:'Файлы до 250 МБ',16:'Создание каналов',17:'Группы до 50 человек',18:'Отложенные до 24ч',19:'Невидимые до 5 мин',20:'Премиум статус',21:'Кастомный фон',22:'Эксклюзивные темы',23:'VIP поддержка',24:'Группы до 100',25:'Файлы до 500 МБ',26:'Каналы 1000+',27:'Менеджер',28:'Приоритет',29:'Легендарный',30:'ВСЁ'};
 const STORY_BGS=['linear-gradient(135deg,#6c5ce7,#00d2ff)','linear-gradient(135deg,#e91e63,#ff80ab)','linear-gradient(135deg,#2ecc71,#27ae60)','linear-gradient(135deg,#ff6b35,#ffa502)','linear-gradient(135deg,#0f2027,#2c5364)','linear-gradient(135deg,#c026d3,#f59e0b)'];
 const WALLPAPERS={default:{name:'Чистый',css:'none',size:''},aurora:{name:'Аврора',css:'radial-gradient(900px 500px at 10% -10%,rgba(108,92,231,.2),transparent 60%),radial-gradient(800px 500px at 110% 110%,rgba(0,210,255,.15),transparent 60%)',size:''},grid:{name:'Сетка',css:'linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px)',size:'26px 26px'},dots:{name:'Точки',css:'radial-gradient(rgba(255,255,255,.08) 1px,transparent 1px)',size:'20px 20px'},waves:{name:'Волны',css:'repeating-linear-gradient(45deg,rgba(108,92,231,.06) 0 12px,transparent 12px 26px)',size:''},sunset:{name:'Закат',css:'linear-gradient(160deg,rgba(255,107,53,.14),rgba(192,38,211,.14))',size:''}};
@@ -570,13 +570,17 @@ function dirKey(phone){return DIR_NS+sha256Hex('cf.salt.12|'+phone).slice(0,40);
 function b64enc(s){const b=new TextEncoder().encode(s);let r='';for(let i=0;i<b.length;i++)r+=String.fromCharCode(b[i]);return btoa(r);}
 function b64dec(s){const bin=atob(s),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return new TextDecoder().decode(b);}
 function fetchT(url,opt,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||12000);return fetch(url,Object.assign({},opt,{signal:c.signal})).finally(()=>clearTimeout(t));}
-let dirCache={t:0,list:null};
-async function dirList(force){if(!force&&dirCache.list&&Date.now()-dirCache.t<25000)return dirCache.list;const r=await fetchT(DIR_URL,{cache:'no-store'});if(!r.ok)throw new Error('dir');const j=await r.json();dirCache={t:Date.now(),list:Array.isArray(j)?j:[]};return dirCache.list;}
-async function dirFind(phone){const key=dirKey(phone),list=await dirList(true);const rec=list.find(o=>o&&o.name===key);return rec?Object.assign({id:rec.id},rec.data||{}):null;}
-async function dirPut(phone,data,id){const body={name:dirKey(phone),data};let r;
-if(id)r=await fetchT(DIR_URL+'/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-else r=await fetchT(DIR_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-if(!r.ok)throw new Error('put');const j=await r.json();dirCache.t=0;return j.id||id;}
+async function dirFind(phone){
+const key=dirKey(phone),r=await fetchT(API_URL+'/api/accounts/'+encodeURIComponent(key),{cache:'no-store'});
+if(r.status===404)return null;if(!r.ok)throw new Error('account_read');
+const j=await r.json();return Object.assign({id:key},j.data||{});
+}
+async function dirPut(phone,data,id){
+const key=dirKey(phone),r=await fetchT(API_URL+'/api/accounts/'+encodeURIComponent(key),{
+method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})
+});
+if(!r.ok)throw new Error('account_write');return key;
+}
 
 const DB_NAME='CyberForceDB',DB_VER=2;let db=null;
 function openDB(){return new Promise((res,rej)=>{const rq=indexedDB.open(DB_NAME,DB_VER);
