@@ -1371,5 +1371,16 @@ if("serviceWorker" in navigator && location.protocol === "https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(reg=>reg.update()).catch(err=>console.warn("CyberForce offline mode unavailable:",err)));
 }
 </script>
+
+<style>
+#cyberforce-apk-download{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:95;display:flex;align-items:center;gap:9px;padding:13px 18px;border-radius:999px;background:linear-gradient(135deg,#6c5ce7,#00bcd4);color:#fff;text-decoration:none;font:700 14px/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.2)}
+#cyberforce-apk-download:active{transform:scale(.96)}
+#cyberforce-apk-download svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<a id="cyberforce-apk-download" href="./downloads/CyberForce.apk" download="CyberForce.apk" aria-label="Скачать приложение CyberForce для Android">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>
+<span>Скачать APK</span>
+</a>
+
 </body>
 </html>
