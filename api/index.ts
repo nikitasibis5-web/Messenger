@@ -74,7 +74,7 @@ Bun.serve({
   port: Number(Bun.env.PORT || 3000),
   async fetch(req) {
     const url = new URL(req.url);
-    const path = url.pathname.replace(/\\/+$/, "");
+    let path = url.pathname; while (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
     const origin = req.headers.get("origin") || "";
     if (origin && !allowedOrigins.has(origin)) return json({ error: "origin_not_allowed" }, 403, origin);
     if (req.method === "OPTIONS") {
@@ -96,7 +96,7 @@ Bun.serve({
     if (path === "/api/news" && req.method === "POST") {
       const auth = req.headers.get("authorization") || "";
       const claims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
-      const verifiedPhone = String((claims as any)?.phone_number || "").replace(/\\D/g, "");
+      const verifiedPhone = String((claims as any)?.phone_number || "").split("+").join("").split(" ").join("").split("-").join("");
       if (!claims || verifiedPhone !== ADMIN_PHONE) return json({ error: "forbidden" }, 403, origin);
       let body: any;
       try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
@@ -107,8 +107,9 @@ Bun.serve({
       await sql`INSERT INTO cf_news_posts (id, data) VALUES (${post.id}, ${sql.json(post)}) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`;
       return json({ ok: true, post }, 201, origin);
     }
-    const match = path.match(/^\\/api\\/accounts\\/(cf12:[a-f0-9]{40})$/);
-    if (!match) return json({ error: "not_found" }, 404, origin);
+    const prefix = "/api/accounts/";
+    const key = path.startsWith(prefix) ? path.slice(prefix.length) : "";
+    if (!key.startsWith("cf12:") || key.length !== 45 || ![...key.slice(5)].every(ch => "0123456789abcdef".includes(ch))) return json({ error: "not_found" }, 404, origin);
     const key = match[1];
     if (req.method === "GET") {
       const rows = await sql`SELECT account_key, data FROM cf_accounts WHERE account_key = ${key} LIMIT 1`;
