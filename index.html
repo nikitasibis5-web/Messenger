@@ -712,7 +712,7 @@ authMsg('SMS отправлено. Введи код из сообщения.');
 return;
 }
 const code=document.getElementById('a-code').value.trim();
-if(!/^\\d{6}$/.test(code))return authMsg('Введи шестизначный код из SMS.','err');
+if(!/^\d{6}$/.test(code))return authMsg('Введи шестизначный код из SMS.','err');
 btn.disabled=true;authMsg('Проверяем SMS-код…');
 await state.smsConfirmation.confirm(code);
 state.smsVerifiedPhone=f.phone;state.smsConfirmation=null;
