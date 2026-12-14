@@ -460,7 +460,7 @@ a{color:var(--accent)}
 <div class="setting-row"><div class="s-ico">☁️</div><div class="s-info"><div class="s-name">Аккаунт</div><div class="s-desc" id="acct-status">Проверка…</div></div><button class="mini-btn" onclick="syncAccount(true)">Синхронизировать</button></div>
 
 <div class="chat-item" onclick="openLevelsModal()"><div class="avatar" style="background:var(--gold);color:#000">🏆</div><div class="chat-info"><div class="chat-name">Уровни и бонусы</div><div class="chat-preview">Список 1–30</div></div></div>
-<div class="chat-item" onclick="openThemesModal()"><div class="avatar" style="background:var(--surface2)">🎨</div><div class="chat-info"><div class="chat-name">Темы</div><div class="chat-preview">14 вариантов</div></div></div>
+<div class="chat-item" onclick="openThemesModal()"><div class="avatar" style="background:var(--surface2)">🎨</div><div class="chat-info"><div class="chat-name">Темы</div><div class="chat-preview">28+ вариантов и редактор</div></div></div>
 <div class="chat-item" onclick="openModal('modal-appearance')"><div class="avatar" style="background:linear-gradient(135deg,var(--accent),var(--primary))">🖼</div><div class="chat-info"><div class="chat-name">Оформление чатов</div><div class="chat-preview">Обои и размер текста</div></div></div>
 <div class="section-label">Уведомления и поведение</div>
 <div class="setting-row"><div class="s-ico">🔊</div><div class="s-info"><div class="s-name">Звуки</div><div class="s-desc">Отправка, получение, уровень</div></div><div class="switch" id="sw-sounds" onclick="toggleSetting('sounds')"></div></div>
@@ -682,6 +682,7 @@ state.stories=await dbAll('stories');state.scheduled=await dbAll('scheduled');
 const cs=await dbAll('chats');cs.forEach(c=>state.chats[c.id]=c);
 const prof=await kvGet('profile'),acc=await kvGet('account');
 if(prof&&prof.phone)Object.assign(state.profile,prof);
+if(cleanPhone(state.profile.phone)===ADMIN_PHONE){state.profile.role='creator';await kvSet('profile',state.profile);}
 if(acc&&acc.phone)state.account=acc;
 if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){const u=cfAuth&&cfAuth.currentUser,authPhone=cleanPhone(u&&(u.phoneNumber||u.displayName)||''),sessionOk=!!(u&&authPhone===cleanPhone(prof.phone)&&(!u.email||u.emailVerified));if(sessionOk){
  try{const rec=await dirFind(authPhone);if(!rec||!rec.uid||rec.uid===u.uid){await dirPut(authPhone,{uid:u.uid,n:(rec&&rec.n)||state.profile.name||'Пользователь',b:(rec&&rec.b)||state.profile.bio||'',xp:(rec&&rec.xp)||state.profile.xp||0,lv:(rec&&rec.lv)||state.profile.level||1,th:(rec&&rec.th)||state.profile.theme||'cyber',pendingVerification:false,ts:Date.now()});}}catch(e){console.warn('Directory sync postponed:',e);}
