@@ -1292,7 +1292,7 @@ document.getElementById('msg-input').addEventListener('focus',()=>{setTimeout(()
 document.getElementById('cm-input').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,90)+'px';});
 boot();
 if("serviceWorker" in navigator && location.protocol === "https:"){
-  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(err=>console.warn("CyberForce offline mode unavailable:",err)));
+  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(err=>console.warn("CyberForce offline mode unavailable:",err)));
 }
 </script>
 </body>
