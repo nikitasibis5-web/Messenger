@@ -1,5 +1,11 @@
 {
-  "version": 15,
-  "versionName": "1.5.0",
-  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk"
+  "version": 16,
+  "versionName": "1.6.0",
+  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk",
+  "releaseNotes": [
+    "Обновлённый CyberForce Studio",
+    "Новые темы и улучшенный редактор",
+    "Обновление приложения с предложением установить APK",
+    "Подготовка Android-сборки для Google Play"
+  ]
 }
