@@ -1008,7 +1008,8 @@ const m={id:uid(),chatId:c.id,kind:'text',content:'',text,reply:state.replyTo,in
 state.msgCache[c.id].push(m);saveMsg(m);touchLast(c,m);c.draft='';saveChat(c);appendMessage(m);scrollBottom();input.value='';autoGrow();toggleSendButton();clearCompose();addXP(10);questProgress('msg10');playSound('send');haptic(8);dispatchMessage(c,m);if(state.invisibleMode)setTimeout(()=>deleteMsgLocal(c.id,m.id),10000);renderChats();}
 async function askAI(text){if(state.activeChat===AI_ID)showTyping();
 try{
-const response=await fetch('https://cyberforce-ai.nikitasibis5.workers.dev/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});
+const history=(state.msgCache[AI_ID]||[]).filter(m=>m&&typeof m.text==='string'&&m.text.trim()).slice(-12).map(m=>({role:m.out?'user':'assistant',content:m.text.slice(0,3000)}));
+const response=await fetch('https://cyberforce-ai.nikitasibis5.workers.dev/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,messages:history})});
 const data=await response.json();if(!response.ok)throw new Error(data.error||'Сервер CyberForce AI временно недоступен.');
 const answer=String(data.answer||'Не удалось получить ответ от CyberForce AI.');
 hideTyping();await ensureMessages(AI_ID);const m={id:uid(),chatId:AI_ID,kind:'text',content:'',text:answer,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};state.msgCache[AI_ID].push(m);saveMsg(m);const c=state.chats[AI_ID];touchLast(c,m);saveChat(c);if(state.activeChat===AI_ID){appendMessage(m);scrollBottom();}playSound('receive');renderChats();
