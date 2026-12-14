@@ -694,7 +694,8 @@ window.addEventListener('error',e=>{try{toast('Ошибка: '+(e.message||''),'
 
 function authMsg(m,cls){const el=document.getElementById('auth-status');el.className='auth-status'+(cls?' '+cls:'');el.innerText=m||'';}
 function setAuthMode(m){state.authMode=m;const reg=m==='reg';document.getElementById('seg-login').classList.toggle('active',!reg);document.getElementById('seg-reg').classList.toggle('active',reg);document.getElementById('a-name').style.display=reg?'block':'none';document.getElementById('a-phone-row').style.display=reg?'flex':'none';document.getElementById('a-reset').style.display=reg?'none':'block';document.getElementById('a-password').autocomplete=reg?'new-password':'current-password';document.getElementById('a-go').innerText=reg?'Зарегистрироваться':'Войти';authMsg('');}
-function normalizePhoneInput(cc,raw){const value=String(raw||'').trim();if(value.startsWith('+'))return cleanPhone(value);if(value.startsWith('00'))return cleanPhone(value.slice(2));const digits=cleanPhone(value),code=cleanPhone(cc);if(digits.startsWith(code)&&digits.length>=10)return digits;return code+digits;}
+function normalizePhoneInput(cc,raw){const value=String(raw||'').trim();if(value.startsWith('+'))return cleanPhone(value);if(value.startsWith('00'))return cleanPhone(value.slice(2));const digits=cleanPhone(value),code=cleanPhone(cc);if(COUNTRIES.some(c=>digits.startsWith(c[0])&&digits.length>=10))return digits;return code+digits;}
+function normalizeContactPhone(raw){const value=String(raw||'').trim();if(value.startsWith('+'))return cleanPhone(value);if(value.startsWith('00'))return cleanPhone(value.slice(2));let digits=cleanPhone(value),own=cleanPhone(state.profile.phone),codes=COUNTRIES.map(c=>String(c[0])).sort((a,b)=>b.length-a.length),code=codes.find(c=>own.startsWith(c));if(code&&digits.length>=7&&digits.length<=12){digits=digits.replace(/^0/,'');return code+digits;}return digits;}
 function readAuth(){return{email:document.getElementById('a-email').value.trim().toLowerCase(),password:document.getElementById('a-password').value,phone:normalizePhoneInput(document.getElementById('a-cc').value,document.getElementById('a-phone').value),name:document.getElementById('a-name').value.trim()};}
 const firebaseConfig={apiKey:"AIzaSyAB1TUc5Rqv1tYiEW60oaYHC8kFVONj1Ws",authDomain:"cybersengerr.firebaseapp.com",projectId:"cybersengerr",storageBucket:"cybersengerr.firebasestorage.app",messagingSenderId:"626336468510",appId:"1:626336468510:web:3b736af4e152170b52680f",measurementId:"G-04FG83GDG1"};
 let cfAuth=null;
@@ -894,7 +895,7 @@ if(!navigator.contacts||typeof navigator.contacts.select!=='function'){toast('Э
 try{
  const picked=await navigator.contacts.select(['name','tel'],{multiple:true});if(!picked||!picked.length)return;let added=0;
  for(const entry of picked){
-  const tel=Array.isArray(entry.tel)?entry.tel[0]:(entry.tel||''),phone=cleanPhone(tel);
+  const tel=Array.isArray(entry.tel)?entry.tel[0]:(entry.tel||''),phone=normalizeContactPhone(tel);
   if(phone.length<10||phone===cleanPhone(state.profile.phone))continue;
   let rec=null;try{rec=await dirFind(phone);}catch(e){}
   if(!rec||rec.pendingVerification)continue;
