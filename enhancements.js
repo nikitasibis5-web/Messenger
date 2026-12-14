@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const VERSION=14,APK_URL='https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk',VERSION_URL='https://nikitasibis5-web.github.io/Messenger/version.json',KEY='cf_studio_apps_v1';
+const VERSION=15,APK_URL='https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk',VERSION_URL='https://nikitasibis5-web.github.io/Messenger/version.json',KEY='cf_studio_apps_v1';
 const $=(s,r=document)=>r.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const themes=[['neon','Неон','#071323','#0d2038','#20d9ff'],['matrix','Матрица','#020b06','#07170c','#35e875'],['sakura','Сакура','#1b0c1a','#2a1429','#ff8ac6'],['dracula','Дракула','#171421','#242033','#bd93f9'],['coffee','Кофе','#17100b','#2b1d14','#d9a066'],['amoled','AMOLED','#000','#101014','#fff'],['mint','Мята','#071714','#102822','#61e6bd'],['crimson','Рубин','#17070d','#2a0d18','#ff4568'],['lavender','Лаванда','#171327','#27203f','#c6a8ff'],['arctic','Арктика','#07151d','#102a38','#70e1ff'],['terminal','Терминал','#030a0a','#0b1717','#39ffb6'],['royal','Королевская','#100a20','#20143a','#f0c66e'],['coral','Коралл','#1b100f','#30201e','#ff927e'],['steel','Сталь','#10151b','#1c2732','#9ac5e8']];
 let themeCss='';themes.forEach(t=>{themeCss+='[data-theme="'+t[0]+'"]{--bg:'+t[2]+';--surface:'+t[3]+';--surface2:'+t[3]+';--text:#f2f5fb;--text2:#a4b2c2;--primary:'+t[4]+';--primary2:'+t[4]+';--accent:'+t[4]+';--border:'+t[4]+'44}\n';});
@@ -20,4 +20,61 @@ async function checkUpdate(){try{const r=await fetch(VERSION_URL+'?t='+Date.now(
 function mount(){const d=$('[onclick="downloadApp()"]');if(d)d.remove();const a=$('#cyberforce-apk-download');if(a)a.remove();const ins=$('#btn-install-app');if(ins)ins.remove();const grid=$('#modal-themes .theme-grid');if(grid&&!grid.dataset.cfExtra){grid.dataset.cfExtra='1';themes.forEach(t=>{const e=document.createElement('button');e.className='cf-theme-opt';e.dataset.theme=t[0];e.textContent=t[1];e.style.background='linear-gradient(135deg,'+t[3]+','+t[4]+')';e.onclick=()=>window.applyTheme&&window.applyTheme(t[0]);grid.appendChild(e)})}['ct-bg','ct-surface','ct-surface2','ct-text','ct-text2','ct-primary','ct-accent'].forEach(id=>{const el=$('#'+id);if(el&&!el.dataset.cfLive){el.dataset.cfLive='1';el.addEventListener('input',()=>{const map={'ct-bg':'--bg','ct-surface':'--surface','ct-surface2':'--surface2','ct-text':'--text','ct-text2':'--text2','ct-primary':'--primary','ct-accent':'--accent'};document.documentElement.style.setProperty(map[id],el.value);});}});const card=document.createElement('div');card.className='cf-studio-card';card.id='cf-studio-card';card.innerHTML='<div class="cf-ico">🧩</div><div><b>CyberForce Studio</b><small>Создавай и запускай свои HTML-приложения</small></div><span style="margin-left:auto">›</span>';card.onclick=()=>openApp(null);const s=[...document.querySelectorAll('.section-label')].find(x=>/данные и файл/i.test(x.textContent));if(s&&!$('#cf-studio-card'))s.parentNode.insertBefore(card,s.nextSibling);addStudio();updateUi()}
 window.CFStudio={open:()=>openApp(null)};window.CF_APP_VERSION=VERSION;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{mount();setTimeout(checkUpdate,1800)});else{mount();setTimeout(checkUpdate,1800)}
+})();
+
+// CyberForce 1.5: better theme editor and HTML Studio tools.
+(function(){
+  const $ = (s,r=document)=>r.querySelector(s);
+  function themeValue(id,fallback){const el=$('#'+id);return el&&el.value||fallback;}
+  window.saveCustomTheme=function(){
+    const c=$('#theme-canvas');
+    const data={
+      bg:themeValue('ct-bg','#0a0a0f'),
+      surface:themeValue('ct-surface','#13131a'),
+      surface2:themeValue('ct-surface2','#1a1a24'),
+      text:themeValue('ct-text','#e8e8f0'),
+      text2:themeValue('ct-text2','#8888a0'),
+      primary:themeValue('ct-primary','#6c5ce7'),
+      accent:themeValue('ct-accent','#00d2ff'),
+      wallpaper:c&&c.toDataURL('image/jpeg',.72)
+    };
+    state.settings.customTheme=data;
+    saveSettings();
+    applyTheme('custom');
+    toast('Твоя тема сохранена! 🎨','success');
+    closeModal('modal-themes');
+  };
+  function addStudioTools(){
+    const actions=$('#cf-studio-modal .cf-actions');
+    if(!actions||$('#cf-studio-import'))return;
+    const imp=document.createElement('button');
+    imp.id='cf-studio-import';imp.textContent='Импорт HTML';
+    const exp=document.createElement('button');
+    exp.id='cf-studio-export';exp.textContent='Экспорт HTML';
+    const file=document.createElement('input');
+    file.type='file';file.accept='.html,.htm,text/html';file.hidden=true;file.id='cf-studio-file';
+    actions.append(imp,exp,file);
+    imp.onclick=()=>file.click();
+    file.onchange=async()=>{
+      const f=file.files&&file.files[0];file.value='';if(!f)return;
+      if(f.size>500000)return alert('Файл больше 500 КБ.');
+      $('#cf-studio-code').value=await f.text();
+      $('#cf-studio-title').value=f.name.replace(/\.html?$/i,'')||'Моё приложение';
+      currentPreview(); 
+    };
+    exp.onclick=()=>{
+      const blob=new Blob([$('#cf-studio-code').value],{type:'text/html;charset=utf-8'});
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+      a.download=($('#cf-studio-title').value.trim()||'cyberforce-app').replace(/[^\p{L}\p{N}_-]+/gu,'-')+'.html';
+      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+    };
+  }
+  function currentPreview(){const f=$('#cf-studio-preview');if(f){f.setAttribute('sandbox','allow-scripts');f.srcdoc=$('#cf-studio-code').value;}}
+  const oldMount=window.CFStudio&&window.CFStudio.open;
+  const observer=new MutationObserver(()=>{if($('#cf-studio-modal')){addStudioTools();}});
+  observer.observe(document.documentElement,{childList:true,subtree:true});
+  document.addEventListener('DOMContentLoaded',addStudioTools);
+  setTimeout(addStudioTools,700);
+  window.CFStudio=window.CFStudio||{};
+  window.CFStudio.importHtml=()=>$('#cf-studio-file')?.click();
 })();
