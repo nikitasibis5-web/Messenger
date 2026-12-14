@@ -7,9 +7,6 @@ const PROJECT_ID = "cybersengerr";
 const ADMIN_PHONE = "79960712790";
 const allowedOrigins = new Set([
   "https://nikitasibis5-web.github.io",
-  "capacitor://localhost",
-  "https://localhost",
-  "http://localhost",
   "http://localhost:3000",
   "http://127.0.0.1:5500"
 ]);
@@ -130,7 +127,7 @@ Bun.serve({
       const lower = message.toLowerCase();
       let reply = "";
       let mode = "cyberforce-core";
-      const arithmetic = message.match(/^\s*(-?\d+(?:[.,]\d+)?)\s*([+*/-])\s*(-?\d+(?:[.,]\d+)?)\s*[?=]?\s*$/);
+      const arithmetic = message.match(/^\\s*(-?\\d+(?:[.,]\\d+)?)\\s*([+*/-])\\s*(-?\\d+(?:[.,]\\d+)?)\\s*[?=]?\\s*$/);
       if (/^(привет|здравствуй|хай|hello|hi|добрый день|доброе утро|добрый вечер)/i.test(lower)) {
         reply = "Привет! Я CyberForce AI — собственный помощник мессенджера. Пока я работаю на встроенном ядре: умею разбирать простые запросы, помогать с функциями CyberForce и создавать базовые заготовки. Что будем делать?";
       } else if (/(кто ты|как тебя зовут|ты кто)/i.test(lower)) {
@@ -144,7 +141,7 @@ Bun.serve({
         reply = "Я могу помочь разобраться с CyberForce. Сейчас сообщения и часть профиля хранятся на устройстве, общая лента новостей синхронизируется через сервер. Напиши, что именно нужно настроить или исправить — разберём по шагам.";
       } else if (/(сделай|создай|напиши|сгенерируй).*(сайт|приложен|html|страниц|калькулятор|игр|бот)/i.test(lower)) {
         const title = message.replace(/[<>]/g, "").slice(0, 90);
-        reply = "Вот стартовый HTML-проект для CyberForce Studio. Это базовая заготовка, а не результат обучения нейросети:\n\n```html\n<!doctype html>\n<html lang=\"ru\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Мой проект</title>\n<style>body{font:16px system-ui;background:#101827;color:white;min-height:100vh;display:grid;place-items:center;margin:0}main{max-width:560px;padding:24px;border-radius:20px;background:#1d2b42}button{padding:12px 18px;border:0;border-radius:10px;background:#6c5ce7;color:white}</style>\n</head>\n<body><main><h1>Мой проект</h1><p>" + title.replace(/&/g, "&amp;") + "</p><button id=\"action\">Нажми</button><p id=\"result\"></p></main><script>document.getElementById('action').onclick=()=>document.getElementById('result').textContent='Работает!';<\/script></body>\n</html>\n```\nСкопируй код в CyberForce Studio и запусти предпросмотр. Если опишешь внешний вид и функции подробнее, я смогу точнее собрать следующий вариант.";
+        reply = "Вот стартовый HTML-проект для CyberForce Studio. Это базовая заготовка, а не результат обучения нейросети:\\n\\n```html\\n<!doctype html>\\n<html lang=\"ru\">\\n<head>\\n<meta charset=\"utf-8\">\\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\\n<title>Мой проект</title>\\n<style>body{font:16px system-ui;background:#101827;color:white;min-height:100vh;display:grid;place-items:center;margin:0}main{max-width:560px;padding:24px;border-radius:20px;background:#1d2b42}button{padding:12px 18px;border:0;border-radius:10px;background:#6c5ce7;color:white}</style>\\n</head>\\n<body><main><h1>Мой проект</h1><p>" + title.replace(/&/g, "&amp;") + "</p><button id=\"action\">Нажми</button><p id=\"result\"></p></main><script>document.getElementById('action').onclick=()=>document.getElementById('result').textContent='Работает!';<\\/script></body>\\n</html>\\n```\\nСкопируй код в CyberForce Studio и запусти предпросмотр. Если опишешь внешний вид и функции подробнее, я смогу точнее собрать следующий вариант.";
       } else if (/(помоги|объясни|как сделать|почему|ошибка|не работает)/i.test(lower)) {
         reply = "Давай разберёмся. Я пока не подключён к полноценной большой языковой модели, поэтому мне нужны детали: что ты нажимаешь, что должно произойти и какой текст ошибки появляется? По этим данным моё ядро сможет подобрать следующий шаг.";
       } else {
