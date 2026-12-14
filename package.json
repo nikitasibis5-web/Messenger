@@ -1,0 +1,17 @@
+{
+  "name": "cyberforce-messenger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CyberForce Messenger Android wrapper",
+  "scripts": {
+    "build:web": "mkdir -p www && cp index.html manifest.json sw.js icon.svg www/",
+    "android:sync": "npm run build:web && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
+}
