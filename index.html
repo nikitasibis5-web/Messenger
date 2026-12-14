@@ -388,7 +388,7 @@ a{color:var(--accent)}
 <h1>CyberForce</h1><p>Один аккаунт — любой браузер</p>
 <div class="seg"><button class="seg-btn active" id="seg-login" onclick="setAuthMode('login')">Вход</button><button class="seg-btn" id="seg-reg" onclick="setAuthMode('reg')">Регистрация</button></div>
 <div class="phone-row"><select class="ctry country-select" id="a-cc"></select><input type="tel" id="a-phone" placeholder="Номер телефона" inputmode="numeric"></div>
-<input type="text" id="a-name" placeholder="Ваше имя" maxlength="20" style="display:none">
+<input type="text" id="a-name" placeholder="Ваше имя" maxlength="20" style="display:none"><div id="a-code-wrap" style="display:none"><input type="text" id="a-code" placeholder="6-значный код из SMS" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div><div id="recaptcha-container"></div>
 
 <button class="btn-primary" id="a-go" onclick="authSubmit()">Войти</button>
 
@@ -608,7 +608,7 @@ function dbByIndex(s,i,v){return new Promise(res=>{const r=tx(s).objectStore(s).
 function dbClear(s){return new Promise(res=>{const r=tx(s,'readwrite').objectStore(s).clear();r.onsuccess=()=>res();r.onerror=()=>res();});}
 function dbBulk(s,arr){return new Promise(res=>{if(!arr.length)return res();const t=tx(s,'readwrite'),o=t.objectStore(s);arr.forEach(v=>o.put(v));t.oncomplete=()=>res();t.onerror=()=>res();});}
 
-const state={profile:{phone:'',name:'',avatar:'',bio:'',xp:0,level:1,role:'user',theme:'cyber'},account:null,authMode:'login',verified:{},
+const state={profile:{phone:'',name:'',avatar:'',bio:'',xp:0,level:1,role:'user',theme:'cyber'},account:null,authMode:'login',verified:{},smsAuth:null,smsConfirmation:null,smsPhone:'',smsVerifiedPhone:'',smsRecaptcha:null,
 settings:{sounds:true,haptics:true,notifications:false,enterSend:true,transcribe:true,fontSize:15,wallpaper:'default'},
 quests:{},blocked:[],chats:{},msgCache:{},stories:[],scheduled:[],outbox:[],
 peer:null,peerEverOpen:false,connections:{},activeChat:null,editingId:null,replyTo:null,forwardingIds:[],
@@ -672,14 +672,60 @@ else document.getElementById('auth-screen').classList.add('active');}
 window.addEventListener('error',e=>{try{toast('Ошибка: '+(e.message||''),'error');}catch(_){}});
 
 function authMsg(m,cls){const el=document.getElementById('auth-status');el.className='auth-status'+(cls?' '+cls:'');el.innerText=m||'';}
-function setAuthMode(m){state.authMode=m;const reg=m==='reg';
+function setAuthMode(m){resetSmsFlow();state.authMode=m;const reg=m==='reg';
 document.getElementById('seg-login').classList.toggle('active',!reg);document.getElementById('seg-reg').classList.toggle('active',reg);
 document.getElementById('a-name').style.display=reg?'block':'none';
 document.getElementById('a-go').innerText=reg?'Создать аккаунт':'Войти';authMsg('');}
 function readAuth(){return{phone:cleanPhone(document.getElementById('a-cc').value+document.getElementById('a-phone').value),name:document.getElementById('a-name').value.trim()};}
+async function getFirebasePhoneAuth(){
+if(state.smsAuth)return state.smsAuth;
+const appSdk=await import('https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js');
+const authSdk=await import('https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js');
+const cfg={apiKey:'AIzaSyAB1TUc5Rqv1tYiEW60oaYHC8kFVONj1Ws',authDomain:'cybersengerr.firebaseapp.com',projectId:'cybersengerr',storageBucket:'cybersengerr.firebasestorage.app',messagingSenderId:'626336468510',appId:'1:626336468510:web:57688c6cf1cab84552680f',measurementId:'G-JRR6J6Y97D'};
+const app=appSdk.getApps().length?appSdk.getApp():appSdk.initializeApp(cfg);
+const auth=authSdk.getAuth(app);
+state.smsAuth={auth,authSdk};return state.smsAuth;
+}
+async function requestSmsCode(phone){
+const {auth,authSdk}=await getFirebasePhoneAuth();
+if(!state.smsRecaptcha)state.smsRecaptcha=new authSdk.RecaptchaVerifier(auth,'recaptcha-container',{size:'invisible'});
+state.smsConfirmation=await authSdk.signInWithPhoneNumber(auth,'+'+phone,state.smsRecaptcha);
+state.smsPhone=phone;
+}
+function resetSmsFlow(){
+state.smsConfirmation=null;state.smsPhone='';state.smsVerifiedPhone='';state.smsRecaptcha=null;
+const wrap=document.getElementById('a-code-wrap'),code=document.getElementById('a-code');
+if(wrap)wrap.style.display='none';if(code)code.value='';
+const btn=document.getElementById('a-go');if(btn)btn.innerText=state.authMode==='reg'?'Создать аккаунт':'Войти';
+}
 async function authSubmit(){
 const f=readAuth(),btn=document.getElementById('a-go');
 if(f.phone.length<10)return authMsg('Введите полный номер (10+ цифр)','err');
+if(state.smsVerifiedPhone!==f.phone){
+try{
+if(!state.smsConfirmation||state.smsPhone!==f.phone){
+btn.disabled=true;authMsg('Отправляем SMS-код…');
+await requestSmsCode(f.phone);
+document.getElementById('a-code-wrap').style.display='block';
+btn.innerText='Подтвердить код';
+authMsg('SMS отправлено. Введи код из сообщения.');
+return;
+}
+const code=document.getElementById('a-code').value.trim();
+if(!/^\\d{6}$/.test(code))return authMsg('Введи шестизначный код из SMS.','err');
+btn.disabled=true;authMsg('Проверяем SMS-код…');
+await state.smsConfirmation.confirm(code);
+state.smsVerifiedPhone=f.phone;state.smsConfirmation=null;
+document.getElementById('a-code-wrap').style.display='none';
+btn.innerText=state.authMode==='reg'?'Создать аккаунт':'Войти';
+}catch(e){
+console.warn('Firebase phone auth:',e);
+const code=e&&e.code?String(e.code):'';
+authMsg(code==='auth/operation-not-allowed'?'В Firebase не включён вход по номеру телефона.':code==='auth/too-many-requests'?'Слишком много попыток. Попробуй позже.':'Не удалось отправить или проверить SMS. '+code,'err');
+if(state.smsRecaptcha){try{state.smsRecaptcha.clear();}catch(_){}state.smsRecaptcha=null;}
+}finally{btn.disabled=false;}
+return;
+}
 btn.disabled=true;
 try{
 if(state.authMode==='reg'){
