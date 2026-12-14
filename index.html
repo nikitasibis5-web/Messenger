@@ -458,6 +458,7 @@ a{color:var(--accent)}
 <div class="tab-content" id="tab-3"><div class="chat-list">
 <div class="chat-item" onclick="openProfile()"><div class="avatar" id="settings-avatar">?</div><div class="chat-info"><div class="chat-name">Профиль</div><div class="chat-preview">Имя, аватар, статус</div></div></div>
 <div class="setting-row"><div class="s-ico">☁️</div><div class="s-info"><div class="s-name">Аккаунт</div><div class="s-desc" id="acct-status">Проверка…</div></div><button class="mini-btn" onclick="syncAccount(true)">Синхронизировать</button></div>
+<div class="chat-item" onclick="openChat(AI_ID)"><div class="avatar ai">🤖</div><div class="chat-info"><div class="chat-name">CyberForce AI</div><div class="chat-preview">Открыть ИИ-помощника</div></div><span class="mini-btn">Открыть</span></div>
 
 <div class="chat-item" onclick="openLevelsModal()"><div class="avatar" style="background:var(--gold);color:#000">🏆</div><div class="chat-info"><div class="chat-name">Уровни и бонусы</div><div class="chat-preview">Список 1–30</div></div></div>
 <div class="chat-item" onclick="openThemesModal()"><div class="avatar" style="background:var(--surface2)">🎨</div><div class="chat-info"><div class="chat-name">Темы</div><div class="chat-preview">28+ вариантов и редактор</div></div></div>
@@ -757,8 +758,8 @@ if(!schedInterval)schedInterval=setInterval(sendScheduledDue,5000);if(!newsPollI
 if(!reconnectInterval)reconnectInterval=setInterval(()=>{if(state.peer&&state.peer.disconnected&&!state.peer.destroyed){try{state.peer.reconnect();}catch(e){}}},8000);
 sendScheduledDue();}
 async function ensureSystemChats(){const me=cleanPhone(state.profile.phone),now=Date.now();
-if(!state.chats[AI_ID]){const c={id:AI_ID,name:'CyberChat (AI)',isAI:true,unread:1,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
-const ms=[{id:'ai_w1',chatId:AI_ID,kind:'text',content:'',text:'Привет! Я **CyberChat AI** 🤖\nЯ живу прямо внутри мессенджера CyberForce — это твой раздел «Чаты», а я твой личный собеседник здесь.',out:false,ts:now-7200000,time:getTime(now-7200000),reactions:{},status:'read',commentsCount:0},
+if(!state.chats[AI_ID]){const c={id:AI_ID,name:'CyberForce AI',isAI:true,unread:1,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
+const ms=[{id:'ai_w1',chatId:AI_ID,kind:'text',content:'',text:'Привет! Я **CyberForce AI** 🤖\nЯ живу прямо внутри мессенджера CyberForce — это твой раздел «Чаты», а я твой личный собеседник здесь.',out:false,ts:now-7200000,time:getTime(now-7200000),reactions:{},status:'read',commentsCount:0},
 {id:'ai_w2',chatId:AI_ID,kind:'text',content:'',text:'Отправь **голосовое** или **видеокружок** — я прочитаю расшифровку и отвечу. Звонки мне пока недоступны 📵',out:false,ts:now-7100000,time:getTime(now-7100000),reactions:{},status:'read',commentsCount:0}];
 await dbBulk('messages',ms);state.msgCache[AI_ID]=ms;touchLast(c,ms[1]);state.chats[AI_ID]=c;saveChat(c);}
 if(!state.chats[FAV_ID]){const c={id:FAV_ID,name:'Избранное',isFav:true,unread:0,updatedAt:now,lastText:'',lastTs:0,lastTime:''};const m={id:'fav_w1',chatId:FAV_ID,kind:'text',content:'',text:'⭐ Это твоё личное пространство.\nСохраняй заметки, ссылки и медиа — они видны только тебе.',out:true,ts:now-3600000,time:getTime(now-3600000),reactions:{},status:'read',commentsCount:0};await dbPut('messages',m);state.msgCache[FAV_ID]=[m];touchLast(c,m);state.chats[FAV_ID]=c;saveChat(c);}

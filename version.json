@@ -1,11 +1,10 @@
 {
-  "version": 16,
-  "versionName": "1.6.0",
+  "version": 17,
+  "versionName": "1.7.0",
   "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk",
   "releaseNotes": [
-    "Обновлённый CyberForce Studio",
-    "Новые темы и улучшенный редактор",
-    "Обновление приложения с предложением установить APK",
-    "Подготовка Android-сборки для Google Play"
+    "Добавлена отдельная кнопка CyberForce AI в настройках",
+    "Обновлён раздел ИИ-помощника",
+    "Подготовка собственного ядра CyberForce AI"
   ]
 }
