@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { Browser } from '@capacitor/browser';
 
 const isNative = Capacitor.isNativePlatform();
 const isAndroid = Capacitor.getPlatform() === 'android';
@@ -49,5 +50,10 @@ async function showNotification(title, body) {
 window.CyberForceNative = {
   isNative,
   requestNotifications,
-  showNotification
+  showNotification,
+  async openExternal(url) {
+    if (!url || !/^https:\/\//.test(url)) throw new Error('Invalid external URL');
+    if (isNative) return Browser.open({ url });
+    window.open(url, '_blank', 'noopener');
+  }
 };
