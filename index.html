@@ -665,6 +665,7 @@ localStorage.removeItem('cyberforce_v9');localStorage.removeItem('cyberforce_v8'
 
 async function boot(){
 fillCountries();syncVV();
+if(cfAuth&&typeof cfAuth.authStateReady==='function'){try{await cfAuth.authStateReady();}catch(e){}}
 try{await openDB();}catch(e){document.getElementById('auth-screen').classList.add('active');authMsg('IndexedDB недоступна в этом браузере','err');return;}
 await migrateOld();
 const set=await kvGet('settings'),q=await kvGet('quests'),bl=await kvGet('blocked'),ob=await kvGet('outbox');
