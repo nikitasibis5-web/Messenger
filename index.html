@@ -1008,13 +1008,11 @@ const m={id:uid(),chatId:c.id,kind:'text',content:'',text,reply:state.replyTo,in
 state.msgCache[c.id].push(m);saveMsg(m);touchLast(c,m);c.draft='';saveChat(c);appendMessage(m);scrollBottom();input.value='';autoGrow();toggleSendButton();clearCompose();addXP(10);questProgress('msg10');playSound('send');haptic(8);dispatchMessage(c,m);if(state.invisibleMode)setTimeout(()=>deleteMsgLocal(c.id,m.id),10000);renderChats();}
 async function askAI(text){if(state.activeChat===AI_ID)showTyping();
 try{
-const user=firebase.auth().currentUser;if(!user)throw new Error('Войди в аккаунт, чтобы пользоваться CyberForce AI.');
-const token=await user.getIdToken();
-const response=await fetch(API_URL+'/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({message:text})});
-const data=await response.json();if(!response.ok)throw new Error(data.error==='unauthorized'?'Сессия истекла. Перезайди в аккаунт.':'Сервер CyberForce AI временно недоступен.');
-const answer=String(data.reply||'Не удалось получить ответ от CyberForce AI.');
+const response=await fetch('https://cyberforce-ai.nikitasibis5.workers.dev/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});
+const data=await response.json();if(!response.ok)throw new Error(data.error||'Сервер CyberForce AI временно недоступен.');
+const answer=String(data.answer||'Не удалось получить ответ от CyberForce AI.');
 hideTyping();await ensureMessages(AI_ID);const m={id:uid(),chatId:AI_ID,kind:'text',content:'',text:answer,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};state.msgCache[AI_ID].push(m);saveMsg(m);const c=state.chats[AI_ID];touchLast(c,m);saveChat(c);if(state.activeChat===AI_ID){appendMessage(m);scrollBottom();}playSound('receive');renderChats();
-}catch(e){let answer='';try{const backup=await fetch('https://text.pollinations.ai/'+encodeURIComponent(AI_CONTEXT+'Сообщение пользователя: '+text));if(backup.ok)answer=(await backup.text())+'\\n\\n(Резервный режим CyberForce AI)';}catch(_){}hideTyping();await ensureMessages(AI_ID);const m={id:uid(),chatId:AI_ID,kind:'text',content:'',text:answer||'CyberForce AI пока не подключён к серверу. Попробуй позже.',out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};state.msgCache[AI_ID].push(m);saveMsg(m);const c=state.chats[AI_ID];touchLast(c,m);saveChat(c);if(state.activeChat===AI_ID){appendMessage(m);scrollBottom();}renderChats();}
+}catch(e){hideTyping();await ensureMessages(AI_ID);const m={id:uid(),chatId:AI_ID,kind:'text',content:'',text:'CyberForce AI: '+String(e.message||'не удалось подключиться.'),out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};state.msgCache[AI_ID].push(m);saveMsg(m);const c=state.chats[AI_ID];touchLast(c,m);saveChat(c);if(state.activeChat===AI_ID){appendMessage(m);scrollBottom();}renderChats();}
 }
 function showTyping(){hideTyping();const box=document.getElementById('messages'),row=document.createElement('div');row.className='msg-wrapper in';row.id='typing-row';row.innerHTML='<div class="msg-col"><div class="bubble typing-bubble"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span></div></div>';box.appendChild(row);scrollBottom();}
 function hideTyping(){const t=document.getElementById('typing-row');if(t)t.remove();}
