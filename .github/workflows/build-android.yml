@@ -12,6 +12,8 @@ on:
       - "package.json"
       - "capacitor.config.json"
       - "native-bridge.js"
+      - "enhancements.js"
+      - "version.json"
       - "scripts/**"
       - ".github/workflows/build-android.yml"
 
@@ -36,6 +38,12 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 16 SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
       - name: Install dependencies
         run: npm install
 
@@ -56,6 +64,18 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Build unsigned Google Play bundle draft
+        working-directory: android
+        run: ./gradlew bundleRelease
+
+      - name: Upload Play bundle draft
+        uses: actions/upload-artifact@v4
+        with:
+          name: CyberForce-Play-AAB-unsigned
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Publish APK for website download
         run: |
