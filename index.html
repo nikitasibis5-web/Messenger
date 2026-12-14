@@ -699,11 +699,11 @@ let credential;
 if(state.authMode==='reg'){
 authMsg('Создаём аккаунт по почте…');
 const exists=await dirFind(f.phone).catch(()=>null);
-if(exists)return authMsg('Этот номер уже привязан к аккаунту CyberForce. Для переноса старого аккаунта понадобится отдельная привязка.', 'err');
+if(exists&&state.profile.phone!==f.phone)return authMsg('Этот номер уже привязан к другому аккаунту CyberForce. Используй свой прежний аккаунт на этом устройстве для переноса.', 'err');
 credential=await cfAuth.createUserWithEmailAndPassword(f.email,f.password);
 await credential.user.updateProfile({displayName:f.phone});
 await credential.user.sendEmailVerification().catch(()=>{});
-const dirId=await dirPut(f.phone,{pin:'',n:f.name,b:'',xp:0,lv:1,th:'cyber',email:f.email,ts:Date.now()},null).catch(()=>null);
+const dirId=await dirPut(f.phone,{...(exists||{}),pin:'',n:f.name,b:(exists&&exists.b)||'',xp:(exists&&exists.xp)||0,lv:(exists&&exists.lv)||1,th:(exists&&exists.th)||'cyber',email:f.email,ts:Date.now()},null).catch(()=>null);
 await wipeStores();
 state.profile={phone:f.phone,name:f.name,avatar:'',bio:'',xp:0,level:1,role:f.phone===ADMIN_PHONE?'creator':'user',theme:'cyber'};
 state.account={phone:f.phone,email:f.email,uid:credential.user.uid,dirId:dirId,synced:!!dirId};
@@ -727,7 +727,7 @@ finally{btn.disabled=false;}
 async function resetEmailPassword(){const email=document.getElementById('a-email').value.trim();if(!email||!/^\S+@\S+\.\S+$/.test(email))return authMsg('Сначала введи свою почту.','err');try{if(!cfAuth)throw new Error('Firebase не загрузился.');await cfAuth.sendPasswordResetEmail(email);authMsg('Ссылка для сброса пароля отправлена на почту. Проверь также папку «Спам».','ok');}catch(e){authMsg(authErrorMessage(e),'err');}}
 async function syncAccount(manual){
 if(!state.account||!state.account.phone){if(manual)toast('Сначала войди в аккаунт','error');return;}
-try{const id=await dirPut(state.account.phone,{pin:'',n:state.profile.name,b:state.profile.bio||'',xp:state.profile.xp||0,lv:state.profile.level||1,th:state.profile.theme||'cyber',ts:Date.now()},state.account.dirId);
+try{const id=await dirPut(state.account.phone,{pin:'',n:state.profile.name,b:state.profile.bio||'',xp:state.profile.xp||0,lv:state.profile.level||1,th:state.profile.theme||'cyber',email:state.account.email||'',ts:Date.now()},state.account.dirId);
 state.account.dirId=id;state.account.synced=true;saveAccount();updateAcctStatus();if(manual)toast('Аккаунт синхронизирован ☁️','success');}
 catch(e){state.account.synced=false;saveAccount();updateAcctStatus();if(manual)toast('Нет связи с сервером аккаунтов. Попробуй позже.','error');}}
 function updateAcctStatus(){const el=document.getElementById('acct-status');if(!el)return;
