@@ -579,12 +579,12 @@ function b64enc(s){const b=new TextEncoder().encode(s);let r='';for(let i=0;i<b.
 function b64dec(s){const bin=atob(s),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return new TextDecoder().decode(b);}
 function fetchT(url,opt,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||12000);return fetch(url,Object.assign({},opt,{signal:c.signal})).finally(()=>clearTimeout(t));}
 async function dirFind(phone){
-const key=dirKey(phone),r=await fetchT(API_URL+'/api/accounts/'+encodeURIComponent(key),{cache:'no-store'});
+const key=dirKey(phone),r=await fetchT(API_URL+'/api/accounts/'+key,{cache:'no-store'});
 if(r.status===404)return null;if(!r.ok)throw new Error('account_read');
 const j=await r.json();return Object.assign({id:key},j.data||{});
 }
 async function dirPut(phone,data,id){
-const key=dirKey(phone),r=await fetchT(API_URL+'/api/accounts/'+encodeURIComponent(key),{
+const key=dirKey(phone),r=await fetchT(API_URL+'/api/accounts/'+key,{
 method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})
 });
 if(!r.ok)throw new Error('account_write');return key;
