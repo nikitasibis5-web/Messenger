@@ -110,7 +110,6 @@ Bun.serve({
     const prefix = "/api/accounts/";
     const key = path.startsWith(prefix) ? path.slice(prefix.length) : "";
     if (!key.startsWith("cf12:") || key.length !== 45 || ![...key.slice(5)].every(ch => "0123456789abcdef".includes(ch))) return json({ error: "not_found" }, 404, origin);
-    const key = match[1];
     if (req.method === "GET") {
       const rows = await sql`SELECT account_key, data FROM cf_accounts WHERE account_key = ${key} LIMIT 1`;
       if (!rows.length) return json({ error: "account_not_found" }, 404, origin);
