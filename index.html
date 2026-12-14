@@ -695,7 +695,7 @@ if(authMethod==='phone'||state.authMode==='reg'){
  if(f.phone.length<10)return authMsg('Введи полный номер телефона.','err');
  if(state.authMode==='reg'&&f.name.length<2)return authMsg('Укажи имя (минимум 2 символа).','err');
  if(authMethod==='email'&&state.authMode==='reg'){
-  if(!f.email||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(f.email))return authMsg('Введи корректную почту Gmail.','err');
+  if(!f.email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))return authMsg('Введи корректную почту Gmail.','err');
   if(f.password.length<6)return authMsg('Пароль должен содержать минимум 6 символов.','err');
  }
  btn.disabled=true;
@@ -713,7 +713,7 @@ if(authMethod==='phone'||state.authMode==='reg'){
  finally{btn.disabled=false;}
  return;
 }
-if(!f.email||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
+if(!f.email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
 if(f.password.length<6)return authMsg('Пароль должен содержать минимум 6 символов.','err');
 btn.disabled=true;
 try{
@@ -734,7 +734,7 @@ finally{btn.disabled=false;}
 async function confirmAuthSms(){
  const code=document.getElementById('a-sms-code').value.trim(),f=pendingAuthForm;
  if(!pendingSmsConfirmation||!f)return authMsg('Сначала запроси SMS-код.','err');
- if(!/^\\d{6}$/.test(code))return authMsg('Введи все 6 цифр из SMS.','err');
+ if(!/^\d{6}$/.test(code))return authMsg('Введи все 6 цифр из SMS.','err');
  const b=document.getElementById('a-confirm-sms');b.disabled=true;
  try{
   authMsg('Проверяем SMS-код…');
