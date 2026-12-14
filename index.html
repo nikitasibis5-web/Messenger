@@ -675,7 +675,7 @@ const cs=await dbAll('chats');cs.forEach(c=>state.chats[c.id]=c);
 const prof=await kvGet('profile'),acc=await kvGet('account');
 if(prof&&prof.phone)Object.assign(state.profile,prof);
 if(acc&&acc.phone)state.account=acc;
-if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){if(acc&&acc.email&&cfAuth&&cfAuth.currentUser&&!cfAuth.currentUser.emailVerified){document.getElementById('auth-screen').classList.add('active');authMsg('Подтверди почту по ссылке из письма, чтобы войти.','err');}else await initApp();}
+if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){if(acc&&acc.email&&(!cfAuth||!cfAuth.currentUser||!cfAuth.currentUser.emailVerified)){document.getElementById('auth-screen').classList.add('active');authMsg('Для входа через Gmail сначала подтверди почту по ссылке из письма.','err');}else await initApp();}
 else document.getElementById('auth-screen').classList.add('active');}
 window.addEventListener('error',e=>{try{toast('Ошибка: '+(e.message||''),'error');}catch(_){}});
 
@@ -769,7 +769,7 @@ function updateAcctStatus(){const el=document.getElementById('acct-status');if(!
 if(!state.account)el.innerText='Локальный аккаунт';
 else el.innerText=(state.account.synced&&state.account.dirId?'Синхронизирован ☁️ · вход из любого браузера':'Локальный аккаунт · нужна синхронизация');}
 async function wipeStores(){for(const s of ['chats','messages','stories','scheduled','comments'])await dbClear(s);state.chats={};state.msgCache={};state.stories=[];state.scheduled=[];state.outbox=[];state.blocked=[];state.quests={};chatSig='';contactsSig='';saveBlocked();saveQuests();saveOutbox();}
-async function logout(){const ok=await confirmDlg('Выйти?','Данные останутся на устройстве. Для входа потребуется почта и пароль.','Выйти',true);if(!ok)return;localStorage.setItem(LOGGED_OUT,'1');location.reload();}
+async function logout(){const ok=await confirmDlg('Выйти?','Данные останутся на устройстве. Для входа потребуется подтверждение аккаунта.','Выйти',true);if(!ok)return;localStorage.setItem(LOGGED_OUT,'1');if(cfAuth)await cfAuth.signOut().catch(()=>{});location.reload();}
 
 let schedInterval=null,reconnectInterval=null,newsPollInterval=null;
 async function initApp(){document.getElementById('auth-screen').classList.remove('active');document.getElementById('app-screen').classList.add('active');
