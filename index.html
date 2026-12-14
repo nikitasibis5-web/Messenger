@@ -705,7 +705,7 @@ await credential.user.updateProfile({displayName:f.phone});
 await credential.user.sendEmailVerification().catch(()=>{});
 const dirId=await dirPut(f.phone,{...(exists||{}),pin:'',n:f.name,b:(exists&&exists.b)||'',xp:(exists&&exists.xp)||0,lv:(exists&&exists.lv)||1,th:(exists&&exists.th)||'cyber',email:f.email,ts:Date.now()},null).catch(()=>null);
 await wipeStores();
-state.profile={phone:f.phone,name:f.name,avatar:'',bio:'',xp:0,level:1,role:f.phone===ADMIN_PHONE?'creator':'user',theme:'cyber'};
+state.profile={phone:f.phone,name:f.name,avatar:(exists&&state.profile.phone===f.phone?state.profile.avatar:''),bio:(exists&&state.profile.phone===f.phone?state.profile.bio:'')||'',xp:(exists&&state.profile.phone===f.phone?state.profile.xp:0)||0,level:(exists&&state.profile.phone===f.phone?state.profile.level:1)||1,role:f.phone===ADMIN_PHONE?'creator':'user',theme:(exists&&state.profile.phone===f.phone?state.profile.theme:'cyber')||'cyber'};
 state.account={phone:f.phone,email:f.email,uid:credential.user.uid,dirId:dirId,synced:!!dirId};
 saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);await initApp();
 toast('Аккаунт создан! Проверь почту для подтверждения адреса.','success',5000);
