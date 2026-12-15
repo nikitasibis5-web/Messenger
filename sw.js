@@ -1,4 +1,4 @@
-const CACHE_NAME = "cyberforce-shell-v14";
+const CACHE_NAME = "cyberforce-shell-v15";
 const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon.svg", "./enhancements.js"];
 
 self.addEventListener("install", event => {
