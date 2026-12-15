@@ -471,6 +471,7 @@ a{color:var(--accent)}
 <div class="setting-row"><div class="s-ico">⏎</div><div class="s-info"><div class="s-name">Enter отправляет</div><div class="s-desc">Shift+Enter — новая строка</div></div><div class="switch" id="sw-enterSend" onclick="toggleSetting('enterSend')"></div></div>
 <div class="setting-row"><div class="s-ico">🎙</div><div class="s-info"><div class="s-name">Расшифровка голосовых</div><div class="s-desc">Текст под голосовыми и кружками</div></div><div class="switch" id="sw-transcribe" onclick="toggleSetting('transcribe')"></div></div>
 <div class="section-label">Данные и файл</div>
+<div class="chat-item" id="cf-apk-download-row" onclick="downloadApk()"><div class="avatar" style="background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff">📲</div><div class="chat-info"><div class="chat-name">Скачать APK</div><div class="chat-preview">Установить CyberForce на Android · версия 1.10.0</div></div><span class="mini-btn">Скачать ↓</span></div>
 <div class="setting-row"><div class="s-ico">🗄</div><div class="s-info"><div class="s-name">База данных</div><div class="s-desc" id="storage-info">IndexedDB · вычисление…</div></div></div>
 <div class="chat-item" onclick="openScheduledModal()"><div class="avatar" style="background:var(--surface2)">⏰</div><div class="chat-info"><div class="chat-name">Отложенные сообщения</div><div class="chat-preview" id="sched-count-preview">Пока пусто</div></div></div>
 <div class="chat-item" onclick="exportBackup()"><div class="avatar" style="background:var(--success)">💾</div><div class="chat-info"><div class="chat-name">Экспорт данных</div><div class="chat-preview">Резервная копия .json</div></div></div>
@@ -1384,6 +1385,7 @@ state.scheduled=p.scheduled||[];await dbBulk('scheduled',state.scheduled);
 applyTheme(state.profile.theme||'cyber');applySettings();await ensureSystemChats();
 renderChats();renderContacts();renderStories();updateQuestUI();updateSettingsAvatar();updateSchedPreview();updateStorageInfo();updateAcctStatus();toast('Данные восстановлены','success');}catch(err){toast('Файл повреждён или не подходит','error');}};
 r.readAsText(f);}
+function downloadApk(){const url='https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk';try{if(window.CyberForceNative&&typeof window.CyberForceNative.openExternal==='function'){window.CyberForceNative.openExternal(url).catch(()=>window.open(url,'_blank','noopener'));return;}const a=document.createElement('a');a.href=url;a.download='CyberForce.apk';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}catch(e){window.open(url,'_blank','noopener');}}
 function downloadApp(){const clone=document.documentElement.cloneNode(true);
 clone.querySelectorAll('.active,.closing').forEach(el=>el.classList.remove('active','closing'));
 clone.querySelectorAll('.ripple').forEach(el=>el.remove());
