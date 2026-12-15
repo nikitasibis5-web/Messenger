@@ -28,7 +28,7 @@ if (fs.existsSync(variables)) {
 const appGradle = 'android/app/build.gradle';
 if (fs.existsSync(appGradle)) {
   let gradle = fs.readFileSync(appGradle, 'utf8');
-  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 12');
+  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 13');
   gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "1.13.3"');
   fs.writeFileSync(appGradle, gradle);
 }
