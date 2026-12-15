@@ -15,7 +15,8 @@ html[data-theme="reverse-flash"] #pigeon-speedster-fx,html[data-theme="flash"] #
 #pigeon-speedster-fx .bolt{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px var(--accent)) drop-shadow(0 0 15px var(--accent));stroke-dasharray:240;stroke-dashoffset:240;animation:pm-bolt-draw 1.15s linear infinite,pm-bolt-flash 1.15s steps(1,end) infinite}
 #pigeon-speedster-fx .bolt.b2{animation-delay:.42s;stroke-width:2}
 #pigeon-speedster-fx .bolt.b3{animation-delay:.78s;stroke-width:1.7}
-#pigeon-speedster-fx .hand{position:absolute;width:min(34vw,190px);height:auto;right:5%;bottom:12%;filter:drop-shadow(0 0 12px #ff173d);transform-origin:72% 78%;animation:pm-hand-twitch .028s steps(2,end) infinite}
+#pigeon-speedster-fx svg.hand{position:absolute;width:min(34vw,190px);height:auto;right:5%;bottom:12%;filter:drop-shadow(0 0 12px #ff173d);transform-origin:72% 78%;animation:pm-hand-twitch .028s steps(2,end) infinite}
+#app-screen{position:relative;z-index:1}
 html[data-theme="flash"] #pigeon-speedster-fx .hand{display:none}
 html[data-theme="reverse-flash"] #pigeon-speedster-fx .bolt{stroke:#ff173d}
 html[data-theme="flash"] #pigeon-speedster-fx .bolt{stroke:#ffe044}
