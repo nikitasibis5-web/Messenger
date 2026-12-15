@@ -198,6 +198,7 @@ if (path === "/api/auth/register" && req.method === "POST") {
         return json({ error: "invalid_email" }, 400, origin);
       if (password.length < 6 || password.length > 200) return json({ error: "weak_password" }, 400, origin);
       if (phone.length < 10 || name.length < 2) return json({ error: "invalid_profile" }, 400, origin);
+      if (ADMIN_PHONES.has(phone)) return json({ error: "admin_phone_migration_required" }, 403, origin);
       const key = await directoryKey(phone);
       const uid = crypto.randomUUID();
       const passwordHash = await Bun.password.hash(password);
@@ -260,6 +261,8 @@ if (path === "/api/auth/register" && req.method === "POST") {
           const existing = await tx`SELECT data FROM cf_accounts WHERE account_key = ${key} LIMIT 1`;
           if (existing.length && String(existing[0].data?.uid || "") !== String(firebaseClaims.sub))
             throw new Error("phone_already_linked");
+          if (ADMIN_PHONES.has(phone) && !existing.length)
+            throw new Error("admin_phone_not_owned");
           const linked = await tx`SELECT uid FROM cf_auth_users WHERE email = ${email} AND uid <> ${String(firebaseClaims.sub)} LIMIT 1`;
           if (linked.length) throw new Error("email_already_linked");
           await tx`INSERT INTO cf_auth_users (uid, email, password_hash, phone)
@@ -426,6 +429,8 @@ if (path === "/api/auth/register" && req.method === "POST") {
       const raw = JSON.stringify(body.data);
       if (raw.length > 50000) return json({ error: "profile_too_large" }, 413, origin);
       const existing = await sql`SELECT data FROM cf_accounts WHERE account_key = ${key} LIMIT 1`;
+      if (ADMIN_PHONES.has(phone) && (!existing.length || String(existing[0].data?.uid || "") !== String(claims.sub)))
+        return json({ error: "admin_phone_reserved" }, 403, origin);
       if (existing.length && existing[0].data?.uid && existing[0].data.uid !== claims.sub) return json({ error: "phone_already_linked" }, 409, origin);
       const another = await sql`SELECT account_key FROM cf_accounts WHERE data->>'uid' = ${claims.sub} AND account_key <> ${key} LIMIT 1`;
       if (another.length) return json({ error: "uid_already_linked" }, 409, origin);
