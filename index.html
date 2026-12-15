@@ -726,7 +726,8 @@ try{
  }
  authMsg('Входим через почту…');
  const credential=await cfAuth.signInWithEmailAndPassword(f.email,f.password),user=credential.user;
- if(!user.emailVerified){await user.sendEmailVerification().catch(()=>{});await cfAuth.signOut();throw new Error('Сначала подтверди почту по ссылке из письма, затем войди снова.');}
+ // Email verification is optional during the current beta: never block account access.
+ if(!user.emailVerified)await user.sendEmailVerification().catch(e=>console.warn('Email verification mail postponed:',e));
  const phone=cleanPhone(user.displayName||'');
  if(phone.length<10)throw new Error('В аккаунте не сохранён номер телефона. Этот старый аккаунт нужно восстановить.');
  let rec=null;try{rec=await dirFind(phone);}catch(e){throw new Error('Не удалось загрузить профиль с сервера. Проверь интернет.');}
