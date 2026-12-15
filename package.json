@@ -1,6 +1,6 @@
 {
   "name": "cyberforce-messenger",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "private": true,
   "description": "CyberForce Messenger Android wrapper",
   "scripts": {
@@ -11,7 +11,8 @@
     "@capacitor/android": "^7.4.3",
     "@capacitor/core": "^7.4.3",
     "@capacitor/local-notifications": "^7.0.2",
-    "@capacitor/browser": "^7.0.2"
+    "@capacitor/browser": "^7.0.2",
+    "@capacitor/app": "^7.0.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
