@@ -164,7 +164,7 @@ a{color:var(--accent)}
 .bubble code{background:rgba(0,0,0,.3);padding:1px 5px;border-radius:5px;font-size:.85em}
 .bubble pre.code-block{background:rgba(0,0,0,.3);padding:8px;border-radius:8px;overflow-x:auto;font-size:.8em;margin:4px 0}
 .msg-meta{display:flex;justify-content:flex-end;align-items:center;gap:4px;font-size:.65rem;margin-top:4px;opacity:.85;float:right}
-.tick{width:14px;height:14px}.tick.read{color:var(--accent)}
+.tick{width:14px;height:14px}.tick.read{color:var(--accent)}.cf-verified-badge{width:15px;height:15px;display:inline-block;vertical-align:-2px;flex:none;margin-left:4px;filter:drop-shadow(0 1px 3px #2787ff55);animation:cf-verified-pop .38s cubic-bezier(.2,1.5,.4,1) both}@keyframes cf-verified-pop{0%{opacity:0;transform:scale(.35) rotate(-18deg)}70%{transform:scale(1.16) rotate(4deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
 .msg-img{max-width:100%;border-radius:10px;margin-top:4px;display:block;cursor:pointer}
 .caption{margin-top:6px}
 .transcript{margin-top:6px;font-size:.8rem;line-height:1.35;border-left:2px solid currentColor;padding:4px 8px;background:rgba(0,0,0,.16);border-radius:6px;opacity:.92}
@@ -565,7 +565,7 @@ a{color:var(--accent)}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script>
 "use strict";
-const LOGGED_OUT='cf_logged_out',AI_ID='cyber_chat_ai',FAV_ID='favorites',NEWS_ID='channel_news',ADMIN_PHONE='79960712790';
+const LOGGED_OUT='cf_logged_out',AI_ID='cyber_chat_ai',FAV_ID='favorites',NEWS_ID='channel_news',ADMIN_PHONES=['79960712790','79134760310'],ADMIN_PHONE=ADMIN_PHONES[0];
 const COUNTRIES=[['7','+7'],['375','+375'],['380','+380'],['1','+1'],['44','+44'],['49','+49'],['33','+33'],['86','+86'],['81','+81'],['82','+82'],['91','+91'],['55','+55'],['61','+61'],['972','+972'],['90','+90'],['48','+48'],['77','+77'],['998','+998']];
 const API_URL='https://cyberforce-shared-api-production.up.railway.app',DIR_NS='cf12:';
 const LEVEL_BONUSES={1:'Голосовые сообщения',2:'Файлы до 25 МБ',3:'Невидимые сообщения',4:'Отложенные сообщения',5:'Файлы до 50 МБ',6:'Кастомные темы',7:'Приоритетная поддержка',8:'Файлы до 100 МБ',9:'Эксклюзивный значок',10:'Анимированные эмодзи',11:'Создание опросов',12:'Закрепление',13:'Реакции',14:'Редактирование',15:'Файлы до 250 МБ',16:'Создание каналов',17:'Группы до 50 человек',18:'Отложенные до 24ч',19:'Невидимые до 5 мин',20:'Премиум статус',21:'Кастомный фон',22:'Эксклюзивные темы',23:'VIP поддержка',24:'Группы до 100',25:'Файлы до 500 МБ',26:'Каналы 1000+',27:'Менеджер',28:'Приоритет',29:'Легендарный',30:'ВСЁ'};
@@ -599,10 +599,12 @@ if(r.status===404)return null;if(!r.ok)throw new Error('account_read');
 const j=await r.json();return Object.assign({id:key},j.data||{});
 }
 async function dirPut(phone,data,id){
-const key=dirKey(phone),r=await fetchT(API_URL+'/api/accounts/'+key,{
-method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})
+const user=cfAuth&&cfAuth.currentUser;if(!user)throw new Error('Войди в аккаунт для синхронизации.');
+const token=await user.getIdToken(),clean=cleanPhone(phone),record=Object.assign({},data,{uid:user.uid,phone:clean});
+const key=dirKey(clean),r=await fetchT(API_URL+'/api/accounts/'+key,{
+method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({data:record})
 });
-if(!r.ok)throw new Error('account_write');return key;
+if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error==='phone_already_linked'?'Этот номер уже привязан к другому аккаунту.':j.error==='uid_already_linked'?'Этот аккаунт уже привязан к другому номеру.':'account_write');}return key;
 }
 
 const DB_NAME='CyberForceDB',DB_VER=2;let db=null;
@@ -647,6 +649,8 @@ function saveScheduled(){dbClear('scheduled').then(()=>dbBulk('scheduled',state.
 function saveOutbox(){kvSet('outbox',state.outbox);}
 
 function cleanPhone(p){return String(p||'').replace(/\D/g,'');}
+function isAdminPhone(p){return ADMIN_PHONES.includes(cleanPhone(p));}
+function verifiedBadgeHtml(p){return isAdminPhone(p)?'<svg class="cf-verified-badge" viewBox="0 0 24 24" role="img" aria-label="Подтверждённый аккаунт"><path fill="#2787ff" d="M12 1.8l2.55 1.4 2.9-.18 1.42 2.53 2.53 1.42-.18 2.9L22.6 12l-1.38 2.55.18 2.9-2.53 1.42-1.42 2.53-2.9-.18L12 22.6l-2.55-1.38-2.9.18-1.42-2.53-2.53-1.42.18-2.9L1.4 12l1.38-2.55-.18-2.9 2.53-1.42 1.42-2.53 2.9.18z"/><path d="m7.2 12.2 3.1 3.1 6.7-6.7" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>':'';}
 function getPeerId(p){return 'cf-v12-'+cleanPhone(p);}
 function peerToPhone(p){return cleanPhone(String(p).replace('cf-v12-',''));}
 function getTime(ts){const d=ts?new Date(ts):new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
@@ -684,7 +688,7 @@ state.stories=await dbAll('stories');state.scheduled=await dbAll('scheduled');
 const cs=await dbAll('chats');cs.forEach(c=>state.chats[c.id]=c);
 const prof=await kvGet('profile'),acc=await kvGet('account');
 if(prof&&prof.phone)Object.assign(state.profile,prof);
-if(cleanPhone(state.profile.phone)===ADMIN_PHONE){state.profile.role='creator';await kvSet('profile',state.profile);}
+if(isAdminPhone(state.profile.phone)){state.profile.role='admin';await kvSet('profile',state.profile);}
 if(acc&&acc.phone)state.account=acc;
 if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){const u=cfAuth&&cfAuth.currentUser,authPhone=cleanPhone(u&&(u.phoneNumber||u.displayName)||''),sessionOk=!!(u&&authPhone===cleanPhone(prof.phone));if(sessionOk){
  try{const rec=await dirFind(authPhone);if(!rec||!rec.uid||rec.uid===u.uid){await dirPut(authPhone,{uid:u.uid,n:(rec&&rec.n)||state.profile.name||'Пользователь',b:(rec&&rec.b)||state.profile.bio||'',xp:(rec&&rec.xp)||state.profile.xp||0,lv:(rec&&rec.lv)||state.profile.level||1,th:(rec&&rec.th)||state.profile.theme||'cyber',pendingVerification:false,ts:Date.now()});}}catch(e){console.warn('Directory sync postponed:',e);}
@@ -719,7 +723,7 @@ try{
   await user.updateProfile({displayName:f.phone});
   await dirPut(f.phone,{uid:user.uid,n:f.name,b:'',xp:0,lv:1,th:'cyber',pendingVerification:false,ts:Date.now()});
   await user.sendEmailVerification().catch(e=>console.warn('Email verification mail postponed:',e));
-  state.profile={phone:f.phone,name:f.name,bio:'',avatar:'',xp:0,level:1,theme:'cyber',role:f.phone===ADMIN_PHONE?'creator':'user'};
+  state.profile={phone:f.phone,name:f.name,bio:'',avatar:'',xp:0,level:1,theme:'cyber',role:isAdminPhone(f.phone)?'admin':'user'};
   state.account={phone:f.phone,email:f.email,uid:user.uid,dirId:dirKey(f.phone),synced:true};
   saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);
   authMsg('Аккаунт создан! Ты уже вошёл в CyberForce. Письмо для подтверждения почты отправлено.','ok');
@@ -737,7 +741,7 @@ try{
  const data={uid:user.uid,n:nm,b:(rec&&rec.b)||(samePhone?state.profile.bio:''),xp:(rec&&rec.xp)||(samePhone?state.profile.xp:0)||0,lv:(rec&&rec.lv)||(samePhone?state.profile.level:1)||1,th:(rec&&rec.th)||(samePhone?state.profile.theme:'cyber')||'cyber',pendingVerification:false,ts:Date.now()};
  await dirPut(phone,data);
  if(state.profile.phone&&state.profile.phone!==phone)await wipeStores();
- state.profile={phone,name:nm,bio:data.b,avatar:samePhone?state.profile.avatar:'',xp:data.xp,level:data.lv,theme:data.th,role:phone===ADMIN_PHONE?'creator':'user'};
+ state.profile={phone,name:nm,bio:data.b,avatar:samePhone?state.profile.avatar:'',xp:data.xp,level:data.lv,theme:data.th,role:isAdminPhone(phone)?'admin':'user'};
  state.account={phone,email:f.email,uid:user.uid,dirId:dirKey(phone),synced:true};
  saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);await initApp();toast('С возвращением, '+state.profile.name+'!','success');
 }catch(e){authMsg(authErrorMessage(e),'err');}finally{btn.disabled=false;}
@@ -770,13 +774,13 @@ const ms=[{id:'ai_w1',chatId:AI_ID,kind:'text',content:'',text:'Привет! Я
 await dbBulk('messages',ms);state.msgCache[AI_ID]=ms;touchLast(c,ms[1]);state.chats[AI_ID]=c;saveChat(c);}
 if(!state.chats[FAV_ID]){const c={id:FAV_ID,name:'Избранное',isFav:true,unread:0,updatedAt:now,lastText:'',lastTs:0,lastTime:''};const m={id:'fav_w1',chatId:FAV_ID,kind:'text',content:'',text:'⭐ Это твоё личное пространство.\nСохраняй заметки, ссылки и медиа — они видны только тебе.',out:true,ts:now-3600000,time:getTime(now-3600000),reactions:{},status:'read',commentsCount:0};await dbPut('messages',m);state.msgCache[FAV_ID]=[m];touchLast(c,m);state.chats[FAV_ID]=c;saveChat(c);}
 if(!state.chats[NEWS_ID]){
-const c={id:NEWS_ID,name:'CyberForce Новости',desc:'Официальный канал CyberForce — одинаковые публикации для всех',isChannel:true,admins:[ADMIN_PHONE],members:[],creatorId:ADMIN_PHONE,commentsEnabled:true,unread:0,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
+const c={id:NEWS_ID,name:'CyberForce Новости',desc:'Официальный канал CyberForce — одинаковые публикации для всех',isChannel:true,admins:ADMIN_PHONES.slice(),members:[],creatorId:ADMIN_PHONE,commentsEnabled:true,unread:0,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
 const ms=[
 {id:'news1',chatId:NEWS_ID,kind:'text',content:'',text:'🚀 **Добро пожаловать в CyberForce Новости!**\\nЗдесь будут появляться общие новости и обновления мессенджера.',out:false,ts:now-7200000,time:getTime(now-7200000),reactions:{},status:'read',commentsCount:0}
 ];
 await dbBulk('messages',ms);state.msgCache[NEWS_ID]=ms;touchLast(c,ms[0]);state.chats[NEWS_ID]=c;saveChat(c);
 }
-const nc=state.chats[NEWS_ID];nc.name='CyberForce Новости';nc.desc='Официальный канал CyberForce — одинаковые публикации для всех';nc.isChannel=true;nc.admins=[ADMIN_PHONE];nc.creatorId=ADMIN_PHONE;nc.members=[];nc.commentsEnabled=true;saveChat(nc);}
+const nc=state.chats[NEWS_ID];nc.name='CyberForce Новости';nc.desc='Официальный канал CyberForce — одинаковые публикации для всех';nc.isChannel=true;nc.admins=ADMIN_PHONES.slice();nc.creatorId=ADMIN_PHONE;nc.members=[];nc.commentsEnabled=true;saveChat(nc);}
 
 async function loadNews(silent){
 try{
@@ -813,7 +817,7 @@ function getMaxFileSize(){const l=state.profile.level||1;if(l>=25)return 5242880
 function openLevelsModal(){const list=document.getElementById('levels-list');list.innerHTML='';for(let i=1;i<=30;i++){const un=(state.profile.level||1)>=i,d=document.createElement('div');d.className='level-row';d.innerHTML='<div><b style="color:'+(un?'var(--success)':'var(--text2)')+'">Уровень '+i+'</b><div class="level-bonus">'+LEVEL_BONUSES[i]+'</div></div><div>'+(un?'✅':'🔒')+'</div>';list.appendChild(d);}openModal('modal-levels');}
 function toggleInvisible(){if((state.profile.level||1)<3)return toast('Невидимые сообщения с 3 уровня','error');state.invisibleMode=!state.invisibleMode;document.getElementById('btn-invisible').classList.toggle('active',state.invisibleMode);toast(state.invisibleMode?'Невидимый режим включён':'Невидимый режим выключен');}
 
-function connectPeer(){if(typeof Peer==='undefined')return;try{state.peer=new Peer(getPeerId(state.profile.phone),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});}catch(e){return;}
+function connectPeer(){if(typeof Peer==='undefined')return;try{state.peer=new Peer(getPeerId(state.profile.phone),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:global.stun.twilio.com:3478'}]}});}catch(e){return;}
 state.peer.on('open',()=>{state.peerEverOpen=true;updateNetBanner();Object.keys(state.chats).forEach(id=>{const c=state.chats[id];if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel)connectToPeer(id);});});
 state.peer.on('connection',setupConnection);
 state.peer.on('disconnected',()=>{updateNetBanner();try{state.peer.reconnect();}catch(e){}});
@@ -822,9 +826,9 @@ state.peer.on('call',async call=>{if(state.call){try{call.close();}catch(e){}toa
 function updateNetBanner(){document.getElementById('net-banner').classList.toggle('active',!!(state.peer&&!state.peer.open&&state.peerEverOpen));}
 function connectToPeer(phone){if(!state.peer||!state.peer.open||!phone||phone===AI_ID||phone===FAV_ID)return;if(state.blocked.includes(phone))return;const pId=getPeerId(phone);if(state.connections[pId]&&state.connections[pId].open)return;try{setupConnection(state.peer.connect(pId,{reliable:true}));}catch(e){}}
 function setupConnection(conn){state.connections[conn.peer]=conn;
-conn.on('open',()=>{conn.send({type:'hello',name:state.profile.name,phone:state.profile.phone,avatar:state.profile.avatar,bio:state.profile.bio});flushOutbox(peerToPhone(conn.peer));updateChatStatus();renderChats();});
+conn.on('open',()=>{conn.send({type:'hello',name:state.profile.name,phone:state.profile.phone,uid:cfAuth&&cfAuth.currentUser?cfAuth.currentUser.uid:'',avatar:state.profile.avatar,bio:state.profile.bio});flushOutbox(peerToPhone(conn.peer));updateChatStatus();renderChats();});
 conn.on('data',async data=>{const fromId=cleanPhone(data.phone||peerToPhone(conn.peer));
-if(data.type==='hello'){if(!state.chats[fromId])state.chats[fromId]={id:fromId,name:data.name,unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};const c=state.chats[fromId];c.name=data.name;if(data.avatar)c.avatar=data.avatar;if(data.bio)c.bio=data.bio;saveChat(c);renderChats();renderContacts();updateChatStatus();}
+if(data.type==='hello'){if(!state.chats[fromId])state.chats[fromId]={id:fromId,name:data.name,unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};const c=state.chats[fromId];c.name=data.name;if(data.uid)c.peerUid=data.uid;if(data.avatar)c.avatar=data.avatar;if(data.bio)c.bio=data.bio;saveChat(c);renderChats();renderContacts();updateChatStatus();}
 else if(data.type==='msg'){if(state.blocked.includes(fromId))return;if(!state.chats[fromId])state.chats[fromId]={id:fromId,name:data.name,unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};const c=state.chats[fromId];
 const m={id:String(data.msgId),chatId:fromId,kind:data.kind,content:data.content||'',text:data.text||'',duration:data.duration||0,transcript:data.transcript||'',poll:data.poll||null,reply:data.reply||null,forwarded:!!data.forwarded,invisible:!!data.invisible,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};
 await saveMsg(m);if(state.msgCache[fromId])state.msgCache[fromId].push(m);touchLast(c,m);
@@ -850,8 +854,8 @@ async function syncInbox(){
   for(const item of items){
    const from=cleanPhone(item.senderPhone||'');if(from.length<10){ack.push(item.id);continue;}
    if(state.blocked.includes(from)){ack.push(item.id);continue;}
-   const chat=state.chats[from]||(state.chats[from]={id:from,name:item.senderName||('+'+from),unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''});
-   if(item.senderName)chat.name=item.senderName;
+   const chat=state.chats[from]||(state.chats[from]={id:from,name:item.senderName||('+'+from),peerUid:item.senderUid||'',unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''});
+   if(item.senderName)chat.name=item.senderName;if(item.senderUid)chat.peerUid=item.senderUid;
    const arr=await ensureMessages(from),id=String(item.msgId||item.id||'');
    if(id&&!arr.some(m=>String(m.id)===id)){
     const m={id,chatId:from,kind:item.kind||'text',content:item.content||'',text:item.text||'',duration:item.duration||0,transcript:item.transcript||'',poll:item.poll||null,reply:item.reply||null,forwarded:!!item.forwarded,invisible:!!item.invisible,out:false,ts:Number(item.ts)||Date.now(),time:item.time||getTime(),reactions:{},status:'read',commentsCount:0};
@@ -874,14 +878,15 @@ async function sendStoredMessage(id,m){
  const token=await user.getIdToken();
  const message={msgId:String(m.id),kind:m.kind,content:m.content||'',text:m.text||'',duration:m.duration||0,transcript:m.transcript||'',poll:m.poll||null,reply:m.reply||null,invisible:!!m.invisible,forwarded:!!m.forwarded,ts:m.ts||Date.now(),time:m.time||getTime()};
  const response=await fetchT(API_URL+'/api/messages',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({recipientUid,senderPhone:cleanPhone(state.profile.phone),senderName:state.profile.name||'Пользователь',message})},15000);
- const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error==='recipient_not_found'?'Аккаунт получателя не найден на сервере. Попроси его один раз войти в CyberForce.':result.error||'Не удалось отправить сообщение.');
+ const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error==='recipient_not_found'?'Аккаунт получателя ещё не синхронизирован. Попроси друга открыть CyberForce и войти в свой аккаунт.':result.error==='sender_account_mismatch'?'Твой аккаунт ещё не синхронизирован. Перезайди в CyberForce.':result.error||'Не удалось отправить сообщение.');
  return true;
 }
 async function queueSend(id,m){
  try{await sendStoredMessage(id,m);setMsgStatus(id,m.id,'sent');const c=state.connections[getPeerId(id)];if(c&&c.open)try{c.send(buildPayload(m));}catch(_){}}
- catch(e){if(!state.outbox.some(x=>x.chatId===id&&x.msgId===m.id))state.outbox.push({chatId:id,msgId:m.id});setMsgStatus(id,m.id,'queued');saveOutbox();connectToPeer(id);toast('Сообщение сохранено в очереди: '+(e.message||'нет связи'),'error',4500);}
+ catch(e){const c=state.connections[getPeerId(id)];if(c&&c.open){try{c.send(buildPayload(m));setMsgStatus(id,m.id,'sent');return;}catch(_){}}
+ if(!state.outbox.some(x=>x.chatId===id&&x.msgId===m.id))state.outbox.push({chatId:id,msgId:m.id});setMsgStatus(id,m.id,'queued');saveOutbox();connectToPeer(id);toast('Сообщение сохранено в очереди: '+(e.message||'нет связи'),'error',4500);}
 }
-async function flushOutbox(phone){const keep=[];for(const it of state.outbox){if(phone&&it.chatId!==phone){keep.push(it);continue;}const a=await ensureMessages(it.chatId),m=a.find(x=>x.id===it.msgId);if(!m)continue;try{await sendStoredMessage(it.chatId,m);setMsgStatus(it.chatId,m.id,'sent');}catch(e){keep.push(it);}}state.outbox=keep;saveOutbox();}
+async function flushOutbox(phone){const keep=[];for(const it of state.outbox){if(phone&&it.chatId!==phone){keep.push(it);continue;}const a=await ensureMessages(it.chatId),m=a.find(x=>x.id===it.msgId);if(!m)continue;try{await sendStoredMessage(it.chatId,m);setMsgStatus(it.chatId,m.id,'sent');}catch(e){const c=state.connections[getPeerId(it.chatId)];if(c&&c.open){try{c.send(buildPayload(m));setMsgStatus(it.chatId,m.id,'sent');continue;}catch(_){}}keep.push(it);}}state.outbox=keep;saveOutbox();}
 function setMsgStatus(chatId,msgId,status){const a=state.msgCache[chatId],m=a&&a.find(x=>x.id===msgId);if(!m)return;const ord={queued:0,sent:1,delivered:2,read:3};if(ord[status]<=ord[m.status||'queued'])return;m.status=status;saveMsg(m);if(state.activeChat===chatId){const el=document.querySelector('.msg-wrapper[data-id="'+msgId+'"] .msg-status');if(el)el.innerHTML=TICKS[status];}}
 function dispatchMessage(c,m){if(c.isAI){setMsgStatus(c.id,m.id,'sent');if(m.kind==='text')askAI(m.text);else if(m.transcript)askAI('[Пользователь отправил '+kindLabel(m.kind)+', расшифровка]: '+m.transcript);else askAI('[Пользователь отправил '+kindLabel(m.kind)+', но расшифровка недоступна. Ответь дружелюбно и попроси написать текстом, если нужно.]');return;}
 if(c.isFav){setMsgStatus(c.id,m.id,'read');return;}
@@ -906,7 +911,7 @@ let ac='avatar',at=getChatName(id).charAt(0).toUpperCase();if(c.isAI){ac+=' ai';
 const div=document.createElement('div');div.className='chat-item'+(state.animateChats?' enter':'');if(state.animateChats)div.style.animationDelay=Math.min(idx*35,220)+'ms';div.onclick=()=>openChat(id);
 let pt=null;const sp=()=>{pt=setTimeout(()=>openChatSheet(id),500);},ep=()=>clearTimeout(pt);
 div.addEventListener('touchstart',sp,{passive:true});div.addEventListener('touchend',ep);div.addEventListener('touchmove',ep);div.addEventListener('mousedown',sp);div.addEventListener('mouseup',ep);div.addEventListener('mouseleave',ep);
-div.innerHTML='<div class="'+ac+'">'+(c.avatar?'<img src="'+c.avatar+'">':at)+(!c.isGroup&&!c.isChannel&&!c.isFav?'<div class="online-dot '+(on?'online':'')+'"></div>':'')+'</div><div class="chat-info"><div class="chat-name"><span class="name">'+(c.pinned?'<svg class="pin-ico"><use href="#i-pin"/></svg>':'')+'<span style="overflow:hidden;text-overflow:ellipsis">'+escapeHtml(getChatName(id))+'</span>'+(c.muted?'🔇':'')+'</span><span class="time">'+(c.lastTime||'')+'</span></div><div class="chat-preview">'+chatPreview(c)+'</div></div>'+((c.unread||0)>0?'<div class="badge '+(c.muted?'muted':'')+'">'+c.unread+'</div>':'');
+div.innerHTML='<div class="'+ac+'">'+(c.avatar?'<img src="'+c.avatar+'">':at)+(!c.isGroup&&!c.isChannel&&!c.isFav?'<div class="online-dot '+(on?'online':'')+'"></div>':'')+'</div><div class="chat-info"><div class="chat-name"><span class="name">'+(c.pinned?'<svg class="pin-ico"><use href="#i-pin"/></svg>':'')+'<span style="overflow:hidden;text-overflow:ellipsis">'+escapeHtml(getChatName(id))+verifiedBadgeHtml(id)+'</span>'+(c.muted?'🔇':'')+'</span><span class="time">'+(c.lastTime||'')+'</span></div><div class="chat-preview">'+chatPreview(c)+'</div></div>'+((c.unread||0)>0?'<div class="badge '+(c.muted?'muted':'')+'">'+c.unread+'</div>':'');
 list.appendChild(div);});state.animateChats=false;}
 function getContactIds(){return Object.keys(state.chats).filter(id=>{const c=state.chats[id];return c&&id!==AI_ID&&id!==FAV_ID&&!c.isGroup&&!c.isChannel&&id!==cleanPhone(state.profile.phone);});}
 function contactsSignature(){let s='';for(const id of getContactIds()){const c=state.chats[id];s+=id+':'+(c.name||'')+':'+(c.avatar?1:0)+':'+(state.blocked.includes(id)?1:0)+';';}return s;}
@@ -914,7 +919,7 @@ function renderContacts(){const sig=contactsSignature();if(sig===contactsSig)ret
 const list=document.getElementById('contacts-list');list.innerHTML='';const ids=getContactIds();
 if(!ids.length){list.innerHTML='<div class="empty-state"><div class="big">👥</div><b>Контактов пока нет</b>Проверь номер выше — и добавь человека</div>';state.animateContacts=false;return;}
 ids.forEach((id,idx)=>{const c=state.chats[id],div=document.createElement('div');div.className='chat-item'+(state.animateContacts?' enter':'');if(state.animateContacts)div.style.animationDelay=Math.min(idx*35,220)+'ms';div.onclick=()=>openChat(id);
-div.innerHTML='<div class="avatar">'+(c.avatar?'<img src="'+c.avatar+'">':getChatName(id).charAt(0).toUpperCase())+'</div><div class="chat-info"><div class="chat-name">'+escapeHtml(getChatName(id))+'</div><div class="chat-preview">+'+id+'</div></div>'+(state.blocked.includes(id)?'<span style="background:var(--danger);color:#fff;padding:2px 6px;border-radius:8px;font-size:.7rem">блок</span>':'');
+div.innerHTML='<div class="avatar">'+(c.avatar?'<img src="'+c.avatar+'">':getChatName(id).charAt(0).toUpperCase())+'</div><div class="chat-info"><div class="chat-name">'+escapeHtml(getChatName(id))+verifiedBadgeHtml(id)+'</div><div class="chat-preview">+'+id+'</div></div>'+(state.blocked.includes(id)?'<span style="background:var(--danger);color:#fff;padding:2px 6px;border-radius:8px;font-size:.7rem">блок</span>':'');
 list.appendChild(div);});state.animateContacts=false;}
 
 function probePeer(phone){return new Promise(res=>{if(!state.peer||!state.peer.open)return res(null);let done=false;let conn;
@@ -964,8 +969,8 @@ const res=await verifyNumber(phone);
 if(res.ok)state.verified[p]={phone,name:res.name,uid:res.uid||''};
 renderVerify(p,res);}
 function addVerified(p){const v=state.verified[p];if(!v)return toast('Сначала проверьте номер','error');
-if(!state.chats[v.phone])state.chats[v.phone]={id:v.phone,name:v.name,unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};
-else state.chats[v.phone].name=v.name;
+if(!state.chats[v.phone])state.chats[v.phone]={id:v.phone,name:v.name,peerUid:v.uid||'',unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};
+else{state.chats[v.phone].name=v.name;if(v.uid)state.chats[v.phone].peerUid=v.uid;}
 saveChat(state.chats[v.phone]);renderChats();renderContacts();questProgress('search1');
 document.getElementById(p+'-result').innerHTML='';document.getElementById(p+'-phone').value='';state.verified[p]=null;
 if(p==='m')closeModal('modal-new-chat');
@@ -973,7 +978,7 @@ switchTab(0);openChat(v.phone);connectToPeer(v.phone);toast('Контакт до
 
 let chatCloseTimer=null;
 async function openChat(id){const c=state.chats[id];if(!c)return;saveDraft();clearTimeout(chatCloseTimer);const w=document.getElementById('chat-window');w.classList.remove('closing');state.activeChat=id;c.unread=0;saveChat(c);renderChats();exitSelectMode();closeMsgSearch();syncVV();w.classList.add('active');
-document.getElementById('chat-name').innerText=getChatName(id);const av=document.getElementById('chat-avatar');av.innerHTML=c.avatar?'<img src="'+c.avatar+'">':getChatName(id).charAt(0).toUpperCase();av.className='avatar'+(c.isAI?' ai':c.isFav?' fav':c.isGroup?' group':c.isChannel?' channel':'');
+document.getElementById('chat-name').innerHTML=escapeHtml(getChatName(id))+verifiedBadgeHtml(id);const av=document.getElementById('chat-avatar');av.innerHTML=c.avatar?'<img src="'+c.avatar+'">':getChatName(id).charAt(0).toUpperCase();av.className='avatar'+(c.isAI?' ai':c.isFav?' fav':c.isGroup?' group':c.isChannel?' channel':'');
 await ensureMessages(id);renderMessages();updateChatStatus();updatePinned();loadDraft();updateComposerVisibility();updateCallButtons();
 if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){connectToPeer(id);const inc=(state.msgCache[id]||[]).filter(m=>!m.out).slice(-100).map(m=>m.id);if(inc.length)sendToPeer(id,{type:'read',ids:inc});}
 setTimeout(()=>{if(document.getElementById('input-area').style.display!=='none')document.getElementById('msg-input').focus();scrollBottom();},150);}
@@ -1181,7 +1186,7 @@ if(!(c.admins||[]).includes(me))return toast('Публиковать может 
 const text=document.getElementById('post-text').value.trim();if(!text&&!state.postPhoto)return toast('Добавьте текст или фото','error');
 const m={id:uid(),chatId:NEWS_ID,kind:state.postPhoto?'image':'text',content:state.postPhoto||'',text,author:state.profile.name,authorPhone:me,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};
 try{
-const r=await fetchT(API_URL+'/api/news',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({authorPhone:me,post:m})},20000);
+const token=await cfAuth.currentUser.getIdToken();const r=await fetchT(API_URL+'/api/news',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({authorPhone:me,post:m})},20000);
 if(!r.ok)throw new Error('news_write_'+r.status);
 }catch(e){return toast('Не удалось опубликовать пост на сервере. Проверь интернет.','error',4200);}
 await ensureMessages(NEWS_ID);state.msgCache[NEWS_ID].push(m);saveMsg(m);touchLast(c,m);saveChat(c);appendMessage(m);scrollBottom();state.postPhoto='';closeModal('modal-post');renderChats();addXP(15);playSound('send');toast('Пост опубликован для всех пользователей','success');}
