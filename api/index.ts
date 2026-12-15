@@ -53,7 +53,17 @@ await sql`
     PRIMARY KEY (uid, type, id)
   )
 `;
-await sql`CREATE INDEX IF NOT EXISTS cf_sync_items_uid_idx ON cf_sync_items (uid, updated_at)`;\nawait sql`\n  CREATE TABLE IF NOT EXISTS cf_auth_users (\n    uid TEXT PRIMARY KEY,\n    email TEXT NOT NULL UNIQUE,\n    password_hash TEXT NOT NULL,\n    phone TEXT NOT NULL UNIQUE,\n    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n  )\n`;\n
+await sql`CREATE INDEX IF NOT EXISTS cf_sync_items_uid_idx ON cf_sync_items (uid, updated_at)`;
+await sql`
+  CREATE TABLE IF NOT EXISTS cf_auth_users (
+    uid TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    phone TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )
+`;
 
 async function directoryKey(phone: string) {
   const clean = String(phone || "").replace(/\D/g, "").slice(0, 15);
@@ -180,9 +190,9 @@ if (path === "/api/auth/register" && req.method === "POST") {
       try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
       const email = String(body?.email || "").trim().toLowerCase();
       const password = String(body?.password || "");
-      const phone = String(body?.phone || "").replace(/\\D/g, "").slice(0, 15);
+      const phone = String(body?.phone || "").replace(/\D/g, "").slice(0, 15);
       const name = String(body?.name || "").trim().slice(0, 80);
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254)
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
         return json({ error: "invalid_email" }, 400, origin);
       if (password.length < 6 || password.length > 200) return json({ error: "weak_password" }, 400, origin);
       if (phone.length < 10 || name.length < 2) return json({ error: "invalid_profile" }, 400, origin);
@@ -236,7 +246,7 @@ if (path === "/api/auth/register" && req.method === "POST") {
       try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
       const email = String(body?.email || "").trim().toLowerCase();
       const password = String(body?.password || "");
-      const phone = String(body?.phone || "").replace(/\\D/g, "").slice(0, 15);
+      const phone = String(body?.phone || "").replace(/\D/g, "").slice(0, 15);
       const name = String(body?.name || "Пользователь").trim().slice(0, 80) || "Пользователь";
       if (email !== String(firebaseClaims.email).toLowerCase() || password.length < 6 || password.length > 200 ||
           phone.length < 10 || phone.length > 15)
