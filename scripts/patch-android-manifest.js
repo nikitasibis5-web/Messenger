@@ -1,4 +1,4 @@
-// CyberForce 1.13.0 build trigger
+// CyberForce 1.13.1 exclusive Flash themes
 const fs = require('node:fs');
 const manifest = 'android/app/src/main/AndroidManifest.xml';
 let xml = fs.readFileSync(manifest, 'utf8');
@@ -28,7 +28,7 @@ if (fs.existsSync(variables)) {
 const appGradle = 'android/app/build.gradle';
 if (fs.existsSync(appGradle)) {
   let gradle = fs.readFileSync(appGradle, 'utf8');
-  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 10');
-  gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "1.13.0"');
+  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 11');
+  gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "1.13.1"');
   fs.writeFileSync(appGradle, gradle);
 }
