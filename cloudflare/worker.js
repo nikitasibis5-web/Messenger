@@ -126,14 +126,14 @@ export default {
     }
     if (url.pathname === "/api/ai/status" && request.method === "GET") {
       try {
-        await verifyFirebaseToken(request);
         const test = await runModel(env, [
           { role: "system", content: "Ты проверка соединения CyberForce AI. Ответь только словом OK." },
           { role: "user", content: "Проверка." }
         ], 12);
-        return json({ ok: true, status: "online", model: test.model, fallback: test.fallback, memory: "available", checkedAt: Date.now() });
+        return json({ ok: true, status: "online", model: test.model, fallback: test.fallback, checkedAt: Date.now() });
       } catch (error) {
-        return json({ ok: false, error: "Проверка ИИ не прошла.", details: String(error?.message || error).slice(0, 220) }, authStatus(error));
+        console.error("CyberForce AI health check failed", String(error?.message || error).slice(0, 220));
+        return json({ ok: false, error: "Модель ИИ временно не отвечает.", details: String(error?.message || error).slice(0, 220) }, 503);
       }
     }
     if (url.pathname === "/api/ai/memory" && request.method === "GET") {
