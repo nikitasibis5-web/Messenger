@@ -43,6 +43,18 @@ await sql`
 `;
 await sql`CREATE INDEX IF NOT EXISTS cf_messages_inbox_idx ON cf_messages (recipient_uid, delivered_at, created_at)`;
 
+await sql`
+  CREATE TABLE IF NOT EXISTS cf_sync_items (
+    uid TEXT NOT NULL,
+    type TEXT NOT NULL,
+    id TEXT NOT NULL,
+    data JSONB NOT NULL,
+    updated_at BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (uid, type, id)
+  )
+`;
+await sql`CREATE INDEX IF NOT EXISTS cf_sync_items_uid_idx ON cf_sync_items (uid, updated_at)`;
+
 async function directoryKey(phone: string) {
   const clean = String(phone || "").replace(/\D/g, "").slice(0, 15);
   if (clean.length < 10) return "";
@@ -118,6 +130,46 @@ Bun.serve({
       try { await sql`SELECT 1`; return json({ ok: true, service: "Pigeon Mail API", database: "connected" }, 200, origin); }
       catch { return json({ ok: false, error: "database_unavailable" }, 503, origin); }
     }
+    if (path === "/api/sync" && req.method === "GET") {
+      const auth = req.headers.get("authorization") || "";
+      const claims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
+      if (!claims) return json({ error: "unauthorized" }, 401, origin);
+      const rows = await sql`SELECT type, id, data FROM cf_sync_items
+        WHERE uid = ${claims.sub} ORDER BY updated_at ASC LIMIT 5000`;
+      return json({ items: rows.map((row: any) => ({ type: row.type, id: row.id, data: row.data })) }, 200, origin);
+    }
+    if (path === "/api/sync" && req.method === "POST") {
+      const auth = req.headers.get("authorization") || "";
+      const claims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
+      if (!claims) return json({ error: "unauthorized" }, 401, origin);
+      let body: any;
+      try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+      if (!Array.isArray(body?.items) || body.items.length < 1 || body.items.length > 20) {
+        return json({ error: "invalid_sync_batch" }, 400, origin);
+      }
+      let totalBytes = 0;
+      const allowedTypes = new Set(["profile", "chat", "message", "story"]);
+      for (const item of body.items) {
+        if (!item || !allowedTypes.has(item.type) || typeof item.id !== "string" ||
+            !item.id.length || item.id.length > 256 || !item.data ||
+            typeof item.data !== "object" || Array.isArray(item.data)) {
+          return json({ error: "invalid_sync_item" }, 400, origin);
+        }
+        const raw = JSON.stringify(item.data);
+        totalBytes += new TextEncoder().encode(raw).byteLength;
+        if (totalBytes > 12000000) return json({ error: "sync_batch_too_large" }, 413, origin);
+      }
+      for (const item of body.items) {
+        const updatedAt = Number(item.data._cfUpdatedAt || item.data.updatedAt ||
+          item.data.lastTs || item.data.ts) || Date.now();
+        await sql`INSERT INTO cf_sync_items (uid, type, id, data, updated_at)
+          VALUES (${claims.sub}, ${item.type}, ${item.id}, ${sql.json(item.data)}, ${updatedAt})
+          ON CONFLICT (uid, type, id) DO UPDATE
+          SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at
+          WHERE cf_sync_items.updated_at <= EXCLUDED.updated_at`;
+      }
+      return json({ ok: true, saved: body.items.length }, 200, origin);
+    }
     if (path === "/api/messages" && req.method === "POST") {
       const auth = req.headers.get("authorization") || "";
       const claims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
@@ -190,7 +242,17 @@ Bun.serve({
     if (req.method === "GET") {
       const rows = await sql`SELECT account_key, data FROM cf_accounts WHERE account_key = ${key} LIMIT 1`;
       if (!rows.length) return json({ error: "account_not_found" }, 404, origin);
-      return json({ key: rows[0].account_key, data: rows[0].data }, 200, origin);
+      const data = rows[0].data || {};
+      const publicProfile = {
+        uid: String(data.uid || ""),
+        n: String(data.n || "").slice(0, 80),
+        b: String(data.b || "").slice(0, 240),
+        xp: Number(data.xp) || 0,
+        lv: Number(data.lv) || 1,
+        th: String(data.th || "cyber").slice(0, 40),
+        pendingVerification: !!data.pendingVerification
+      };
+      return json({ key: rows[0].account_key, data: publicProfile }, 200, origin);
     }
     if (req.method === "PUT") {
       const auth = req.headers.get("authorization") || "";
