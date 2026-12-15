@@ -28,7 +28,19 @@ if (fs.existsSync(variables)) {
 const appGradle = 'android/app/build.gradle';
 if (fs.existsSync(appGradle)) {
   let gradle = fs.readFileSync(appGradle, 'utf8');
-  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 14');
-  gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "1.14.0"');
+  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 15');
+  gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "1.14.1"');
   fs.writeFileSync(appGradle, gradle);
+}
+
+
+// Apply the Pigeon Mail launcher artwork to all standard Android densities.
+const { execFileSync } = require('node:child_process');
+const densitySizes = { mdpi:48, hdpi:72, xhdpi:96, xxhdpi:144, xxxhdpi:192 };
+for (const [density, size] of Object.entries(densitySizes)) {
+  const dir = 'android/app/src/main/res/mipmap-' + density;
+  fs.mkdirSync(dir, { recursive: true });
+  for (const name of ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']) {
+    execFileSync('convert', ['icon.jpg', '-resize', size + 'x' + size, dir + '/' + name]);
+  }
 }

@@ -1,10 +1,10 @@
 {
-  "version": 27,
-  "versionName": "1.14.0",
-  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/PigeonMail.apk?v=1.14.0",
+  "version": 28,
+  "versionName": "1.14.1",
+  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/PigeonMail.apk?v=1.14.1",
   "releaseNotes": [
-    "Переименование в Pigeon Mail и новая иконка с голубем и письмом",
-    "Сохранены прежний идентификатор Android-приложения и подключение к существующему серверу",
-    "Обновлены экран входа, название приложения и PWA-оформление"
+    "Новая официальная иконка Pigeon Mail в стиле современного мессенджера",
+    "Обновлены иконка сайта, PWA и Android APK",
+    "Обновлён кэш сайта, чтобы изменения быстрее появлялись после обновления"
   ]
 }

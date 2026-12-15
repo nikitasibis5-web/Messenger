@@ -9,6 +9,7 @@ on:
       - "manifest.json"
       - "sw.js"
       - "icon.svg"
+      - "icon.jpg"
       - "package.json"
       - "capacitor.config.json"
       - "native-bridge.js"
@@ -62,6 +63,9 @@ jobs:
 
       - name: Create Android project
         run: npx cap add android
+
+      - name: Install image conversion utility
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
 
       - name: Add Android runtime permissions
         run: node scripts/patch-android-manifest.js
