@@ -1,10 +1,11 @@
 {
-  "version": 20,
-  "versionName": "1.10.0",
+  "version": 21,
+  "versionName": "1.11.0",
   "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk",
   "releaseNotes": [
-    "Добавлена кнопка скачивания APK прямо в настройках",
-    "Обновлён экран загрузки Android-приложения",
-    "Сохранены исправления синхронизации сообщений и диагностики звонков"
+    "CyberForce AI upgraded to Llama 3.3 70B with automatic Llama 3.1 8B fallback",
+    "Added a real AI model health check in Settings",
+    "Improved Firebase token refresh, request retries and duplicate request protection",
+    "Expanded verified CyberForce knowledge and improved long-term memory instructions"
   ]
 }
