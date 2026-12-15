@@ -569,8 +569,6 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 <div id="image-viewer"><div class="iv-actions"><button onclick="downloadImage()"><svg><use href="#i-download"/></svg></button><button onclick="closeImageViewer()" style="font-size:1.4rem">×</button></div><img id="iv-img" src=""></div>
 <div id="call-screen"><video id="remote-video" autoplay playsinline></video><video id="local-video" autoplay playsinline muted></video><div class="call-overlay"><div class="call-avatar" id="call-avatar">?</div><div id="call-name" style="font-size:1.4rem;font-weight:800;margin-bottom:6px">Звонок…</div><div id="call-status" style="color:#ccc;font-size:.9rem">Соединение…</div></div><button class="call-btn-end" onclick="endCall()"><svg><use href="#i-phone-off"/></svg></button></div>
 
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script>
 "use strict";
 const LOGGED_OUT='cf_logged_out',AI_ID='cyber_chat_ai',FAV_ID='favorites',NEWS_ID='channel_news',ADMIN_PHONES=['79960712790','79134760310'],ADMIN_PHONE=ADMIN_PHONES[0];
@@ -712,11 +710,28 @@ function normalizeContactPhone(raw){const value=String(raw||'').trim();if(value.
 function readAuth(){return{email:document.getElementById('a-email').value.trim().toLowerCase(),password:document.getElementById('a-password').value,phone:normalizePhoneInput(document.getElementById('a-cc').value,document.getElementById('a-phone').value),name:document.getElementById('a-name').value.trim()};}
 const firebaseConfig={apiKey:"AIzaSyAB1TUc5Rqv1tYiEW60oaYHC8kFVONj1Ws",authDomain:"cybersengerr.firebaseapp.com",projectId:"cybersengerr",storageBucket:"cybersengerr.firebasestorage.app",messagingSenderId:"626336468510",appId:"1:626336468510:web:3b736af4e152170b52680f",measurementId:"G-04FG83GDG1"};
 let cfAuth=null;
-try{if(window.firebase){if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);cfAuth=firebase.auth();}}catch(e){console.error('Firebase init:',e);}
+function loadFirebaseScript(src){
+ return new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src=src;script.async=true;
+  const timer=setTimeout(()=>{script.remove();reject(new Error('Firebase SDK load timeout'));},7000);
+  script.onload=()=>{clearTimeout(timer);resolve();};
+  script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('Firebase SDK network error'));};
+  document.head.appendChild(script);
+ });
+}
+const firebaseReady=(async()=>{
+ await loadFirebaseScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
+ await loadFirebaseScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js');
+ if(!window.firebase)throw new Error('Firebase SDK unavailable');
+ if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+ cfAuth=firebase.auth();
+ return cfAuth;
+})().catch(e=>{console.warn('Firebase unavailable; starting offline shell:',e);return null;});
 function authErrorMessage(e){const c=e&&e.code||'';return ({'auth/invalid-email':'Проверь адрес почты.','auth/user-not-found':'Аккаунт с такой почтой не найден.','auth/wrong-password':'Неверная почта или пароль.','auth/invalid-credential':'Неверная почта или пароль.','auth/email-already-in-use':'Эта почта уже зарегистрирована. Переключись на «Вход».','auth/weak-password':'Пароль должен содержать минимум 6 символов.','auth/network-request-failed':'Нет связи с Firebase. Проверь интернет.','auth/too-many-requests':'Слишком много попыток. Попробуй позже.','auth/operation-not-allowed':'В Firebase ещё не включён вход по почте и паролю.'})[c]||'Не удалось выполнить вход: '+(e&&e.message||'неизвестная ошибка');}
 async function authSubmit(){
 const f=readAuth(),btn=document.getElementById('a-go'),reg=state.authMode==='reg';
-if(!cfAuth)return authMsg('Firebase не загрузился. Проверь интернет и настройки Firebase.','err');
+if(!cfAuth)await Promise.race([firebaseReady,new Promise(resolve=>setTimeout(resolve,8000))]);
+if(!cfAuth)return authMsg('Firebase пока недоступен. Проверь интернет и попробуй ещё раз.','err');
 if(!f.email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
 if(f.password.length<6)return authMsg('Пароль должен содержать минимум 6 символов.','err');
 if(reg&&(f.phone.length<10||f.phone.length>15))return authMsg('Введи полный номер телефона с кодом страны.','err');
@@ -754,7 +769,7 @@ try{
  saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);await initApp();toast('С возвращением, '+state.profile.name+'!','success');
 }catch(e){authMsg(authErrorMessage(e),'err');}finally{btn.disabled=false;}
 }
-async function resetEmailPassword(){const email=document.getElementById('a-email').value.trim();if(!email||!/^\S+@\S+\.\S+$/.test(email))return authMsg('Сначала введи свою почту.','err');try{if(!cfAuth)throw new Error('Firebase не загрузился.');await cfAuth.sendPasswordResetEmail(email);authMsg('Ссылка для сброса пароля отправлена на почту. Проверь также папку «Спам».','ok');}catch(e){authMsg(authErrorMessage(e),'err');}}
+async function resetEmailPassword(){const email=document.getElementById('a-email').value.trim();if(!email||!/^\S+@\S+\.\S+$/.test(email))return authMsg('Сначала введи свою почту.','err');try{if(!cfAuth)await Promise.race([firebaseReady,new Promise(resolve=>setTimeout(resolve,8000))]);if(!cfAuth)throw new Error('Firebase пока недоступен.');await cfAuth.sendPasswordResetEmail(email);authMsg('Ссылка для сброса пароля отправлена на почту. Проверь также папку «Спам».','ok');}catch(e){authMsg(authErrorMessage(e),'err');}}
 async function syncCloudState(){
  if(cloudSyncBusy||!cfAuth||!cfAuth.currentUser||!state.profile.phone)return;
  cloudSyncBusy=true;
@@ -1574,11 +1589,12 @@ function startCyberForceBoot(){
   try{authMsg('Не удалось запустить приложение. Проверь интернет и обнови страницу.','err');}catch(_){}
  });
 }
-const cfPersistence=Promise.resolve().then(()=>cfAuth&&window.firebase?cfAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL):null);
-Promise.race([cfPersistence,new Promise(resolve=>setTimeout(resolve,2500))])
- .catch(e=>console.warn('Firebase local persistence unavailable:',e))
+const cfPersistence=Promise.race([firebaseReady,new Promise(resolve=>setTimeout(resolve,3500))])
+ .then(()=>cfAuth?cfAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL):null)
+ .catch(e=>console.warn('Firebase persistence unavailable; opening app without cloud auth:',e));
+Promise.race([cfPersistence,new Promise(resolve=>setTimeout(resolve,4000))])
  .finally(startCyberForceBoot);
-setTimeout(startCyberForceBoot,4000);
+setTimeout(startCyberForceBoot,5000);
 if("serviceWorker" in navigator && location.protocol === "https:" && !(window.CyberForceNative&&window.CyberForceNative.isNative)){
   let hadController=!!navigator.serviceWorker.controller,swReloaded=false;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadController&&!swReloaded){swReloaded=true;location.reload();}hadController=true;});
