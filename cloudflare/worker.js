@@ -32,14 +32,24 @@ async function getJwks(force = false) {
   jwksFetchedAt = Date.now();
   return jwksCache;
 }
-async function verifyFirebaseToken(request) {
+async function verifyFirebaseToken(request, env) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token) throw new Error("Требуется вход в Pigeon Mail.");
   const parts = token.split(".");
+  const now = Math.floor(Date.now() / 1000);
+  if (parts.length === 2 && env.AUTH_SECRET) {
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.AUTH_SECRET),
+      { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    const valid = await crypto.subtle.verify("HMAC", key, decodeBase64Url(parts[1]), new TextEncoder().encode(parts[0]));
+    if (!valid) throw new Error("Подпись сессии недействительна.");
+    const claims = decodeJwtPart(parts[0]);
+    if (claims.iss !== "pigeon-mail" || !claims.sub || !claims.exp || claims.exp <= now)
+      throw new Error("Сессия входа истекла. Войди снова.");
+    return claims.sub;
+  }
   if (parts.length !== 3) throw new Error("Недействительный токен входа.");
   const header = decodeJwtPart(parts[0]);
   const claims = decodeJwtPart(parts[1]);
-  const now = Math.floor(Date.now() / 1000);
   if (header.alg !== "RS256" || claims.aud !== PROJECT_ID ||
       claims.iss !== "https://securetoken.google.com/" + PROJECT_ID ||
       !claims.sub || claims.exp <= now || claims.iat > now + 60) {
@@ -68,7 +78,7 @@ const KNOWLEDGE = [
   "В приложении есть истории, голосовые сообщения, видеокружки, стикеры, реакции, опросы, пересылка, редактирование, закрепление и поиск сообщений.",
   "Есть отложенные сообщения, расшифровка голосовых, темы оформления и редактор своей темы, экспорт и импорт резервной копии, а также Pigeon Mail Studio для локальных HTML-приложений.",
   "Видеозвонки и аудиозвонки один-на-один используют PeerJS. Групповые звонки пока не реализованы.",
-  "Регистрация и вход используют Firebase и электронную почту; SMS-вход сейчас отключён.",
+  "Регистрация и вход используют собственные аккаунты Pigeon Mail на Railway; старые Firebase-аккаунты переносятся при следующем входе. SMS-вход сейчас отключён.",
   "Секретные E2E-чаты, двухэтапная проверка, управление активными устройствами, автоматический перевод, публичная платформа ботов и публичные Mini Apps не следует обещать как готовые функции.",
   "Кнопка скачивания Android APK находится в настройках Pigeon Mail.",
   "Pigeon Mail AI работает на Cloudflare Workers AI: основная модель Llama 3.3 70B, резервная Llama 3.1 8B. Память пользователя хранится отдельно по Firebase UID в Cloudflare KV."
@@ -122,7 +132,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/" || url.pathname === "/health") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-      return json({ ok: true, name: "Pigeon Mail AI", status: "online", primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL, memory: "Firebase UID scoped KV" });
+      return json({ ok: true, name: "Pigeon Mail AI", status: "online", primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL, memory: "Account UID scoped KV" });
     }
     if (url.pathname === "/api/ai/status" && request.method === "GET") {
       try {
@@ -138,7 +148,7 @@ export default {
     }
     if (url.pathname === "/api/ai/memory" && request.method === "GET") {
       try {
-        const uid = await verifyFirebaseToken(request);
+        const uid = await verifyFirebaseToken(request, env);
         const saved = await env.MEMORY.get("user:" + uid, "json");
         return json({ ok: true, memory: Array.isArray(saved?.facts) ? saved.facts : [] });
       } catch (error) {
@@ -147,7 +157,7 @@ export default {
     }
     if (url.pathname === "/api/ai/memory" && request.method === "DELETE") {
       try {
-        const uid = await verifyFirebaseToken(request);
+        const uid = await verifyFirebaseToken(request, env);
         await env.MEMORY.delete("user:" + uid);
         return json({ ok: true, memory: [] });
       } catch (error) {
@@ -158,7 +168,7 @@ export default {
     try {
       const length = Number(request.headers.get("Content-Length") || 0);
       if (length > 24000) return json({ error: "Сообщение слишком большое." }, 413);
-      const uid = await verifyFirebaseToken(request);
+      const uid = await verifyFirebaseToken(request, env);
       let body;
       try { body = await request.json(); } catch { return json({ error: "Некорректный формат сообщения." }, 400); }
       const prompt = typeof body.message === "string" ? body.message.trim().slice(0, 5000) : "";
