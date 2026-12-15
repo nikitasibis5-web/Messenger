@@ -1423,19 +1423,7 @@ if("serviceWorker" in navigator && location.protocol === "https:" && !(window.Cy
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(reg=>reg.update()).catch(err=>console.warn("CyberForce offline mode unavailable:",err)));
 }
 
-function convertEmojiText(root){
- if(!window.twemoji||!root)return;
- const skip='input,textarea,select,option,script,style,svg,[contenteditable="true"]';
- const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const nodes=[];let n;
- while((n=walker.nextNode())){const p=n.parentElement;if(!p||p.closest(skip)||!/[\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/u.test(n.nodeValue))continue;nodes.push(n);}
- for(const node of nodes){const html=window.twemoji.parse(node.nodeValue,{folder:'svg',ext:'.svg',base:'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/'});if(html!==node.nodeValue){const t=document.createElement('template');t.innerHTML=html;node.replaceWith(t.content);}}
-}
-function installSvgEmoji(){
- convertEmojiText(document.body);
- const observer=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)convertEmojiText(n.parentNode);else if(n.nodeType===Node.ELEMENT_NODE&&!n.matches('svg,img,input,textarea,select,script,style'))convertEmojiText(n);})));
- observer.observe(document.body,{childList:true,subtree:true});
-}
-if(window.twemoji){installSvgEmoji();}else window.addEventListener('load',installSvgEmoji,{once:true});
+
 </script>
 
 
