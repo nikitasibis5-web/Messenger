@@ -1,11 +1,12 @@
 {
-  "version": 21,
-  "versionName": "1.11.0",
-  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk",
+  "version": 22,
+  "versionName": "1.12.0",
+  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk?v=1.12.0",
   "releaseNotes": [
-    "CyberForce AI upgraded to Llama 3.3 70B with automatic Llama 3.1 8B fallback",
-    "Added a real AI model health check in Settings",
-    "Improved Firebase token refresh, request retries and duplicate request protection",
-    "Expanded verified CyberForce knowledge and improved long-term memory instructions"
+    "Fixed CyberForce AI health check so it tests the real model without requiring sign-in",
+    "Improved AI chat startup while Firebase restores the signed-in user session",
+    "Android update detection now compares the actual installed app version",
+    "Added cache-busting to the APK download link",
+    "Added native app version reporting for Capacitor Android"
   ]
 }
