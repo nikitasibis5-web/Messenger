@@ -1523,6 +1523,8 @@ window.addEventListener('resize',()=>{syncVV();moveInk();});
 if(window.visualViewport){visualViewport.addEventListener('resize',()=>{syncVV();if(state.activeChat)updateScrollFab();});visualViewport.addEventListener('scroll',syncVV);}
 document.getElementById('msg-input').addEventListener('focus',()=>{setTimeout(()=>{syncVV();scrollBottom();},300);});
 document.getElementById('cm-input').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,90)+'px';});
+const cfParseEmoji=root=>{if(window.twemoji&&root)try{window.twemoji.parse(root,{folder:'svg',ext:'.svg'});}catch(_){}};
+if(document.body){cfParseEmoji(document.body);if(window.MutationObserver){const cfEmojiObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)cfParseEmoji(node);else if(node.nodeType===3&&node.parentElement)cfParseEmoji(node.parentElement);})));cfEmojiObserver.observe(document.body,{childList:true,subtree:true});}}
 
 // Keep Firebase authentication in LOCAL storage so a reload does not ask users to register again.
 Promise.resolve(cfAuth&&window.firebase?cfAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL):null)
