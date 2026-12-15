@@ -1,14 +1,14 @@
 {
-  "name": "CyberForce",
-  "short_name": "CyberForce",
-  "description": "Мессенджер CyberForce",
+  "name": "Pigeon Mail",
+  "short_name": "Pigeon",
+  "description": "Pigeon Mail — мессенджер с личными и групповыми чатами и звонками.",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0a0a0f",
-  "theme_color": "#0a0a0f",
+  "background_color": "#10152f",
+  "theme_color": "#4654b8",
   "icons": [
     {
       "src": "./icon.svg",
