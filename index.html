@@ -605,8 +605,8 @@ if(r.status===404)return null;if(!r.ok)throw new Error('account_read');
 const j=await r.json();return Object.assign({id:key},j.data||{});
 }
 async function dirPut(phone,data,id){
-const user=cfAuth&&cfAuth.currentUser;if(!user)throw new Error('Войди в аккаунт для синхронизации.');
-const token=await user.getIdToken(),clean=cleanPhone(phone),record=Object.assign({},data,{uid:user.uid,phone:clean});
+const user=getAuthUser(),token=await getAuthToken();if(!user||!token)throw new Error('Войди в аккаунт для синхронизации.');
+const clean=cleanPhone(phone),record=Object.assign({},data,{uid:user.uid,phone:clean});
 const key=dirKey(clean),r=await fetchT(API_URL+'/api/accounts/'+key,{
 method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({data:record})
 });
@@ -696,6 +696,18 @@ const prof=await kvGet('profile'),acc=await kvGet('account');
 if(prof&&prof.phone)Object.assign(state.profile,prof);
 if(isAdminPhone(state.profile.phone)){state.profile.role='admin';await kvSet('profile',state.profile);}
 if(acc&&acc.phone)state.account=acc;
+if(localStorage.getItem(LOGGED_OUT)!=='1'){
+ const restored=await restoreCustomSession();
+ if(restored&&cleanPhone(restored.phone).length>=10){
+  const phone=cleanPhone(restored.phone),rec=await dirFind(phone).catch(()=>null);
+  if(rec&&rec.uid===restored.uid){
+   state.profile={phone,name:rec.n||restored.name||'Пользователь',bio:rec.b||'',avatar:state.profile.phone===phone?state.profile.avatar:'',xp:Number(rec.xp)||0,level:Number(rec.lv)||1,theme:rec.th||'cyber',role:isAdminPhone(phone)?'admin':'user'};
+   state.account={phone,email:restored.email,uid:restored.uid,dirId:dirKey(phone),synced:true};
+   saveProfile();saveAccount();await initApp();return;
+  }
+  clearCustomSession();
+ }
+}
 if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){const u=cfAuth&&cfAuth.currentUser,authPhone=cleanPhone(u&&(u.phoneNumber||u.displayName)||''),sessionOk=!!(u&&authPhone===cleanPhone(prof.phone));if(sessionOk){
  try{const rec=await dirFind(authPhone);if(!rec||!rec.uid||rec.uid===u.uid){await dirPut(authPhone,{uid:u.uid,n:(rec&&rec.n)||state.profile.name||'Пользователь',b:(rec&&rec.b)||state.profile.bio||'',xp:(rec&&rec.xp)||state.profile.xp||0,lv:(rec&&rec.lv)||state.profile.level||1,th:(rec&&rec.th)||state.profile.theme||'cyber',pendingVerification:false,ts:Date.now()});}}catch(e){console.warn('Directory sync postponed:',e);}
  await initApp();
@@ -830,10 +842,10 @@ async function authSubmit(){
 }
 async function resetEmailPassword(){const email=document.getElementById('a-email').value.trim();if(!email||!/^\S+@\S+\.\S+$/.test(email))return authMsg('Сначала введи свою почту.','err');try{if(!cfAuth)await Promise.race([firebaseReady,new Promise(resolve=>setTimeout(resolve,8000))]);if(!cfAuth)throw new Error('Firebase пока недоступен.');await cfAuth.sendPasswordResetEmail(email);authMsg('Ссылка для сброса пароля отправлена на почту. Проверь также папку «Спам».','ok');}catch(e){authMsg(authErrorMessage(e),'err');}}
 async function syncCloudState(){
- if(cloudSyncBusy||!cfAuth||!cfAuth.currentUser||!state.profile.phone)return;
+ if(cloudSyncBusy||!state.profile.phone)return;
  cloudSyncBusy=true;
  try{
-  const user=cfAuth.currentUser,token=await user.getIdToken();
+  const token=await getAuthToken();if(!token)return;
   const response=await fetchT(API_URL+'/api/sync',{headers:{'Authorization':'Bearer '+token},cache:'no-store'},20000);
   if(!response.ok)throw new Error('cloud_read_'+response.status);
   const remotePayload=await response.json(),remote=Array.isArray(remotePayload.items)?remotePayload.items:[];
@@ -863,14 +875,14 @@ async function syncCloudState(){
 }
 async function syncAccount(manual){
 if(!state.account||!state.account.phone){if(manual)toast('Сначала войди в аккаунт','error');return;}
-try{const id=await dirPut(state.account.phone,{uid:state.account.uid||(cfAuth&&cfAuth.currentUser&&cfAuth.currentUser.uid)||'',pin:'',n:state.profile.name,b:state.profile.bio||'',xp:state.profile.xp||0,lv:state.profile.level||1,th:state.profile.theme||'cyber',email:state.account.email||'',ts:Date.now()},state.account.dirId);
+try{const id=await dirPut(state.account.phone,{uid:state.account.uid||(getAuthUser()&&getAuthUser().uid)||'',pin:'',n:state.profile.name,b:state.profile.bio||'',xp:state.profile.xp||0,lv:state.profile.level||1,th:state.profile.theme||'cyber',email:state.account.email||'',ts:Date.now()},state.account.dirId);
 state.account.dirId=id;state.account.synced=true;saveAccount();updateAcctStatus();if(manual)toast('Аккаунт синхронизирован ☁️','success');}
 catch(e){state.account.synced=false;saveAccount();updateAcctStatus();if(manual)toast('Нет связи с сервером аккаунтов. Попробуй позже.','error');}}
 function updateAcctStatus(){const el=document.getElementById('acct-status');if(!el)return;
 if(!state.account)el.innerText='Локальный аккаунт';
 else el.innerText=(state.account.synced&&state.account.dirId?'Синхронизирован ☁️ · вход из любого браузера':'Локальный аккаунт · нужна синхронизация');}
 async function wipeStores(){for(const s of ['chats','messages','stories','scheduled','comments'])await dbClear(s);state.chats={};state.msgCache={};state.stories=[];state.scheduled=[];state.outbox=[];state.blocked=[];state.quests={};chatSig='';contactsSig='';saveBlocked();saveQuests();saveOutbox();}
-async function logout(){const ok=await confirmDlg('Выйти?','Данные останутся на устройстве. Для входа потребуется подтверждение аккаунта.','Выйти',true);if(!ok)return;localStorage.setItem(LOGGED_OUT,'1');if(cfAuth)await cfAuth.signOut().catch(()=>{});location.reload();}
+async function logout(){const ok=await confirmDlg('Выйти?','Данные останутся на устройстве. Для входа потребуется пароль аккаунта.','Выйти',true);if(!ok)return;localStorage.setItem(LOGGED_OUT,'1');clearCustomSession();if(cfAuth)await cfAuth.signOut().catch(()=>{});location.reload();}
 
 let schedInterval=null,reconnectInterval=null,newsPollInterval=null,messagePollInterval=null,messageSyncBusy=false,cloudSyncInterval=null,cloudSyncBusy=false;
 async function initApp(){document.getElementById('auth-screen').classList.remove('active');document.getElementById('app-screen').classList.add('active');
@@ -940,7 +952,7 @@ state.peer.on('call',async call=>{if(state.call){try{call.close();}catch(e){}toa
 function updateNetBanner(){document.getElementById('net-banner').classList.toggle('active',!!(state.peer&&!state.peer.open&&state.peerEverOpen));}
 function connectToPeer(phone){if(!state.peer||!state.peer.open||!phone||phone===AI_ID||phone===FAV_ID)return;if(state.blocked.includes(phone))return;const pId=getPeerId(phone);if(state.connections[pId]&&state.connections[pId].open)return;try{setupConnection(state.peer.connect(pId,{reliable:true}));}catch(e){}}
 function setupConnection(conn){state.connections[conn.peer]=conn;
-conn.on('open',()=>{conn.send({type:'hello',name:state.profile.name,phone:state.profile.phone,uid:cfAuth&&cfAuth.currentUser?cfAuth.currentUser.uid:'',avatar:state.profile.avatar,bio:state.profile.bio});flushOutbox(peerToPhone(conn.peer));updateChatStatus();renderChats();});
+conn.on('open',()=>{conn.send({type:'hello',name:state.profile.name,phone:state.profile.phone,uid:getAuthUser()?getAuthUser().uid:'',avatar:state.profile.avatar,bio:state.profile.bio});flushOutbox(peerToPhone(conn.peer));updateChatStatus();renderChats();});
 conn.on('data',async data=>{const fromId=cleanPhone(data.phone||peerToPhone(conn.peer));
 if(data.type==='hello'){if(!state.chats[fromId])state.chats[fromId]={id:fromId,name:data.name,unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};const c=state.chats[fromId];c.name=data.name;if(data.uid)c.peerUid=data.uid;if(data.avatar)c.avatar=data.avatar;if(data.bio)c.bio=data.bio;saveChat(c);renderChats();renderContacts();updateChatStatus();}
 else if(data.type==='msg'){if(state.blocked.includes(fromId))return;const known=await ensureMessages(fromId);if(known.some(x=>String(x.id)===String(data.msgId))){sendToPeer(fromId,{type:'ack',msgId:String(data.msgId)});return;}if(!state.chats[fromId])state.chats[fromId]={id:fromId,name:data.name,unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};const c=state.chats[fromId];
@@ -959,9 +971,9 @@ conn.on('close',()=>{delete state.connections[conn.peer];const c=state.chats[pee
 function sendToPeer(id,p){if(id===AI_ID||id===FAV_ID)return;const c=state.connections[getPeerId(id)];if(c&&c.open)try{c.send(p);}catch(e){}}
 function buildPayload(m){return{type:'msg',phone:state.profile.phone,name:state.profile.name,msgId:m.id,kind:m.kind,content:m.content,text:m.text,duration:m.duration,transcript:m.transcript,poll:m.poll,reply:m.reply,invisible:m.invisible,forwarded:m.forwarded};}
 async function syncInbox(){
- if(messageSyncBusy||!cfAuth||!cfAuth.currentUser)return;messageSyncBusy=true;
+ if(messageSyncBusy||!getAuthUser())return;messageSyncBusy=true;
  try{
-  const token=await cfAuth.currentUser.getIdToken();
+  const token=await getAuthToken();if(!token)return;
   const response=await fetchT(API_URL+'/api/messages/inbox',{headers:{'Authorization':'Bearer '+token},cache:'no-store'},15000);
   if(!response.ok)throw new Error('inbox_'+response.status);
   const payload=await response.json(),items=Array.isArray(payload.messages)?payload.messages:[],ack=[];
@@ -988,8 +1000,7 @@ async function sendStoredMessage(id,m){
  const chat=state.chats[id];let recipientUid=chat&&chat.peerUid;
  if(!recipientUid){const rec=await dirFind(id);recipientUid=rec&&rec.uid;if(recipientUid&&chat){chat.peerUid=recipientUid;if(rec.n)chat.name=rec.n;saveChat(chat);}}
  if(!recipientUid)throw new Error('Получатель не найден в базе Pigeon Mail. Удали контакт и добавь его заново.');
- const user=cfAuth&&cfAuth.currentUser;if(!user)throw new Error('Сессия входа истекла. Войди снова.');
- const token=await user.getIdToken();
+ const user=getAuthUser(),token=await getAuthToken();if(!user||!token)throw new Error('Сессия входа истекла. Войди снова.');
  const message={msgId:String(m.id),kind:m.kind,content:m.content||'',text:m.text||'',duration:m.duration||0,transcript:m.transcript||'',poll:m.poll||null,reply:m.reply||null,invisible:!!m.invisible,forwarded:!!m.forwarded,ts:m.ts||Date.now(),time:m.time||getTime()};
  const response=await fetchT(API_URL+'/api/messages',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({recipientUid,senderPhone:cleanPhone(state.profile.phone),senderName:state.profile.name||'Пользователь',message})},15000);
  const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error==='recipient_not_found'?'Аккаунт получателя ещё не синхронизирован. Попроси друга открыть Pigeon Mail и войти в свой аккаунт.':result.error==='sender_account_mismatch'?'Твой аккаунт ещё не синхронизирован. Перезайди в Pigeon Mail.':result.error||'Не удалось отправить сообщение.');
@@ -1192,13 +1203,13 @@ return false;
 }
 window.checkAIHealth=checkAIHealth;
 async function waitForAIUser(){
+const current=getAuthUser();if(current)return current;
 if(!cfAuth)return null;
-if(cfAuth.currentUser)return cfAuth.currentUser;
 return await new Promise(resolve=>{
 let finished=false,unsubscribe=()=>{};
-const finish=user=>{if(finished)return;finished=true;try{unsubscribe();}catch(e){}resolve(user||null);};
-try{unsubscribe=cfAuth.onAuthStateChanged(finish,()=>finish(null));}catch(e){finish(cfAuth.currentUser);}
-setTimeout(()=>finish(cfAuth.currentUser),6000);
+const finish=user=>{if(finished)return;finished=true;try{unsubscribe();}catch(e){}resolve(getAuthUser()||user||null);};
+try{unsubscribe=cfAuth.onAuthStateChanged(finish,()=>finish(null));}catch(e){finish(getAuthUser());}
+setTimeout(()=>finish(getAuthUser()),6000);
 });
 }
 async function askAI(text){
@@ -1362,7 +1373,7 @@ if(!(c.admins||[]).includes(me))return toast('Публиковать может 
 const text=document.getElementById('post-text').value.trim();if(!text&&!state.postPhoto)return toast('Добавьте текст или фото','error');
 const m={id:uid(),chatId:NEWS_ID,kind:state.postPhoto?'image':'text',content:state.postPhoto||'',text,author:state.profile.name,authorPhone:me,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};
 try{
-const token=await cfAuth.currentUser.getIdToken();const r=await fetchT(API_URL+'/api/news',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({authorPhone:me,post:m})},20000);
+const token=await getAuthToken();if(!token)throw new Error('Сессия входа истекла.');const r=await fetchT(API_URL+'/api/news',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({authorPhone:me,post:m})},20000);
 if(!r.ok)throw new Error('news_write_'+r.status);
 }catch(e){return toast('Не удалось опубликовать пост на сервере. Проверь интернет.','error',4200);}
 await ensureMessages(NEWS_ID);state.msgCache[NEWS_ID].push(m);saveMsg(m);touchLast(c,m);saveChat(c);appendMessage(m);scrollBottom();state.postPhoto='';closeModal('modal-post');renderChats();addXP(15);playSound('send');toast('Пост опубликован для всех пользователей','success');}
