@@ -115,7 +115,7 @@ Bun.serve({
       }});
     }
     if (path === "/" || path === "/health") {
-      try { await sql`SELECT 1`; return json({ ok: true, service: "CyberForce API", database: "connected" }, 200, origin); }
+      try { await sql`SELECT 1`; return json({ ok: true, service: "Pigeon Mail API", database: "connected" }, 200, origin); }
       catch { return json({ ok: false, error: "database_unavailable" }, 503, origin); }
     }
     if (path === "/api/messages" && req.method === "POST") {
