@@ -9,16 +9,42 @@ const speedsterFx=document.createElement('style');
 speedsterFx.textContent=`
 html[data-theme="reverse-flash"]{--bg:#100309;--surface:#210711;--surface2:#300b18;--text:#ffe9ed;--text2:#d49aa7;--primary:#f3133e;--primary2:#ff3157;--accent:#ff173d;--border:rgba(255,23,61,.38)}
 html[data-theme="flash"]{--bg:#100d03;--surface:#211906;--surface2:#302407;--text:#fff8df;--text2:#d7c58c;--primary:#f3bd12;--primary2:#ffe04b;--accent:#ffd21f;--border:rgba(255,210,31,.38)}
-html[data-theme="reverse-flash"]::before,html[data-theme="flash"]::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.34;background:repeating-linear-gradient(118deg,transparent 0 16%,var(--accent) 16.15% 16.35%,transparent 16.7% 29%);background-size:230% 230%;animation:pigeon-lightning 2.4s linear infinite}
-html[data-theme="reverse-flash"]::after{content:"✊";position:fixed;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:2;pointer-events:none;font-size:38px;filter:drop-shadow(0 0 9px #ff173d);animation:pigeon-vibrating-hand .11s steps(2,end) infinite}
-html[data-theme="flash"]::after{content:"⚡";position:fixed;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:2;pointer-events:none;font-size:40px;color:#ffd21f;filter:drop-shadow(0 0 12px #ffd21f);animation:pigeon-flash-bolt .65s ease-in-out infinite alternate}
-html[data-theme="reverse-flash"] #messages,html[data-theme="flash"] #messages{background-image:radial-gradient(ellipse at 85% 15%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 48%)}
-@keyframes pigeon-vibrating-hand{0%{transform:translate(0,0) rotate(-13deg) scale(1)}25%{transform:translate(2px,-1px) rotate(12deg) scale(1.05)}50%{transform:translate(-2px,1px) rotate(-10deg) scale(.98)}75%{transform:translate(1px,2px) rotate(14deg) scale(1.04)}100%{transform:translate(-1px,-1px) rotate(-12deg) scale(1)}}
-@keyframes pigeon-lightning{0%{background-position:0 0;opacity:.12}45%{opacity:.42}50%{opacity:.7}100%{background-position:100% 100%;opacity:.18}}
-@keyframes pigeon-flash-bolt{from{transform:scale(.88) rotate(-9deg);opacity:.65}to{transform:scale(1.14) rotate(9deg);opacity:1}}
-@media(prefers-reduced-motion:reduce){html[data-theme="reverse-flash"]::before,html[data-theme="reverse-flash"]::after,html[data-theme="flash"]::before,html[data-theme="flash"]::after{animation:none}}
+#pigeon-speedster-fx{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;opacity:0;transition:opacity .2s}
+html[data-theme="reverse-flash"] #pigeon-speedster-fx,html[data-theme="flash"] #pigeon-speedster-fx{opacity:1}
+#pigeon-speedster-fx svg{position:absolute;width:100%;height:100%;inset:0;overflow:visible}
+#pigeon-speedster-fx .bolt{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px var(--accent)) drop-shadow(0 0 15px var(--accent));stroke-dasharray:240;stroke-dashoffset:240;animation:pm-bolt-draw 1.15s linear infinite,pm-bolt-flash 1.15s steps(1,end) infinite}
+#pigeon-speedster-fx .bolt.b2{animation-delay:.42s;stroke-width:2}
+#pigeon-speedster-fx .bolt.b3{animation-delay:.78s;stroke-width:1.7}
+#pigeon-speedster-fx .hand{position:absolute;width:min(34vw,190px);height:auto;right:5%;bottom:12%;filter:drop-shadow(0 0 12px #ff173d);transform-origin:72% 78%;animation:pm-hand-twitch .028s steps(2,end) infinite}
+html[data-theme="flash"] #pigeon-speedster-fx .hand{display:none}
+html[data-theme="reverse-flash"] #pigeon-speedster-fx .bolt{stroke:#ff173d}
+html[data-theme="flash"] #pigeon-speedster-fx .bolt{stroke:#ffe044}
+html[data-theme="reverse-flash"] #pigeon-speedster-fx .bolt{opacity:.55}
+.msg-wrapper{animation:pm-message-arrive .28s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pm-message-arrive{from{opacity:0;transform:translateY(13px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes pm-bolt-draw{0%{stroke-dashoffset:240;opacity:0}12%{opacity:1}55%{stroke-dashoffset:0;opacity:1}70%{opacity:.95}100%{stroke-dashoffset:-240;opacity:0}}
+@keyframes pm-bolt-flash{0%,100%{filter:drop-shadow(0 0 3px var(--accent))}15%,20%,48%{filter:drop-shadow(0 0 12px var(--accent)) drop-shadow(0 0 26px var(--accent))}}
+@keyframes pm-hand-twitch{0%{transform:translate(0,0) rotate(-1.4deg)}25%{transform:translate(2px,-1px) rotate(1.2deg)}50%{transform:translate(-1px,1px) rotate(-1deg)}75%{transform:translate(1px,2px) rotate(1.5deg)}100%{transform:translate(0,0) rotate(-1.4deg)}}
+@media(prefers-reduced-motion:reduce){#pigeon-speedster-fx .bolt,#pigeon-speedster-fx .hand,.msg-wrapper{animation:none!important}}
 `;
 document.head.appendChild(speedsterFx);
+function mountSpeedsterFx(){
+ let fx=document.getElementById('pigeon-speedster-fx');
+ if(!fx){fx=document.createElement('div');fx.id='pigeon-speedster-fx';fx.setAttribute('aria-hidden','true');
+ fx.innerHTML='<svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><path class="bolt b1" d="M70 -40 L190 120 L145 180 L275 310 L220 385 L380 520 L320 590 L520 760 L455 830 L610 1040"/><path class="bolt b2" d="M720 -30 L650 95 L710 155 L590 280 L640 345 L520 470 L575 535 L430 690"/><path class="bolt b3" d="M980 150 L850 260 L900 320 L770 440 L820 500 L700 620"/></svg><svg class="hand" viewBox="0 0 220 220" aria-hidden="true"><path fill="#f2b5b0" stroke="#7d0b25" stroke-width="8" stroke-linejoin="round" d="M72 196c-15-5-23-18-28-34L20 111c-7-15 13-29 25-15l23 25-5-83c-1-20 27-23 30-3l7 62 4-77c1-21 31-20 32 1l2 76 8-61c3-20 31-16 30 5l-3 72 11-35c7-19 33-9 27 11l-19 74c-7 27-25 43-52 45z"/></svg>';
+ document.body.appendChild(fx);
+ }
+ const on=['flash','reverse-flash'].includes(document.documentElement.getAttribute('data-theme'));
+ fx.style.display=on?'block':'none';
+}
+new MutationObserver(mountSpeedsterFx).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountSpeedsterFx,{once:true});else mountSpeedsterFx();
+document.addEventListener('click',function(ev){
+ const btn=ev.target.closest('.theme-opt,.cf-theme-opt');
+ if(!btn)return;
+ const name=btn.dataset.theme;
+ if(name&&typeof window.applyTheme==='function'){window.applyTheme(name);mountSpeedsterFx();}
+},true);
 function readApps(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}function writeApps(a){localStorage.setItem(KEY,JSON.stringify(a.slice(0,30)))}
 function starter(n,d){return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(n)+'</title><style>body{font:16px system-ui;background:#10172a;color:white;display:grid;place-items:center;min-height:100vh;margin:0;padding:20px}main{padding:24px;background:#ffffff12;border:1px solid #ffffff33;border-radius:20px;width:min(100%,500px)}button{padding:12px 16px;border:0;border-radius:10px;background:#7257ff;color:white;font-weight:bold}#count{font-size:40px}</style><main><h1>'+esc(n)+'</h1><p>'+esc(d)+'</p><div id="count">0</div><button id="add">Нажми меня</button></main><script>let n=0;add.onclick=()=>count.textContent=++n;<\/script>'}
 let currentId=null;
@@ -102,19 +128,36 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 
 
-/* Render Unicode emoji as Twemoji SVG assets throughout dynamic app content. */
+/* Convert interface emoji to SVG; keep emojis inside actual chat bubbles as sent by users. */
 (function(){
  const base='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/';
- const css=document.createElement('style');css.textContent='.emoji{width:1.15em;height:1.15em;display:inline-block;vertical-align:-.18em;object-fit:contain}';document.head.appendChild(css);
+ const css=document.createElement('style');
+ css.textContent='.emoji{width:1.15em;height:1.15em;display:inline-block;vertical-align:-.18em;object-fit:contain}';
+ document.head.appendChild(css);
+ function allowed(node){
+  const p=node.parentElement;
+  return !!p&&!p.closest('input,textarea,select,option,script,style,svg,[contenteditable="true"],.bubble,.emoji-only,.reaction-tag');
+ }
+ function parseText(node){
+  if(!allowed(node)||!window.twemoji)return;
+  const html=window.twemoji.parse(node.nodeValue,{folder:'svg',ext:'.svg',base});
+  if(html===node.nodeValue)return;
+  const t=document.createElement('template');t.innerHTML=html;node.replaceWith(t.content);
+ }
  function parse(root){
-  if(!window.twemoji||!root)return;
-  if(root.nodeType===Node.TEXT_NODE){const p=root.parentElement;if(!p||p.closest('input,textarea,select,option,script,style,svg,[contenteditable="true"]'))return;return parseText(root);}
+  if(!root||!window.twemoji)return;
+  if(root.nodeType===Node.TEXT_NODE){parseText(root);return;}
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];let n;
-  while((n=walker.nextNode())){const p=n.parentElement;if(p&&!p.closest('input,textarea,select,option,script,style,svg,[contenteditable="true"]')&&/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(n.nodeValue))nodes.push(n);}
+  while((n=walker.nextNode()))if(allowed(n)&&/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(n.nodeValue))nodes.push(n);
   nodes.forEach(parseText);
  }
- function parseText(node){const html=window.twemoji.parse(node.nodeValue,{folder:'svg',ext:'.svg',base});if(html===node.nodeValue)return;const t=document.createElement('template');t.innerHTML=html;node.replaceWith(t.content);}
- function start(){parse(document.body);const mo=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)parse(n);else if(n.nodeType===Node.ELEMENT_NODE&&!n.matches('img,svg,input,textarea,select,script,style'))parse(n);})));mo.observe(document.body,{childList:true,subtree:true});}
+ function start(){
+  parse(document.body);
+  new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{
+   if(n.nodeType===Node.TEXT_NODE)parseText(n);
+   else if(n.nodeType===Node.ELEMENT_NODE&&!n.matches('img,svg,input,textarea,select,script,style'))parse(n);
+  }))).observe(document.body,{childList:true,subtree:true});
+ }
  if(window.twemoji){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();}
  else window.addEventListener('load',start,{once:true});
 })();
