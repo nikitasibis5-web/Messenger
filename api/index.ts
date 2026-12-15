@@ -53,7 +53,7 @@ await sql`
     PRIMARY KEY (uid, type, id)
   )
 `;
-await sql`CREATE INDEX IF NOT EXISTS cf_sync_items_uid_idx ON cf_sync_items (uid, updated_at)`;
+await sql`CREATE INDEX IF NOT EXISTS cf_sync_items_uid_idx ON cf_sync_items (uid, updated_at)`;\nawait sql`\n  CREATE TABLE IF NOT EXISTS cf_auth_users (\n    uid TEXT PRIMARY KEY,\n    email TEXT NOT NULL UNIQUE,\n    password_hash TEXT NOT NULL,\n    phone TEXT NOT NULL UNIQUE,\n    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n  )\n`;\n
 
 async function directoryKey(phone: string) {
   const clean = String(phone || "").replace(/\D/g, "").slice(0, 15);
@@ -111,7 +111,51 @@ async function verifyFirebaseToken(token: string) {
   }
 }
 
-Bun.serve({
+function bytesToBase64Url(bytes: Uint8Array) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+async function signCustomSession(uid: string, email: string) {
+  const secret = Bun.env.AUTH_SECRET || "";
+  if (secret.length < 32) throw new Error("auth_not_configured");
+  const now = Math.floor(Date.now() / 1000);
+  const payload = bytesToBase64Url(new TextEncoder().encode(JSON.stringify({
+    sub: uid, email, iat: now, exp: now + 60 * 60 * 24 * 30, iss: "pigeon-mail"
+  })));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload)));
+  return payload + "." + bytesToBase64Url(signature);
+}
+async function verifyCustomSession(token: string) {
+  try {
+    const secret = Bun.env.AUTH_SECRET || "";
+    if (secret.length < 32) return null;
+    const parts = token.split(".");
+    if (parts.length !== 2) return null;
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    const valid = await crypto.subtle.verify("HMAC", key, b64urlToBytes(parts[1]), new TextEncoder().encode(parts[0]));
+    if (!valid) return null;
+    const claims = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0])));
+    const now = Math.floor(Date.now() / 1000);
+    if (claims.iss !== "pigeon-mail" || !claims.sub || !claims.exp || claims.exp <= now) return null;
+    return claims;
+  } catch {
+    return null;
+  }
+}
+async function verifyRequestToken(req: Request) {
+  const auth = req.headers.get("authorization") || "";
+  if (!auth.startsWith("Bearer ")) return null;
+  const token = auth.slice(7);
+  return await verifyFirebaseToken(token) || await verifyCustomSession(token);
+}
+function authReady(origin: string) {
+  return (Bun.env.AUTH_SECRET || "").length >= 32 ? null :
+    json({ error: "auth_not_configured" }, 503, origin);
+}\n\nBun.serve({
   port: Number(Bun.env.PORT || 3000),
   async fetch(req) {
     const url = new URL(req.url);
@@ -130,17 +174,124 @@ Bun.serve({
       try { await sql`SELECT 1`; return json({ ok: true, service: "Pigeon Mail API", database: "connected" }, 200, origin); }
       catch { return json({ ok: false, error: "database_unavailable" }, 503, origin); }
     }
-    if (path === "/api/sync" && req.method === "GET") {
+if (path === "/api/auth/register" && req.method === "POST") {
+      const unavailable = authReady(origin); if (unavailable) return unavailable;
+      let body: any;
+      try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+      const email = String(body?.email || "").trim().toLowerCase();
+      const password = String(body?.password || "");
+      const phone = String(body?.phone || "").replace(/\\D/g, "").slice(0, 15);
+      const name = String(body?.name || "").trim().slice(0, 80);
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254)
+        return json({ error: "invalid_email" }, 400, origin);
+      if (password.length < 6 || password.length > 200) return json({ error: "weak_password" }, 400, origin);
+      if (phone.length < 10 || name.length < 2) return json({ error: "invalid_profile" }, 400, origin);
+      const key = await directoryKey(phone);
+      const uid = crypto.randomUUID();
+      const passwordHash = await Bun.password.hash(password);
+      const profile = { uid, phone, n: name, b: "", xp: 0, lv: 1, th: "cyber", pendingVerification: false, ts: Date.now() };
+      try {
+        await sql.begin(async (tx: any) => {
+          const existing = await tx`SELECT account_key FROM cf_accounts WHERE account_key = ${key} LIMIT 1`;
+          if (existing.length) throw new Error("phone_already_linked");
+          await tx`INSERT INTO cf_auth_users (uid, email, password_hash, phone)
+            VALUES (${uid}, ${email}, ${passwordHash}, ${phone})`;
+          await tx`INSERT INTO cf_accounts (account_key, data) VALUES (${key}, ${tx.json(profile)})`;
+        });
+      } catch (error: any) {
+        const message = String(error?.message || "");
+        if (message.includes("phone_already_linked") || error?.code === "23505")
+          return json({ error: "account_already_exists" }, 409, origin);
+        throw error;
+      }
+      const token = await signCustomSession(uid, email);
+      return json({ token, user: { uid, email, phone, name } }, 201, origin);
+    }
+    if (path === "/api/auth/login" && req.method === "POST") {
+      const unavailable = authReady(origin); if (unavailable) return unavailable;
+      let body: any;
+      try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+      const email = String(body?.email || "").trim().toLowerCase();
+      const password = String(body?.password || "");
+      if (!email || !password) return json({ error: "invalid_credentials" }, 400, origin);
+      const rows = await sql`SELECT uid, email, password_hash, phone FROM cf_auth_users WHERE email = ${email} LIMIT 1`;
+      if (!rows.length || !(await Bun.password.verify(password, rows[0].password_hash)))
+        return json({ error: "invalid_credentials" }, 401, origin);
+      const key = await directoryKey(String(rows[0].phone));
+      const account = await sql`SELECT data FROM cf_accounts WHERE account_key = ${key} LIMIT 1`;
+      const data = account[0]?.data || {};
+      const token = await signCustomSession(String(rows[0].uid), String(rows[0].email));
+      return json({ token, user: {
+        uid: String(rows[0].uid), email: String(rows[0].email), phone: String(rows[0].phone),
+        name: String(data.n || "Пользователь")
+      } }, 200, origin);
+    }
+    if (path === "/api/auth/migrate" && req.method === "POST") {
+      const unavailable = authReady(origin); if (unavailable) return unavailable;
       const auth = req.headers.get("authorization") || "";
-      const claims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
+      const firebaseClaims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
+      if (!firebaseClaims?.sub || !firebaseClaims?.email)
+        return json({ error: "legacy_auth_required" }, 401, origin);
+      let body: any;
+      try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+      const email = String(body?.email || "").trim().toLowerCase();
+      const password = String(body?.password || "");
+      const phone = String(body?.phone || "").replace(/\\D/g, "").slice(0, 15);
+      const name = String(body?.name || "Пользователь").trim().slice(0, 80) || "Пользователь";
+      if (email !== String(firebaseClaims.email).toLowerCase() || password.length < 6 || password.length > 200 ||
+          phone.length < 10 || phone.length > 15)
+        return json({ error: "invalid_migration_data" }, 400, origin);
+      const key = await directoryKey(phone);
+      const passwordHash = await Bun.password.hash(password);
+      try {
+        await sql.begin(async (tx: any) => {
+          const existing = await tx`SELECT data FROM cf_accounts WHERE account_key = ${key} LIMIT 1`;
+          if (existing.length && String(existing[0].data?.uid || "") !== String(firebaseClaims.sub))
+            throw new Error("phone_already_linked");
+          const linked = await tx`SELECT uid FROM cf_auth_users WHERE email = ${email} AND uid <> ${String(firebaseClaims.sub)} LIMIT 1`;
+          if (linked.length) throw new Error("email_already_linked");
+          await tx`INSERT INTO cf_auth_users (uid, email, password_hash, phone)
+            VALUES (${String(firebaseClaims.sub)}, ${email}, ${passwordHash}, ${phone})
+            ON CONFLICT (uid) DO UPDATE SET email = EXCLUDED.email, password_hash = EXCLUDED.password_hash,
+              phone = EXCLUDED.phone, updated_at = NOW()`;
+          if (existing.length) {
+            await tx`UPDATE cf_accounts SET data = data || ${tx.json({ phone, n: name })}, updated_at = NOW()
+              WHERE account_key = ${key} AND data->>'uid' = ${String(firebaseClaims.sub)}`;
+          } else {
+            const profile = { uid: String(firebaseClaims.sub), phone, n: name, b: "", xp: 0, lv: 1, th: "cyber", pendingVerification: false, ts: Date.now() };
+            await tx`INSERT INTO cf_accounts (account_key, data) VALUES (${key}, ${tx.json(profile)})`;
+          }
+        });
+      } catch (error: any) {
+        const message = String(error?.message || "");
+        if (message.includes("phone_already_linked") || message.includes("email_already_linked") || error?.code === "23505")
+          return json({ error: "account_link_conflict" }, 409, origin);
+        throw error;
+      }
+      const token = await signCustomSession(String(firebaseClaims.sub), email);
+      return json({ token, user: { uid: String(firebaseClaims.sub), email, phone, name } }, 200, origin);
+    }
+    if (path === "/api/auth/me" && req.method === "GET") {
+      const claims = await verifyRequestToken(req);
+      if (!claims?.sub) return json({ error: "unauthorized" }, 401, origin);
+      const rows = await sql`SELECT uid, email, phone FROM cf_auth_users WHERE uid = ${String(claims.sub)} LIMIT 1`;
+      if (!rows.length) return json({ error: "session_not_found" }, 401, origin);
+      const key = await directoryKey(String(rows[0].phone));
+      const account = await sql`SELECT data FROM cf_accounts WHERE account_key = ${key} LIMIT 1`;
+      const data = account[0]?.data || {};
+      return json({ user: {
+        uid: String(rows[0].uid), email: String(rows[0].email), phone: String(rows[0].phone),
+        name: String(data.n || "Пользователь")
+      } }, 200, origin);
+    }\n    if (path === "/api/sync" && req.method === "GET") {
+      const claims = await verifyRequestToken(req);
       if (!claims) return json({ error: "unauthorized" }, 401, origin);
       const rows = await sql`SELECT type, id, data FROM cf_sync_items
         WHERE uid = ${claims.sub} ORDER BY updated_at ASC LIMIT 5000`;
       return json({ items: rows.map((row: any) => ({ type: row.type, id: row.id, data: row.data })) }, 200, origin);
     }
     if (path === "/api/sync" && req.method === "POST") {
-      const auth = req.headers.get("authorization") || "";
-      const claims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
+      const claims = await verifyRequestToken(req);
       if (!claims) return json({ error: "unauthorized" }, 401, origin);
       let body: any;
       try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
@@ -171,8 +322,7 @@ Bun.serve({
       return json({ ok: true, saved: body.items.length }, 200, origin);
     }
     if (path === "/api/messages" && req.method === "POST") {
-      const auth = req.headers.get("authorization") || "";
-      const claims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
+      const claims = await verifyRequestToken(req);
       if (!claims) return json({ error: "unauthorized" }, 401, origin);
       let body: any;
       try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
@@ -198,8 +348,7 @@ Bun.serve({
       return json({ ok: true, id: storageId }, 201, origin);
     }
     if (path === "/api/messages/inbox" && req.method === "GET") {
-      const auth = req.headers.get("authorization") || "";
-      const claims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
+      const claims = await verifyRequestToken(req);
       if (!claims) return json({ error: "unauthorized" }, 401, origin);
       const rows = await sql`SELECT id, data FROM cf_messages
         WHERE recipient_uid = ${claims.sub} AND delivered_at IS NULL
@@ -207,8 +356,7 @@ Bun.serve({
       return json({ messages: rows.map((row: any) => ({ id: row.id, ...row.data })) }, 200, origin);
     }
     if (path === "/api/messages/ack" && req.method === "POST") {
-      const auth = req.headers.get("authorization") || "";
-      const claims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
+      const claims = await verifyRequestToken(req);
       if (!claims) return json({ error: "unauthorized" }, 401, origin);
       let body: any;
       try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
@@ -222,8 +370,7 @@ Bun.serve({
       return json({ posts: rows.map((row: any) => row.data) }, 200, origin);
     }
     if (path === "/api/news" && req.method === "POST") {
-      const auth = req.headers.get("authorization") || "";
-      const claims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
+      const claims = await verifyRequestToken(req);
       if (!claims) return json({ error: "unauthorized" }, 401, origin);
       let body: any;
       try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
@@ -255,8 +402,7 @@ Bun.serve({
       return json({ key: rows[0].account_key, data: publicProfile }, 200, origin);
     }
     if (req.method === "PUT") {
-      const auth = req.headers.get("authorization") || "";
-      const claims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
+      const claims = await verifyRequestToken(req);
       if (!claims) return json({ error: "unauthorized" }, 401, origin);
       let body: any;
       try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
