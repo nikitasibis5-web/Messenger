@@ -162,3 +162,142 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  if(window.twemoji){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();}
  else window.addEventListener('load',start,{once:true});
 })();
+
+/* Pigeon Mail 1.14.4: theme repair, SVG retry, phone normalization and demo calls. */
+(() => {
+ 'use strict';
+ const $=(s,r=document)=>r.querySelector(s),root=document.documentElement;
+ const oldApply=window.applyTheme;
+ if(typeof oldApply==='function'){
+  window.applyTheme=function(name){
+   const result=oldApply.call(window,name);
+   root.setAttribute('data-theme',name);
+   if(document.body)document.body.setAttribute('data-theme',name);
+   document.querySelectorAll('.theme-opt,.cf-theme-opt').forEach(b=>b.classList.toggle('active',b.dataset.theme===name));
+   return result;
+  };
+ }
+ function fixThemes(){
+  const grid=$('#modal-themes .theme-grid');if(!grid)return;
+  [['reverse-flash','Обратный Флэш','#310814','#ff173d'],['flash','Флэш','#302006','#ffd21f']].forEach(t=>{
+   let b=grid.querySelector('[data-theme="'+t[0]+'"]');
+   if(!b){b=document.createElement('button');b.type='button';b.className='theme-opt cf-theme-opt';b.dataset.theme=t[0];b.textContent=t[1];b.style.background='linear-gradient(135deg,'+t[2]+','+t[3]+')';grid.appendChild(b);}
+   b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();window.applyTheme&&window.applyTheme(t[0]);};
+  });
+  const active=state.profile&&state.profile.theme||root.getAttribute('data-theme')||'cyber';
+  document.querySelectorAll('.theme-opt,.cf-theme-opt').forEach(b=>b.classList.toggle('active',b.dataset.theme===active));
+ }
+ function restoreTheme(){
+  const name=state.profile&&state.profile.theme||root.getAttribute('data-theme')||'cyber';
+  if(window.applyTheme)window.applyTheme(name);
+  root.setAttribute('data-theme',name);
+  if(document.body)document.body.setAttribute('data-theme',name);
+  fixThemes();
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',restoreTheme,{once:true});
+ else restoreTheme();
+ document.addEventListener('click',ev=>{
+  const b=ev.target.closest('#modal-themes [data-theme]');if(!b)return;
+  if(window.applyTheme){ev.preventDefault();window.applyTheme(b.dataset.theme);}
+ },true);
+
+ window.normalizePhoneInput=function(cc,raw){
+  const value=String(raw||'').trim();if(!value)return '';
+  if(value.startsWith('+'))return value.replace(/\D/g,'').slice(0,15);
+  if(value.startsWith('00'))return value.slice(2).replace(/\D/g,'').slice(0,15);
+  let digits=value.replace(/\D/g,'');const code=String(cc||'').replace(/\D/g,'');
+  if(code==='7'){
+   if(digits.length===11&&digits[0]==='8')digits='7'+digits.slice(1);
+   if(digits.length===10)digits='7'+digits;
+   if(digits.length===11&&digits[0]==='7')return digits;
+  }
+  if(code&&digits.startsWith(code)&&digits.length>=code.length+7)return digits.slice(0,15);
+  if(code&&digits.length>=7)return (code+digits.replace(/^0+/, '')).slice(0,15);
+  return digits.slice(0,15);
+ };
+
+ /* SVG emoji loader: wait for a real script load, then observe dynamically created UI. */
+ const svgCss=document.createElement('style');
+ svgCss.textContent='img.emoji{width:1.18em;height:1.18em;display:inline-block;vertical-align:-.2em;object-fit:contain}.emoji-cell img.emoji{width:1.35em;height:1.35em}';
+ document.head.appendChild(svgCss);
+ let emojiObserver=null;
+ function allowedEmoji(node){
+  const p=node.parentElement;
+  return !!p&&!p.closest('input,textarea,select,option,script,style,svg,[contenteditable="true"],.bubble,.emoji-only,.reaction-tag,.message-content');
+ }
+ function parseEmoji(node){
+  if(!window.twemoji||!allowedEmoji(node)||!/[\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/u.test(node.nodeValue||''))return;
+  try{
+   const html=window.twemoji.parse(node.nodeValue,{folder:'svg',ext:'.svg',base:'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/'});
+   if(html!==node.nodeValue){const t=document.createElement('template');t.innerHTML=html;node.replaceWith(t.content);}
+  }catch(_){}
+ }
+ function parseTree(rootNode){
+  if(!window.twemoji||!rootNode)return;
+  if(rootNode.nodeType===Node.TEXT_NODE){parseEmoji(rootNode);return;}
+  const w=document.createTreeWalker(rootNode,NodeFilter.SHOW_TEXT),nodes=[];let n;
+  while((n=w.nextNode()))if(allowedEmoji(n))nodes.push(n);
+  nodes.forEach(parseEmoji);
+ }
+ function startSvg(){
+  if(!window.twemoji||!document.body)return;
+  parseTree(document.body);
+  if(emojiObserver)return;
+  emojiObserver=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{
+   if(n.nodeType===Node.TEXT_NODE)parseEmoji(n);
+   else if(n.nodeType===Node.ELEMENT_NODE&&!n.matches('img,svg,input,textarea,select,script,style'))parseTree(n);
+  })));
+  emojiObserver.observe(document.body,{childList:true,subtree:true});
+ }
+ function loadTwemoji(){
+  if(window.twemoji){startSvg();return;}
+  const urls=['https://cdn.jsdelivr.net/npm/@twemoji/api@14.0.2/dist/twemoji.min.js','https://unpkg.com/@twemoji/api@14.0.2/dist/twemoji.min.js','https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/twemoji.min.js'];
+  let i=0;
+  const next=()=>{if(window.twemoji){startSvg();return;}if(i>=urls.length)return;const s=document.createElement('script');s.async=true;s.src=urls[i++];s.onload=startSvg;s.onerror=next;document.head.appendChild(s);};
+  next();
+ }
+ loadTwemoji();
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startSvg,{once:true});else startSvg();
+
+ /* Polished call screen, local demo mode, and controls for real calls. */
+ const callCss=document.createElement('style');
+ callCss.textContent='#call-screen{background:radial-gradient(ellipse at 50% 20%,rgba(108,92,231,.42),transparent 42%),linear-gradient(155deg,#111827,#080b12 72%);padding:calc(20px + env(safe-area-inset-top)) 18px calc(26px + env(safe-area-inset-bottom))}#call-screen .call-overlay{background:rgba(15,20,34,.5);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.12);border-radius:26px;padding:28px 30px 24px;min-width:min(86vw,340px);box-shadow:0 24px 70px #0007;margin:0 0 118px}#call-screen .call-avatar{width:112px;height:112px;border:3px solid #ffffff28;box-shadow:0 0 0 12px #ffffff09,0 0 45px #6c5ce755}#call-screen .call-btn-end{display:none}.pm-call-controls{position:absolute;z-index:6;left:14px;right:14px;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;padding:14px 8px;border:1px solid #ffffff20;border-radius:24px;background:#121826d9;backdrop-filter:blur(22px)}.pm-call-control{width:54px;height:56px;border-radius:17px;background:#ffffff16;color:white;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;font-size:10px;font-weight:700;border:1px solid #ffffff14}.pm-call-control svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}.pm-call-control.active{background:#6556d9;border-color:#9388ff}.pm-call-control.end{width:62px;height:62px;border-radius:50%;background:#ef4056;border:0}.pm-call-control.end svg{width:25px;height:25px}#pm-call-timer{font-size:12px;letter-spacing:.08em;color:#d4d8e6;margin-top:8px;font-variant-numeric:tabular-nums}#btn-call-demo{color:var(--accent)}@media(max-width:380px){.pm-call-controls{gap:6px;padding:10px 5px}.pm-call-control{width:48px;height:52px}.pm-call-control.end{width:56px;height:56px}}';
+ document.head.appendChild(callCss);
+ let clock=null,started=0,muted=false,speaker=true,camera=true;
+ function controls(){
+  const screen=$('#call-screen');if(!screen)return;
+  let p=$('#pm-call-controls');if(p)return p;
+  p=document.createElement('div');p.className='pm-call-controls';p.id='pm-call-controls';
+  p.innerHTML='<button class="pm-call-control" id="pm-call-mute"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg><span>Микрофон</span></button><button class="pm-call-control active" id="pm-call-speaker"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>Динамик</span></button><button class="pm-call-control" id="pm-call-camera"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg><span>Камера</span></button><button class="pm-call-control end" id="pm-call-end"><svg viewBox="0 0 24 24"><path d="M4 14c4-4 12-4 16 0l-2 4-4-1-1-3h-2l-1 3-4 1z"/></svg></button>';
+  screen.appendChild(p);
+  $('#pm-call-end').onclick=()=>window.endCall&&window.endCall();
+  $('#pm-call-mute').onclick=()=>{muted=!muted;(state.localStream?.getAudioTracks?.()||[]).forEach(t=>t.enabled=!muted);$('#pm-call-mute').classList.toggle('active',muted);$('#pm-call-mute span').textContent=muted?'Микрофон выкл.':'Микрофон';};
+  $('#pm-call-speaker').onclick=()=>{speaker=!speaker;const v=$('#remote-video');if(v)v.volume=speaker?1:0;$('#pm-call-speaker').classList.toggle('active',speaker);$('#pm-call-speaker span').textContent=speaker?'Динамик':'Без звука';};
+  $('#pm-call-camera').onclick=()=>{camera=!camera;(state.localStream?.getVideoTracks?.()||[]).forEach(t=>t.enabled=camera);$('#pm-call-camera').classList.toggle('active',!camera);$('#pm-call-camera span').textContent=camera?'Камера':'Камера выкл.';};
+  return p;
+ }
+ function startClock(){
+  clearInterval(clock);started=Date.now();
+  let t=$('#pm-call-timer');if(!t){t=document.createElement('div');t.id='pm-call-timer';$('#call-status')?.parentNode?.appendChild(t);}
+  const tick=()=>{const n=Math.floor((Date.now()-started)/1000);t.textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');};
+  tick();clock=setInterval(tick,1000);
+ }
+ function resetControls(){muted=false;speaker=true;camera=true;$('#pm-call-mute')?.classList.remove('active');$('#pm-call-speaker')?.classList.add('active');$('#pm-call-camera')?.classList.remove('active');}
+ const oldShow=window.showCallScreen;
+ if(typeof oldShow==='function')window.showCallScreen=function(id){const r=oldShow.call(window,id);controls();resetControls();startClock();return r;};
+ const oldEnd=window.endCall;
+ if(typeof oldEnd==='function')window.endCall=function(...args){clearInterval(clock);clock=null;const r=oldEnd.apply(window,args);const t=$('#pm-call-timer');if(t)t.textContent='Звонок завершён';return r;};
+ window.startDemoCall=function(){
+  if(state.call)return toast('Сначала заверши текущий звонок.','error');
+  state.call={__demo:true};state.localStream=null;state.remoteStream=null;state.callIsVideo=false;
+  $('#call-screen')?.classList.add('active');$('#call-name').textContent='Демонстрационный звонок';$('#call-avatar').textContent='PM';$('#call-status').textContent='Тест интерфейса · без подключения к собеседнику';
+  ['local-video','remote-video'].forEach(id=>{const v=$('#'+id);if(v){v.srcObject=null;v.style.display='none';}});
+  controls();resetControls();startClock();toast('Демо-звонок запущен. Камера и микрофон не используются.','success');
+ };
+ const anchor=$('#btn-call-video');
+ if(anchor&&!$('#btn-call-demo')){
+  const b=document.createElement('button');b.type='button';b.className='icon-btn';b.id='btn-call-demo';b.title='Демонстрационный звонок';b.setAttribute('aria-label','Демонстрационный звонок');
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/><path d="m10 8 5 3-5 3z"/></svg>';
+  b.onclick=window.startDemoCall;anchor.after(b);
+ }
+})();
