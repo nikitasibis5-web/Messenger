@@ -1669,7 +1669,15 @@ const cfPersistence=Promise.race([firebaseReady,new Promise(resolve=>setTimeout(
 Promise.race([cfPersistence,new Promise(resolve=>setTimeout(resolve,4000))])
  .finally(startCyberForceBoot);
 setTimeout(startCyberForceBoot,5000);
-setTimeout(()=>{const splash=document.getElementById('boot-screen');if(splash&&!splash.hidden){const auth=document.getElementById('auth-screen');if(auth)auth.classList.add('active');hideBootScreen();try{authMsg('Запуск занял слишком много времени. Проверь интернет и нажми «Обновить страницу».','err');}catch(_){}}},25000);
+setTimeout(()=>{
+ const splash=document.getElementById('boot-screen');
+ if(splash&&!splash.hidden){
+  const auth=document.getElementById('auth-screen');
+  if(auth)auth.classList.add('active');
+  hideBootScreen();
+  try{authMsg('Запуск занял слишком много времени. Проверь интернет и нажми «Обновить страницу».','err');}catch(_){}
+ }
+},25000);if(splash&&!splash.hidden){const auth=document.getElementById('auth-screen');if(auth)auth.classList.add('active');hideBootScreen();try{authMsg('Запуск занял слишком много времени. Проверь интернет и нажми «Обновить страницу».','err');}catch(_){}}},25000);
 if("serviceWorker" in navigator && location.protocol === "https:" && !(window.CyberForceNative&&window.CyberForceNative.isNative)){
   let hadController=!!navigator.serviceWorker.controller,swReloaded=false;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadController&&!swReloaded){swReloaded=true;location.reload();}hadController=true;});
