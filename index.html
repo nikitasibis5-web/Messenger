@@ -961,7 +961,7 @@ if(phone.length<10)return renderVerify(p,{ok:false,reason:'Введите пол
 if(phone===cleanPhone(state.profile.phone))return renderVerify(p,{ok:false,reason:'Это ваш собственный номер.'});
 renderVerify(p,{checking:true});
 const res=await verifyNumber(phone);
-if(res.ok)state.verified[p]={phone,name:res.name};
+if(res.ok)state.verified[p]={phone,name:res.name,uid:res.uid||''};
 renderVerify(p,res);}
 function addVerified(p){const v=state.verified[p];if(!v)return toast('Сначала проверьте номер','error');
 if(!state.chats[v.phone])state.chats[v.phone]={id:v.phone,name:v.name,unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};
