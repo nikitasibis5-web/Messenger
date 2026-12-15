@@ -4,15 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0f">
-<meta name="description" content="CyberForce — личные и групповые чаты, звонки, истории и обмен сообщениями.">
-<meta name="application-name" content="CyberForce">
+<meta name="description" content="Pigeon Mail — личные и групповые чаты, звонки, истории и обмен сообщениями.">
+<meta name="application-name" content="Pigeon Mail">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="CyberForce">
+<meta name="apple-mobile-web-app-title" content="Pigeon Mail">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>CyberForce Ultimate</title>
+<title>Pigeon Mail Ultimate</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@14.0.2/dist/twemoji.min.js"></script>
 <style>
@@ -404,7 +404,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 <input type="file" id="postMediaInput" accept="image/*" style="display:none" onchange="attachPostPhoto(this)">
 
 <div id="auth-screen"><div class="auth-card">
-<h1>CyberForce</h1><p>Один аккаунт — любой браузер</p>
+<h1>Pigeon Mail</h1><p>Один аккаунт — любой браузер</p>
 <div class="seg"><button class="seg-btn active" id="seg-login" onclick="setAuthMode('login')">Вход</button><button class="seg-btn" id="seg-reg" onclick="setAuthMode('reg')">Регистрация</button></div>
 <div id="email-fields"><input type="email" id="a-email" placeholder="Электронная почта" autocomplete="email"><input type="password" id="a-password" placeholder="Пароль (не менее 6 символов)" autocomplete="current-password"></div>
 <div class="phone-row" id="a-phone-row" style="display:none"><select class="ctry country-select" id="a-cc"></select><input type="tel" id="a-phone" placeholder="Номер телефона для поиска друзей" inputmode="tel" autocomplete="tel"></div>
@@ -415,7 +415,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 </div></div>
 
 <div id="app-screen">
-<div class="header"><h2>CyberForce</h2><div class="header-actions">
+<div class="header"><h2>Pigeon Mail</h2><div class="header-actions">
 <button class="icon-btn" id="btn-sound" onclick="toggleSetting('sounds')"></button>
 <button class="icon-btn" onclick="openGroupModal()"><svg><use href="#i-user-plus"/></svg></button>
 <button class="icon-btn" onclick="openChannelModal()"><svg><use href="#i-mega"/></svg></button>
@@ -465,7 +465,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 <div class="tab-content" id="tab-3"><div class="chat-list">
 <div class="chat-item" onclick="openProfile()"><div class="avatar" id="settings-avatar">?</div><div class="chat-info"><div class="chat-name">Профиль</div><div class="chat-preview">Имя, аватар, статус</div></div></div>
 <div class="setting-row"><div class="s-ico">☁️</div><div class="s-info"><div class="s-name">Аккаунт</div><div class="s-desc" id="acct-status">Проверка…</div></div><button class="mini-btn" onclick="syncAccount(true)">Синхронизировать</button></div>
-<div class="chat-item" onclick="openChat(AI_ID)"><div class="avatar ai">🤖</div><div class="chat-info"><div class="chat-name">CyberForce AI</div><div class="chat-preview">Открыть ИИ-помощника</div></div><span class="mini-btn">Открыть</span></div>
+<div class="chat-item" onclick="openChat(AI_ID)"><div class="avatar ai">🤖</div><div class="chat-info"><div class="chat-name">Pigeon Mail AI</div><div class="chat-preview">Открыть ИИ-помощника</div></div><span class="mini-btn">Открыть</span></div>
 <div class="setting-row" id="ai-health-row"><div class="s-ico">🧠</div><div class="s-info"><div class="s-name">Состояние ИИ</div><div class="s-desc" id="ai-health-status">Проверь, отвечает ли настоящая модель</div></div><button class="mini-btn" onclick="checkAIHealth()">Проверить</button></div>
 
 <div class="chat-item" onclick="openLevelsModal()"><div class="avatar" style="background:var(--gold);color:#000">🏆</div><div class="chat-info"><div class="chat-name">Уровни и бонусы</div><div class="chat-preview">Список 1–30</div></div></div>
@@ -478,7 +478,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 <div class="setting-row"><div class="s-ico">⏎</div><div class="s-info"><div class="s-name">Enter отправляет</div><div class="s-desc">Shift+Enter — новая строка</div></div><div class="switch" id="sw-enterSend" onclick="toggleSetting('enterSend')"></div></div>
 <div class="setting-row"><div class="s-ico">🎙</div><div class="s-info"><div class="s-name">Расшифровка голосовых</div><div class="s-desc">Текст под голосовыми и кружками</div></div><div class="switch" id="sw-transcribe" onclick="toggleSetting('transcribe')"></div></div>
 <div class="section-label">Данные и файл</div>
-<div class="chat-item" id="cf-apk-download-row" onclick="downloadApk()"><div class="avatar" style="background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff">📲</div><div class="chat-info"><div class="chat-name">Скачать APK</div><div class="chat-preview">Установить CyberForce на Android · версия 1.10.0</div></div><span class="mini-btn">Скачать ↓</span></div>
+<div class="chat-item" id="cf-apk-download-row" onclick="downloadApk()"><div class="avatar" style="background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff">📲</div><div class="chat-info"><div class="chat-name">Скачать APK</div><div class="chat-preview">Установить Pigeon Mail на Android · версия 1.10.0</div></div><span class="mini-btn">Скачать ↓</span></div>
 <div class="setting-row"><div class="s-ico">🗄</div><div class="s-info"><div class="s-name">База данных</div><div class="s-desc" id="storage-info">IndexedDB · вычисление…</div></div></div>
 <div class="chat-item" onclick="openScheduledModal()"><div class="avatar" style="background:var(--surface2)">⏰</div><div class="chat-info"><div class="chat-name">Отложенные сообщения</div><div class="chat-preview" id="sched-count-preview">Пока пусто</div></div></div>
 <div class="chat-item" onclick="exportBackup()"><div class="avatar" style="background:var(--success)">💾</div><div class="chat-info"><div class="chat-name">Экспорт данных</div><div class="chat-preview">Резервная копия .json</div></div></div>
@@ -584,7 +584,7 @@ const STICKERS=['🚀','🔥','💎','👑','🎉','❤️','😎','🤖','👾'
 const SVG_PLAY='<svg viewBox="0 0 24 24" style="width:16px;height:16px"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>';
 const SVG_PAUSE='<svg viewBox="0 0 24 24" style="width:16px;height:16px"><rect x="6" y="4" width="4" height="16" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" fill="currentColor" stroke="none"/></svg>';
 const TICKS={queued:'<svg viewBox="0 0 24 24" class="tick"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>',sent:'<svg viewBox="0 0 24 24" class="tick"><polyline points="20 6 9 17 4 12"/></svg>',delivered:'<svg viewBox="0 0 24 24" class="tick"><polyline points="18 6 7 17 2 12"/><polyline points="22 6 11 17"/></svg>',read:'<svg viewBox="0 0 24 24" class="tick read"><polyline points="18 6 7 17 2 12"/><polyline points="22 6 11 17"/></svg>'};
-const AI_CONTEXT='Ты — ИИ-помощник CyberChat внутри мессенджера CyberForce. Отвечай по-русски, дружелюбно и по делу. Ты умеешь разбирать сообщения и расшифровки голосовых сообщений и видеокружков: воспринимай переданный текст расшифровки как обычное сообщение пользователя и отвечай по его смыслу. Помогай писать, объяснять и исправлять HTML, CSS, JavaScript и другие языки; создавай цельные рабочие примеры мини-приложений, ботов, команд и игровых механик. Когда просят приложение, выдавай полный HTML-файл, который можно вставить в CyberForce Studio; не утверждай, что код проверен запуском, если он не был запущен. Если данных мало, назови разумные допущения. Не выдумывай доступ к контактам, звонкам или устройству. ';
+const AI_CONTEXT='Ты — ИИ-помощник CyberChat внутри мессенджера Pigeon Mail. Отвечай по-русски, дружелюбно и по делу. Ты умеешь разбирать сообщения и расшифровки голосовых сообщений и видеокружков: воспринимай переданный текст расшифровки как обычное сообщение пользователя и отвечай по его смыслу. Помогай писать, объяснять и исправлять HTML, CSS, JavaScript и другие языки; создавай цельные рабочие примеры мини-приложений, ботов, команд и игровых механик. Когда просят приложение, выдавай полный HTML-файл, который можно вставить в Pigeon Mail Studio; не утверждай, что код проверен запуском, если он не был запущен. Если данных мало, назови разумные допущения. Не выдумывай доступ к контактам, звонкам или устройству. ';
 const SHA_K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
 function sha256Hex(str){
 const bytes=new TextEncoder().encode(str),l=bytes.length,total=((l+9+63)>>6)<<6,buf=new Uint8Array(total);
@@ -726,7 +726,7 @@ try{
  if(reg){
   authMsg('Создаём аккаунт…');
   let existing=null;try{existing=await dirFind(f.phone);}catch(e){throw new Error('Не удалось проверить номер на сервере. Попробуй ещё раз.');}
-  if(existing)return authMsg('Этот номер уже привязан к аккаунту CyberForce. Войди в существующий аккаунт.','err');
+  if(existing)return authMsg('Этот номер уже привязан к аккаунту Pigeon Mail. Войди в существующий аккаунт.','err');
   const credential=await cfAuth.createUserWithEmailAndPassword(f.email,f.password),user=credential.user;
   await user.updateProfile({displayName:f.phone});
   await dirPut(f.phone,{uid:user.uid,n:f.name,b:'',xp:0,lv:1,th:'cyber',pendingVerification:false,ts:Date.now()});
@@ -734,8 +734,8 @@ try{
   state.profile={phone:f.phone,name:f.name,bio:'',avatar:'',xp:0,level:1,theme:'cyber',role:isAdminPhone(f.phone)?'admin':'user'};
   state.account={phone:f.phone,email:f.email,uid:user.uid,dirId:dirKey(f.phone),synced:true};
   saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);
-  authMsg('Аккаунт создан! Ты уже вошёл в CyberForce. Письмо для подтверждения почты отправлено.','ok');
-  await initApp();toast('Добро пожаловать в CyberForce, '+f.name+'!','success');return;
+  authMsg('Аккаунт создан! Ты уже вошёл в Pigeon Mail. Письмо для подтверждения почты отправлено.','ok');
+  await initApp();toast('Добро пожаловать в Pigeon Mail, '+f.name+'!','success');return;
  }
  authMsg('Входим через почту…');
  const credential=await cfAuth.signInWithEmailAndPassword(f.email,f.password),user=credential.user;
@@ -784,7 +784,7 @@ async function syncCloudState(){
   for(const item of remote){const key=String(item.type)+':'+String(item.id);if(localKeys.has(key))continue;const value=item.data||{};if(item.type==='chat'){state.chats[item.id]=value;await dbPut('chats',value);changed=true;}else if(item.type==='message'){await dbPut('messages',value);if(state.msgCache[value.chatId])state.msgCache[value.chatId].push(value);changed=true;}else if(item.type==='story'){state.stories.push(value);await dbPut('stories',value);changed=true;}else if(item.type==='profile'){Object.assign(state.profile,value);await kvSet('profile',state.profile);applyTheme(state.profile.theme||'cyber');updateSettingsAvatar();changed=true;}}
   if(push.length){for(let i=0;i<push.length;i+=2){const wr=await fetchT(API_URL+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({items:push.slice(i,i+2)})},20000);if(!wr.ok)throw new Error('cloud_write_'+wr.status);}}
   if(changed){if(state.activeChat){state.msgCache[state.activeChat]=await dbByIndex('messages','chatId',state.activeChat);state.msgCache[state.activeChat].sort((a,b)=>msgTs(a)-msgTs(b));renderMessages();}renderChats();renderContacts();renderStories();}
- }catch(e){console.warn('CyberForce cloud sync:',e);}
+ }catch(e){console.warn('Pigeon Mail cloud sync:',e);}
  finally{cloudSyncBusy=false;}
 }
 async function syncAccount(manual){
@@ -808,19 +808,19 @@ if(!schedInterval)schedInterval=setInterval(sendScheduledDue,5000);if(!newsPollI
 if(!reconnectInterval)reconnectInterval=setInterval(()=>{if(state.peer&&state.peer.disconnected&&!state.peer.destroyed){try{state.peer.reconnect();}catch(e){}}},8000);
 sendScheduledDue();}
 async function ensureSystemChats(){const me=cleanPhone(state.profile.phone),now=Date.now();
-if(!state.chats[AI_ID]){const c={id:AI_ID,name:'CyberForce AI',isAI:true,unread:1,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
-const ms=[{id:'ai_w1',chatId:AI_ID,kind:'text',content:'',text:'Привет! Я **CyberForce AI** 🤖\nЯ живу прямо внутри мессенджера CyberForce — это твой раздел «Чаты», а я твой личный собеседник здесь.',out:false,ts:now-7200000,time:getTime(now-7200000),reactions:{},status:'read',commentsCount:0},
+if(!state.chats[AI_ID]){const c={id:AI_ID,name:'Pigeon Mail AI',isAI:true,unread:1,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
+const ms=[{id:'ai_w1',chatId:AI_ID,kind:'text',content:'',text:'Привет! Я **Pigeon Mail AI** 🤖\nЯ живу прямо внутри мессенджера Pigeon Mail — это твой раздел «Чаты», а я твой личный собеседник здесь.',out:false,ts:now-7200000,time:getTime(now-7200000),reactions:{},status:'read',commentsCount:0},
 {id:'ai_w2',chatId:AI_ID,kind:'text',content:'',text:'Отправь **голосовое** или **видеокружок** — я прочитаю расшифровку и отвечу. Звонки мне пока недоступны 📵',out:false,ts:now-7100000,time:getTime(now-7100000),reactions:{},status:'read',commentsCount:0}];
 await dbBulk('messages',ms);state.msgCache[AI_ID]=ms;touchLast(c,ms[1]);state.chats[AI_ID]=c;saveChat(c);}
 if(!state.chats[FAV_ID]){const c={id:FAV_ID,name:'Избранное',isFav:true,unread:0,updatedAt:now,lastText:'',lastTs:0,lastTime:''};const m={id:'fav_w1',chatId:FAV_ID,kind:'text',content:'',text:'⭐ Это твоё личное пространство.\nСохраняй заметки, ссылки и медиа — они видны только тебе.',out:true,ts:now-3600000,time:getTime(now-3600000),reactions:{},status:'read',commentsCount:0};await dbPut('messages',m);state.msgCache[FAV_ID]=[m];touchLast(c,m);state.chats[FAV_ID]=c;saveChat(c);}
 if(!state.chats[NEWS_ID]){
-const c={id:NEWS_ID,name:'CyberForce Новости',desc:'Официальный канал CyberForce — одинаковые публикации для всех',isChannel:true,admins:ADMIN_PHONES.slice(),members:[],creatorId:ADMIN_PHONE,commentsEnabled:true,unread:0,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
+const c={id:NEWS_ID,name:'Pigeon Mail Новости',desc:'Официальный канал Pigeon Mail — одинаковые публикации для всех',isChannel:true,admins:ADMIN_PHONES.slice(),members:[],creatorId:ADMIN_PHONE,commentsEnabled:true,unread:0,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
 const ms=[
-{id:'news1',chatId:NEWS_ID,kind:'text',content:'',text:'🚀 **Добро пожаловать в CyberForce Новости!**\\nЗдесь будут появляться общие новости и обновления мессенджера.',out:false,ts:now-7200000,time:getTime(now-7200000),reactions:{},status:'read',commentsCount:0}
+{id:'news1',chatId:NEWS_ID,kind:'text',content:'',text:'🚀 **Добро пожаловать в Pigeon Mail Новости!**\\nЗдесь будут появляться общие новости и обновления мессенджера.',out:false,ts:now-7200000,time:getTime(now-7200000),reactions:{},status:'read',commentsCount:0}
 ];
 await dbBulk('messages',ms);state.msgCache[NEWS_ID]=ms;touchLast(c,ms[0]);state.chats[NEWS_ID]=c;saveChat(c);
 }
-const nc=state.chats[NEWS_ID];nc.name='CyberForce Новости';nc.desc='Официальный канал CyberForce — одинаковые публикации для всех';nc.isChannel=true;nc.admins=ADMIN_PHONES.slice();nc.creatorId=ADMIN_PHONE;nc.members=[];nc.commentsEnabled=true;saveChat(nc);}
+const nc=state.chats[NEWS_ID];nc.name='Pigeon Mail Новости';nc.desc='Официальный канал Pigeon Mail — одинаковые публикации для всех';nc.isChannel=true;nc.admins=ADMIN_PHONES.slice();nc.creatorId=ADMIN_PHONE;nc.members=[];nc.commentsEnabled=true;saveChat(nc);}
 
 async function loadNews(silent){
 try{
@@ -913,12 +913,12 @@ async function syncInbox(){
 async function sendStoredMessage(id,m){
  const chat=state.chats[id];let recipientUid=chat&&chat.peerUid;
  if(!recipientUid){const rec=await dirFind(id);recipientUid=rec&&rec.uid;if(recipientUid&&chat){chat.peerUid=recipientUid;if(rec.n)chat.name=rec.n;saveChat(chat);}}
- if(!recipientUid)throw new Error('Получатель не найден в базе CyberForce. Удали контакт и добавь его заново.');
+ if(!recipientUid)throw new Error('Получатель не найден в базе Pigeon Mail. Удали контакт и добавь его заново.');
  const user=cfAuth&&cfAuth.currentUser;if(!user)throw new Error('Сессия входа истекла. Войди снова.');
  const token=await user.getIdToken();
  const message={msgId:String(m.id),kind:m.kind,content:m.content||'',text:m.text||'',duration:m.duration||0,transcript:m.transcript||'',poll:m.poll||null,reply:m.reply||null,invisible:!!m.invisible,forwarded:!!m.forwarded,ts:m.ts||Date.now(),time:m.time||getTime()};
  const response=await fetchT(API_URL+'/api/messages',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({recipientUid,senderPhone:cleanPhone(state.profile.phone),senderName:state.profile.name||'Пользователь',message})},15000);
- const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error==='recipient_not_found'?'Аккаунт получателя ещё не синхронизирован. Попроси друга открыть CyberForce и войти в свой аккаунт.':result.error==='sender_account_mismatch'?'Твой аккаунт ещё не синхронизирован. Перезайди в CyberForce.':result.error||'Не удалось отправить сообщение.');
+ const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error==='recipient_not_found'?'Аккаунт получателя ещё не синхронизирован. Попроси друга открыть Pigeon Mail и войти в свой аккаунт.':result.error==='sender_account_mismatch'?'Твой аккаунт ещё не синхронизирован. Перезайди в Pigeon Mail.':result.error||'Не удалось отправить сообщение.');
  return true;
 }
 async function queueSend(id,m){
@@ -974,15 +974,15 @@ try{const rec=await dirFind(phone);if(rec&&!rec.pendingVerification)return{ok:tr
 const live=await probePeer(phone);
 if(live)return{ok:true,name:live.name,source:'p2p'};
 if(!netOk)return{ok:false,reason:'Не удалось связаться с сервером аккаунтов. Проверь интернет и попробуй снова.'};
-return{ok:false,reason:'Этот номер не зарегистрирован в CyberForce. Добавить его нельзя.'};}
+return{ok:false,reason:'Этот номер не зарегистрирован в Pigeon Mail. Добавить его нельзя.'};}
 function renderVerify(p,res){const box=document.getElementById(p+'-result');if(!box)return;
 if(!res){box.innerHTML='';return;}
-if(res.checking){box.innerHTML='<div class="verify checking"><div class="spinner"></div><div>Проверяем номер в сети CyberForce…</div></div>';return;}
+if(res.checking){box.innerHTML='<div class="verify checking"><div class="spinner"></div><div>Проверяем номер в сети Pigeon Mail…</div></div>';return;}
 if(res.ok){box.innerHTML='<div class="verify ok"><div class="avatar">'+escapeHtml((res.name||'?').charAt(0).toUpperCase())+'</div><div style="flex:1;min-width:0"><b>'+escapeHtml(res.name)+'</b><div class="v-sub">✅ Номер зарегистрирован'+(res.source==='p2p'?' · сейчас в сети':'')+'</div></div></div><button class="btn-primary" onclick="addVerified(\''+p+'\')">Добавить в контакты</button>';return;}
 box.innerHTML='<div class="verify bad"><div style="font-size:1.3rem">🚫</div><div style="flex:1"><b>Номер не найден</b><div class="v-sub">'+escapeHtml(res.reason||'')+'</div></div></div>';}
 async function importPhoneContacts(skipPrompt){
-if(!skipPrompt){const ok=await confirmDlg('Включить телефонную книгу?','CyberForce попросит выбрать контакты. Мы покажем только людей, чей номер зарегистрирован в мессенджере.','Да, открыть');if(!ok)return;}
-if(!navigator.contacts||typeof navigator.contacts.select!=='function'){toast('Этот браузер не поддерживает телефонную книгу. Используй поиск по номеру или установи CyberForce как приложение.','error',5500);return;}
+if(!skipPrompt){const ok=await confirmDlg('Включить телефонную книгу?','Pigeon Mail попросит выбрать контакты. Мы покажем только людей, чей номер зарегистрирован в мессенджере.','Да, открыть');if(!ok)return;}
+if(!navigator.contacts||typeof navigator.contacts.select!=='function'){toast('Этот браузер не поддерживает телефонную книгу. Используй поиск по номеру или установи Pigeon Mail как приложение.','error',5500);return;}
 try{
  const picked=await navigator.contacts.select(['name','tel'],{multiple:true});if(!picked||!picked.length)return;let added=0;
  for(const entry of picked){
@@ -996,7 +996,7 @@ try{
   saveChat(state.chats[phone]);added++;
  }
  contactsSig='';renderContacts();renderChats();
- toast(added?'Найдено друзей в CyberForce: '+added:'Среди выбранных контактов нет подтверждённых аккаунтов CyberForce.',added?'success':'info',5000);
+ toast(added?'Найдено друзей в Pigeon Mail: '+added:'Среди выбранных контактов нет подтверждённых аккаунтов Pigeon Mail.',added?'success':'info',5000);
 }catch(e){if(e&&e.name!=='AbortError')toast('Не удалось открыть контакты: '+(e.message||'ошибка браузера'),'error',5000);}
 }
 async function checkContact(p){
@@ -1014,7 +1014,7 @@ else{state.chats[v.phone].name=v.name;if(v.uid)state.chats[v.phone].peerUid=v.ui
 saveChat(state.chats[v.phone]);renderChats();renderContacts();questProgress('search1');
 document.getElementById(p+'-result').innerHTML='';document.getElementById(p+'-phone').value='';state.verified[p]=null;
 if(p==='m')closeModal('modal-new-chat');
-switchTab(0);openChat(v.phone);connectToPeer(v.phone);toast(v.uid?'Контакт добавлен':'Контакт добавлен. Попроси друга войти в актуальную версию CyberForce для синхронизации сообщений.','success',5000);}
+switchTab(0);openChat(v.phone);connectToPeer(v.phone);toast(v.uid?'Контакт добавлен':'Контакт добавлен. Попроси друга войти в актуальную версию Pigeon Mail для синхронизации сообщений.','success',5000);}
 
 let chatCloseTimer=null,callConnectTimer=null;
 async function openChat(id){const c=state.chats[id];if(!c)return;saveDraft();clearTimeout(chatCloseTimer);const w=document.getElementById('chat-window');w.classList.remove('closing');state.activeChat=id;c.unread=0;saveChat(c);renderChats();exitSelectMode();closeMsgSearch();syncVV();w.classList.add('active');
@@ -1107,7 +1107,7 @@ try{response=await fetch('https://cyberforce-ai.nikitasib5.workers.dev/api/ai/st
 if(!response.ok||!data.ok)throw new Error(data.details||data.error||('Сервер ответил '+response.status));
 const model=String(data.model||'').includes('llama-3.3-70b')?'Llama 3.3 70B':'резервная Llama 3.1 8B';
 if(el)el.textContent='Онлайн · '+model;
-if(!silent)toast('CyberForce AI действительно отвечает.','success');
+if(!silent)toast('Pigeon Mail AI действительно отвечает.','success');
 return true;
 }catch(e){
 const message=e&&e.name==='AbortError'?'Тайм-аут: модель не ответила за 30 секунд.':String(e&&e.message||'нет соединения');
@@ -1131,7 +1131,7 @@ async function askAI(text){
 if(state.activeChat===AI_ID)showTyping();
 let answer='',failure='';
 try{
-const user=await waitForAIUser();if(!user)throw new Error('Войди в CyberForce, чтобы пользоваться ИИ и его памятью.');
+const user=await waitForAIUser();if(!user)throw new Error('Войди в Pigeon Mail, чтобы пользоваться ИИ и его памятью.');
 const history=(state.msgCache[AI_ID]||[]).filter(m=>m&&!m.isError&&typeof m.text==='string'&&m.text.trim()).slice(-14).map(m=>({role:m.out?'user':'assistant',content:m.text.slice(0,3500)}));
 if(history.length&&history[history.length-1].role==='user'&&history[history.length-1].content.trim()===String(text).trim())history.pop();
 const requestId='ai_'+uid();let data=null;
@@ -1160,7 +1160,7 @@ answer=data.answer;
 failure=String(e&&e.name==='AbortError'?'Сервер ИИ слишком долго отвечает. Попробуй ещё раз.':e.message||'не удалось подключиться.');
 }finally{hideTyping();}
 await ensureMessages(AI_ID);
-const m={id:uid(),chatId:AI_ID,kind:'text',content:'',text:failure?'CyberForce AI: '+failure:answer,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0,isError:!!failure};
+const m={id:uid(),chatId:AI_ID,kind:'text',content:'',text:failure?'Pigeon Mail AI: '+failure:answer,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0,isError:!!failure};
 state.msgCache[AI_ID].push(m);saveMsg(m);const c=state.chats[AI_ID];touchLast(c,m);saveChat(c);
 if(state.activeChat===AI_ID){appendMessage(m);scrollBottom();}
 if(!failure)playSound('receive');
@@ -1348,7 +1348,7 @@ html+='<div class="action-item danger" onclick="deleteChat(state.activeChat)">�
 document.getElementById('chat-info-content').innerHTML=html;openSheet('chat-info-sheet');}
 function toggleMute(){const c=state.chats[state.activeChat];if(!c)return;c.muted=!c.muted;saveChat(c);renderChats();closeSheet('chat-info-sheet');toast(c.muted?'Звук выключен':'Звук включён','success');}
 function toggleBlock(){const c=state.chats[state.activeChat];if(!c)return;const i=state.blocked.indexOf(c.id);if(i>=0)state.blocked.splice(i,1);else state.blocked.push(c.id);saveBlocked();renderContacts();renderChats();updateComposerVisibility();closeSheet('chat-info-sheet');toast(i>=0?'Пользователь разблокирован':'Пользователь заблокирован','success');}
-function shareContact(){const c=state.chats[state.activeChat];if(!c)return;const txt='Контакт: '+c.name+' (+'+c.id+') — CyberForce';if(navigator.share)navigator.share({title:c.name,text:txt}).catch(()=>{});else copyText(txt);}
+function shareContact(){const c=state.chats[state.activeChat];if(!c)return;const txt='Контакт: '+c.name+' (+'+c.id+') — Pigeon Mail';if(navigator.share)navigator.share({title:c.name,text:txt}).catch(()=>{});else copyText(txt);}
 async function clearHistory(){const ok=await confirmDlg('Очистить историю?','Все сообщения этого чата будут удалены на этом устройстве.','Очистить',true);if(!ok)return;
 const c=state.chats[state.activeChat],a=state.msgCache[c.id]||[];for(const m of a)await dbDel('messages',m.id);state.msgCache[c.id]=[];c.pinnedId=null;recomputeLast(c);renderMessages();updatePinned();renderChats();closeSheet('chat-info-sheet');toast('История очищена','success');}
 async function leaveChat(){const c=state.chats[state.activeChat],ok=await confirmDlg('Покинуть '+(c.isGroup?'группу':'канал')+'?','Чат исчезнет из вашего списка.','Покинуть',true);if(!ok)return;await deleteChat(c.id,true);}
@@ -1475,7 +1475,7 @@ function openImageViewer(src){state.ivSrc=src;document.getElementById('iv-img').
 function closeImageViewer(){document.getElementById('image-viewer').classList.remove('active');}
 function downloadImage(){if(!state.ivSrc)return;const a=document.createElement('a');a.href=state.ivSrc;a.download='cyberforce-photo.jpg';a.click();toast('Фото сохранено','success');}
 async function exportBackup(){const msgs=await dbAll('messages'),cms=await dbAll('comments');
-const data={app:'CyberForce',version:12,exportedAt:new Date().toISOString(),profile:state.profile,account:state.account,settings:state.settings,quests:state.quests,blocked:state.blocked,chats:Object.values(state.chats),messages:msgs,comments:cms,stories:state.stories,scheduled:state.scheduled};
+const data={app:'Pigeon Mail',version:12,exportedAt:new Date().toISOString(),profile:state.profile,account:state.account,settings:state.settings,quests:state.quests,blocked:state.blocked,chats:Object.values(state.chats),messages:msgs,comments:cms,stories:state.stories,scheduled:state.scheduled};
 const blob=new Blob([JSON.stringify(data)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cyberforce-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('Резервная копия сохранена','success');}
 async function importBackup(input){const f=input.files[0];input.value='';if(!f)return;
 const ok=await confirmDlg('Импорт данных?','Текущие данные будут заменены данными из копии.','Импортировать',true);if(!ok)return;
@@ -1531,7 +1531,7 @@ function startCyberForceBoot(){
  if(cfBootStarted)return;
  cfBootStarted=true;
  boot().catch(e=>{
-  console.error('CyberForce startup failed:',e);
+  console.error('Pigeon Mail startup failed:',e);
   const screen=document.getElementById('auth-screen');
   if(screen)screen.classList.add('active');
   try{authMsg('Не удалось запустить приложение. Проверь интернет и обнови страницу.','err');}catch(_){}
@@ -1545,7 +1545,7 @@ setTimeout(startCyberForceBoot,4000);
 if("serviceWorker" in navigator && location.protocol === "https:" && !(window.CyberForceNative&&window.CyberForceNative.isNative)){
   let hadController=!!navigator.serviceWorker.controller,swReloaded=false;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadController&&!swReloaded){swReloaded=true;location.reload();}hadController=true;});
-  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(reg=>reg.update()).catch(err=>console.warn("CyberForce offline mode unavailable:",err)));
+  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(reg=>reg.update()).catch(err=>console.warn("Pigeon Mail offline mode unavailable:",err)));
 }
 
 
