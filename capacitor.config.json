@@ -1,6 +1,6 @@
 {
   "appId": "com.cyberforce.messenger",
-  "appName": "CyberForce",
+  "appName": "Pigeon Mail",
   "webDir": "www",
   "bundledWebRuntime": false,
   "server": {
