@@ -1489,7 +1489,7 @@ state.scheduled=p.scheduled||[];await dbBulk('scheduled',state.scheduled);
 applyTheme(state.profile.theme||'cyber');applySettings();await ensureSystemChats();
 renderChats();renderContacts();renderStories();updateQuestUI();updateSettingsAvatar();updateSchedPreview();updateStorageInfo();updateAcctStatus();toast('Данные восстановлены','success');}catch(err){toast('Файл повреждён или не подходит','error');}};
 r.readAsText(f);}
-function downloadApk(){const url='https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk?v=1.12.0';try{if(window.CyberForceNative&&typeof window.CyberForceNative.openExternal==='function'){window.CyberForceNative.openExternal(url).catch(()=>window.open(url,'_blank','noopener'));return;}const a=document.createElement('a');a.href=url;a.download='CyberForce.apk';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}catch(e){window.open(url,'_blank','noopener');}}
+function downloadApk(){const url='https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/PigeonMail.apk?v=1.14.0';try{if(window.CyberForceNative&&typeof window.CyberForceNative.openExternal==='function'){window.CyberForceNative.openExternal(url).catch(()=>window.open(url,'_blank','noopener'));return;}const a=document.createElement('a');a.href=url;a.download='PigeonMail.apk';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}catch(e){window.open(url,'_blank','noopener');}}
 function downloadApp(){const clone=document.documentElement.cloneNode(true);
 clone.querySelectorAll('.active,.closing').forEach(el=>el.classList.remove('active','closing'));
 clone.querySelectorAll('.ripple').forEach(el=>el.remove());
