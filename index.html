@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="./icon.svg">
 <title>CyberForce Ultimate</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@14.0.2/dist/twemoji.min.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root,[data-theme=cyber]{--bg:#0a0a0f;--surface:#13131a;--surface2:#1a1a24;--text:#e8e8f0;--text2:#8888a0;--primary:#6c5ce7;--primary2:#a29bfe;--accent:#00d2ff;--danger:#ff4757;--success:#2ed573;--gold:#f59e0b;--border:rgba(255,255,255,.08);--radius:16px;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.56,.64,1);--msgfs:15px;--vvh:100dvh;--vvo:0px}
@@ -753,11 +754,11 @@ else el.innerText=(state.account.synced&&state.account.dirId?'Синхрониз
 async function wipeStores(){for(const s of ['chats','messages','stories','scheduled','comments'])await dbClear(s);state.chats={};state.msgCache={};state.stories=[];state.scheduled=[];state.outbox=[];state.blocked=[];state.quests={};chatSig='';contactsSig='';saveBlocked();saveQuests();saveOutbox();}
 async function logout(){const ok=await confirmDlg('Выйти?','Данные останутся на устройстве. Для входа потребуется подтверждение аккаунта.','Выйти',true);if(!ok)return;localStorage.setItem(LOGGED_OUT,'1');if(cfAuth)await cfAuth.signOut().catch(()=>{});location.reload();}
 
-let schedInterval=null,reconnectInterval=null,newsPollInterval=null;
+let schedInterval=null,reconnectInterval=null,newsPollInterval=null,messagePollInterval=null,messageSyncBusy=false;
 async function initApp(){document.getElementById('auth-screen').classList.remove('active');document.getElementById('app-screen').classList.add('active');
 await ensureSystemChats();await loadNews(true);applyTheme(state.profile.theme||'cyber');applySettings();
 updateQuestUI();renderStories();renderChats();renderContacts();updateSettingsAvatar();updateSchedPreview();updateStorageInfo();updateAcctStatus();initRecButton();fillCountries();
-connectPeer();addXP(0);setTimeout(moveInk,60);setTimeout(moveInk,400);
+connectPeer();syncInbox();if(!messagePollInterval)messagePollInterval=setInterval(()=>{syncInbox();flushOutbox();},4000);addXP(0);setTimeout(moveInk,60);setTimeout(moveInk,400);
 if(state.account)syncAccount(false);
 if(!schedInterval)schedInterval=setInterval(sendScheduledDue,5000);if(!newsPollInterval)newsPollInterval=setInterval(()=>loadNews(true),15000);
 if(!reconnectInterval)reconnectInterval=setInterval(()=>{if(state.peer&&state.peer.disconnected&&!state.peer.destroyed){try{state.peer.reconnect();}catch(e){}}},8000);
@@ -839,8 +840,48 @@ else if(data.type==='poll_vote'){const a=state.msgCache[fromId],m=a&&a.find(x=>x
 conn.on('close',()=>{delete state.connections[conn.peer];const c=state.chats[peerToPhone(conn.peer)];if(c){c.lastSeen=Date.now();c.typing=false;saveChat(c);}updateChatStatus();renderChats();});}
 function sendToPeer(id,p){if(id===AI_ID||id===FAV_ID)return;const c=state.connections[getPeerId(id)];if(c&&c.open)try{c.send(p);}catch(e){}}
 function buildPayload(m){return{type:'msg',phone:state.profile.phone,name:state.profile.name,msgId:m.id,kind:m.kind,content:m.content,text:m.text,duration:m.duration,transcript:m.transcript,poll:m.poll,reply:m.reply,invisible:m.invisible,forwarded:m.forwarded};}
-function queueSend(id,m){const c=state.connections[getPeerId(id)];if(c&&c.open){try{c.send(buildPayload(m));setMsgStatus(id,m.id,'sent');}catch(e){state.outbox.push({chatId:id,msgId:m.id});setMsgStatus(id,m.id,'queued');saveOutbox();}}else{state.outbox.push({chatId:id,msgId:m.id});setMsgStatus(id,m.id,'queued');saveOutbox();connectToPeer(id);}}
-async function flushOutbox(phone){const keep=[];for(const it of state.outbox){if(it.chatId===phone){const c=state.connections[getPeerId(phone)];if(c&&c.open){const a=await ensureMessages(phone),m=a.find(x=>x.id===it.msgId);if(m){try{c.send(buildPayload(m));setMsgStatus(phone,m.id,'sent');}catch(e){keep.push(it);}}else keep.push(it);}else keep.push(it);}else keep.push(it);}state.outbox=keep;saveOutbox();}
+async function syncInbox(){
+ if(messageSyncBusy||!cfAuth||!cfAuth.currentUser)return;messageSyncBusy=true;
+ try{
+  const token=await cfAuth.currentUser.getIdToken();
+  const response=await fetchT(API_URL+'/api/messages/inbox',{headers:{'Authorization':'Bearer '+token},cache:'no-store'},15000);
+  if(!response.ok)throw new Error('inbox_'+response.status);
+  const payload=await response.json(),items=Array.isArray(payload.messages)?payload.messages:[],ack=[];
+  for(const item of items){
+   const from=cleanPhone(item.senderPhone||'');if(from.length<10){ack.push(item.id);continue;}
+   if(state.blocked.includes(from)){ack.push(item.id);continue;}
+   const chat=state.chats[from]||(state.chats[from]={id:from,name:item.senderName||('+'+from),unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''});
+   if(item.senderName)chat.name=item.senderName;
+   const arr=await ensureMessages(from),id=String(item.msgId||item.id||'');
+   if(id&&!arr.some(m=>String(m.id)===id)){
+    const m={id,chatId:from,kind:item.kind||'text',content:item.content||'',text:item.text||'',duration:item.duration||0,transcript:item.transcript||'',poll:item.poll||null,reply:item.reply||null,forwarded:!!item.forwarded,invisible:!!item.invisible,out:false,ts:Number(item.ts)||Date.now(),time:item.time||getTime(),reactions:{},status:'read',commentsCount:0};
+    arr.push(m);arr.sort((a,b)=>msgTs(a)-msgTs(b));await saveMsg(m);touchLast(chat,m);
+    if(state.activeChat===from&&document.visibilityState==='visible'){appendMessage(m);scrollBottom();}else chat.unread=(chat.unread||0)+1;
+    saveChat(chat);playSound('receive');haptic(10);if(!chat.muted)notify(chat.name,m.kind==='text'?m.text:'Новое сообщение');
+   }
+   ack.push(item.id||id);
+   sendToPeer(from,{type:'ack',msgId:id});
+  }
+  if(ack.length)await fetchT(API_URL+'/api/messages/ack',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({ids:ack})},12000);
+  if(items.length){renderChats();renderContacts();if(state.activeChat)updateChatStatus();}
+ }catch(e){console.warn('Inbox sync:',e);}finally{messageSyncBusy=false;}
+}
+async function sendStoredMessage(id,m){
+ const chat=state.chats[id];let recipientUid=chat&&chat.peerUid;
+ if(!recipientUid){const rec=await dirFind(id);recipientUid=rec&&rec.uid;if(recipientUid&&chat){chat.peerUid=recipientUid;if(rec.n)chat.name=rec.n;saveChat(chat);}}
+ if(!recipientUid)throw new Error('Получатель не найден в базе CyberForce. Удали контакт и добавь его заново.');
+ const user=cfAuth&&cfAuth.currentUser;if(!user)throw new Error('Сессия входа истекла. Войди снова.');
+ const token=await user.getIdToken();
+ const message={msgId:String(m.id),kind:m.kind,content:m.content||'',text:m.text||'',duration:m.duration||0,transcript:m.transcript||'',poll:m.poll||null,reply:m.reply||null,invisible:!!m.invisible,forwarded:!!m.forwarded,ts:m.ts||Date.now(),time:m.time||getTime()};
+ const response=await fetchT(API_URL+'/api/messages',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({recipientUid,senderPhone:cleanPhone(state.profile.phone),senderName:state.profile.name||'Пользователь',message})},15000);
+ const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error==='recipient_not_found'?'Аккаунт получателя не найден на сервере. Попроси его один раз войти в CyberForce.':result.error||'Не удалось отправить сообщение.');
+ return true;
+}
+async function queueSend(id,m){
+ try{await sendStoredMessage(id,m);setMsgStatus(id,m.id,'sent');const c=state.connections[getPeerId(id)];if(c&&c.open)try{c.send(buildPayload(m));}catch(_){}}
+ catch(e){if(!state.outbox.some(x=>x.chatId===id&&x.msgId===m.id))state.outbox.push({chatId:id,msgId:m.id});setMsgStatus(id,m.id,'queued');saveOutbox();connectToPeer(id);toast('Сообщение сохранено в очереди: '+(e.message||'нет связи'),'error',4500);}
+}
+async function flushOutbox(phone){const keep=[];for(const it of state.outbox){if(phone&&it.chatId!==phone){keep.push(it);continue;}const a=await ensureMessages(it.chatId),m=a.find(x=>x.id===it.msgId);if(!m)continue;try{await sendStoredMessage(it.chatId,m);setMsgStatus(it.chatId,m.id,'sent');}catch(e){keep.push(it);}}state.outbox=keep;saveOutbox();}
 function setMsgStatus(chatId,msgId,status){const a=state.msgCache[chatId],m=a&&a.find(x=>x.id===msgId);if(!m)return;const ord={queued:0,sent:1,delivered:2,read:3};if(ord[status]<=ord[m.status||'queued'])return;m.status=status;saveMsg(m);if(state.activeChat===chatId){const el=document.querySelector('.msg-wrapper[data-id="'+msgId+'"] .msg-status');if(el)el.innerHTML=TICKS[status];}}
 function dispatchMessage(c,m){if(c.isAI){setMsgStatus(c.id,m.id,'sent');if(m.kind==='text')askAI(m.text);else if(m.transcript)askAI('[Пользователь отправил '+kindLabel(m.kind)+', расшифровка]: '+m.transcript);else askAI('[Пользователь отправил '+kindLabel(m.kind)+', но расшифровка недоступна. Ответь дружелюбно и попроси написать текстом, если нужно.]');return;}
 if(c.isFav){setMsgStatus(c.id,m.id,'read');return;}
@@ -884,7 +925,7 @@ conn.on('data',d=>{if(done||!d||d.type!=='hello')return;done=true;clearTimeout(t
 conn.on('error',()=>{if(done)return;done=true;clearTimeout(to);res(null);});});}
 async function verifyNumber(phone){
 let netOk=true;
-try{const rec=await dirFind(phone);if(rec&&!rec.pendingVerification)return{ok:true,name:rec.n||('Пользователь +'+phone),source:'dir'};}catch(e){netOk=false;}
+try{const rec=await dirFind(phone);if(rec&&!rec.pendingVerification)return{ok:true,name:rec.n||('Пользователь +'+phone),source:'dir',uid:rec.uid||''};}catch(e){netOk=false;}
 const live=await probePeer(phone);
 if(live)return{ok:true,name:live.name,source:'p2p'};
 if(!netOk)return{ok:false,reason:'Не удалось связаться с сервером аккаунтов. Проверь интернет и попробуй снова.'};
@@ -905,7 +946,7 @@ try{
   let rec=null;try{rec=await dirFind(phone);}catch(e){}
   if(!rec||rec.pendingVerification)continue;
   const contactName=rec.n||(Array.isArray(entry.name)?entry.name[0]:entry.name)||'Контакт';
-  if(!state.chats[phone])state.chats[phone]={id:phone,name:contactName,unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};
+  if(!state.chats[phone])state.chats[phone]={id:phone,name:contactName,peerUid:rec.uid||'',unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};else if(rec.uid)state.chats[phone].peerUid=rec.uid;
   else if(rec.n)state.chats[phone].name=rec.n;
   saveChat(state.chats[phone]);added++;
  }
@@ -1365,7 +1406,7 @@ if(e.key==='Enter'&&e.target.id==='cm-input'&&!e.shiftKey){e.preventDefault();su
 if(e.key==='Enter'&&(e.target.id==='a-phone'||e.target.id==='a-email'||e.target.id==='a-password')){e.preventDefault();authSubmit();}
 if(e.key==='Enter'&&(e.target.id==='c-phone'||e.target.id==='m-phone')){e.preventDefault();checkContact(e.target.id.charAt(0));}
 if(e.key==='Escape'){closeEmojiPanel();if(state.selectMode)exitSelectMode();closeMsgSearch();}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.activeChat){const c=state.chats[state.activeChat];if(c&&!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){const a=state.msgCache[c.id]||[],ids=a.filter(m=>!m.out).slice(-100).map(m=>m.id);if(ids.length)sendToPeer(c.id,{type:'read',ids});c.unread=0;saveChat(c);renderChats();}}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){syncInbox();flushOutbox();}if(document.visibilityState==='visible'&&state.activeChat){const c=state.chats[state.activeChat];if(c&&!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){const a=state.msgCache[c.id]||[],ids=a.filter(m=>!m.out).slice(-100).map(m=>m.id);if(ids.length)sendToPeer(c.id,{type:'read',ids});c.unread=0;saveChat(c);renderChats();}}});
 window.addEventListener('beforeunload',saveDraft);
 window.addEventListener('resize',()=>{syncVV();moveInk();});
 if(window.visualViewport){visualViewport.addEventListener('resize',()=>{syncVV();if(state.activeChat)updateScrollFab();});visualViewport.addEventListener('scroll',syncVV);}
@@ -1381,6 +1422,20 @@ if("serviceWorker" in navigator && location.protocol === "https:" && !(window.Cy
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadController&&!swReloaded){swReloaded=true;location.reload();}hadController=true;});
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(reg=>reg.update()).catch(err=>console.warn("CyberForce offline mode unavailable:",err)));
 }
+
+function convertEmojiText(root){
+ if(!window.twemoji||!root)return;
+ const skip='input,textarea,select,option,script,style,svg,[contenteditable="true"]';
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const nodes=[];let n;
+ while((n=walker.nextNode())){const p=n.parentElement;if(!p||p.closest(skip)||!/[\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/u.test(n.nodeValue))continue;nodes.push(n);}
+ for(const node of nodes){const html=window.twemoji.parse(node.nodeValue,{folder:'svg',ext:'.svg',base:'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/'});if(html!==node.nodeValue){const t=document.createElement('template');t.innerHTML=html;node.replaceWith(t.content);}}
+}
+function installSvgEmoji(){
+ convertEmojiText(document.body);
+ const observer=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)convertEmojiText(n.parentNode);else if(n.nodeType===Node.ELEMENT_NODE&&!n.matches('svg,img,input,textarea,select,script,style'))convertEmojiText(n);})));
+ observer.observe(document.body,{childList:true,subtree:true});
+}
+if(window.twemoji){installSvgEmoji();}else window.addEventListener('load',installSvgEmoji,{once:true});
 </script>
 
 
