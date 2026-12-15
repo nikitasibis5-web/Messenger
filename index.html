@@ -345,6 +345,12 @@ a{color:var(--accent)}
 }
 @media (max-width:899px){.header{padding-left:12px;padding-right:12px}.tab{padding:11px 12px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+@keyframes cfEmojiDance{0%,100%{transform:translateY(0) rotate(0) scale(1)}25%{transform:translateY(-2px) rotate(-5deg) scale(1.08)}50%{transform:translateY(0) rotate(4deg) scale(1.03)}75%{transform:translateY(-1px) rotate(-2deg) scale(1.06)}}
+img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;animation:cfEmojiDance 2.2s ease-in-out infinite;transform-origin:center}
+.emoji-cell img.emoji{height:1.35em;width:1.35em}.emoji-only img.emoji,.sticker-msg img.emoji{height:1.7em;width:1.7em}
+.animated-sticker-wrap{width:min(190px,55vw);height:min(190px,55vw);display:grid;place-items:center}.animated-sticker{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
+.gif-search-wrap{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gif-search-wrap input{flex:1;min-width:140px;padding:10px 12px;border-radius:12px;background:var(--surface2);color:var(--text);border:1px solid var(--border)}.gif-search-wrap span{font-size:10px;color:var(--text2)}.gif-results{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.gif-result{height:100px;border-radius:10px;overflow:hidden;background:var(--surface2)}.gif-result img{width:100%;height:100%;object-fit:cover}.gif-results:not(:has(.gif-result)){display:block;padding:18px;text-align:center;color:var(--text2)}
 </style>
 </head>
 <body data-theme="cyber">
@@ -639,11 +645,11 @@ recStarting:false,micBlocked:false,lastMicToast:0,animateChats:true,animateConta
 pickedGroup:[],pickedChannel:[],pickedAdd:[],storyBg:0,emojiTab:'Смайлы',postPhoto:'',activePost:null,
 lastTypingSent:0,typingStopTimer:null,draftTimer:null,typingTimers:{},call:null,callIsVideo:false,localStream:null,remoteStream:null,ivSrc:''};
 let chatSig='',contactsSig='';
-function saveProfile(){kvSet('profile',state.profile);}
+function saveProfile(){state.profile._cfUpdatedAt=Date.now();kvSet('profile',state.profile);}
 function saveAccount(){kvSet('account',state.account);}
 function saveSettings(){kvSet('settings',state.settings);}
-function saveChat(c){dbPut('chats',c);}
-function saveMsg(m){dbPut('messages',m);}
+function saveChat(c){c._cfUpdatedAt=Date.now();dbPut('chats',c);}
+function saveMsg(m){m._cfUpdatedAt=Date.now();dbPut('messages',m);}
 function saveQuests(){kvSet('quests',state.quests);}
 function saveBlocked(){kvSet('blocked',state.blocked);}
 function saveStories(){dbBulk('stories',state.stories);}
@@ -749,6 +755,38 @@ try{
 }catch(e){authMsg(authErrorMessage(e),'err');}finally{btn.disabled=false;}
 }
 async function resetEmailPassword(){const email=document.getElementById('a-email').value.trim();if(!email||!/^\S+@\S+\.\S+$/.test(email))return authMsg('Сначала введи свою почту.','err');try{if(!cfAuth)throw new Error('Firebase не загрузился.');await cfAuth.sendPasswordResetEmail(email);authMsg('Ссылка для сброса пароля отправлена на почту. Проверь также папку «Спам».','ok');}catch(e){authMsg(authErrorMessage(e),'err');}}
+async function syncCloudState(){
+ if(cloudSyncBusy||!cfAuth||!cfAuth.currentUser||!state.profile.phone)return;
+ cloudSyncBusy=true;
+ try{
+  const user=cfAuth.currentUser,token=await user.getIdToken();
+  const response=await fetchT(API_URL+'/api/sync',{headers:{'Authorization':'Bearer '+token},cache:'no-store'},20000);
+  if(!response.ok)throw new Error('cloud_read_'+response.status);
+  const remotePayload=await response.json(),remote=Array.isArray(remotePayload.items)?remotePayload.items:[];
+  const remoteMap=new Map(remote.map(x=>[String(x.type)+':'+String(x.id),x]));
+  const chats=await dbAll('chats'),messages=await dbAll('messages'),stories=await dbAll('stories');
+  const local=[{type:'profile',id:'main',data:state.profile},...chats.map(x=>({type:'chat',id:String(x.id),data:x})),...messages.map(x=>({type:'message',id:String(x.id),data:x})),...stories.map(x=>({type:'story',id:String(x.id),data:x}))];
+  const localKeys=new Set(local.map(x=>x.type+':'+x.id)),push=[];let changed=false;
+  for(const item of local){
+   const data=item.data,stamp=Number(data._cfUpdatedAt||data.updatedAt||data.lastTs||data.ts)||0;
+   const key=item.type+':'+item.id,other=remoteMap.get(key),remoteStamp=other?Number(other.data&&(other.data._cfUpdatedAt||other.data.updatedAt||other.data.lastTs||other.data.ts))||0:0;
+   if(!other){data._cfUpdatedAt=stamp||Date.now();push.push(item);}
+   else if(stamp>remoteStamp)push.push(item);
+   else if(remoteStamp>stamp){
+    const value=other.data||{};
+    if(item.type==='profile'){Object.assign(state.profile,value);await kvSet('profile',state.profile);applyTheme(state.profile.theme||'cyber');updateSettingsAvatar();}
+    else if(item.type==='chat'){state.chats[item.id]=value;await dbPut('chats',value);}
+    else if(item.type==='message'){await dbPut('messages',value);if(state.msgCache[value.chatId]){const a=state.msgCache[value.chatId],n=a.findIndex(m=>String(m.id)===String(value.id));if(n<0)a.push(value);else a[n]=value;a.sort((a,b)=>msgTs(a)-msgTs(b));}}
+    else if(item.type==='story'){const n=state.stories.findIndex(x=>String(x.id)===String(value.id));if(n<0)state.stories.push(value);else state.stories[n]=value;await dbPut('stories',value);}
+    changed=true;
+   }
+  }
+  for(const item of remote){const key=String(item.type)+':'+String(item.id);if(localKeys.has(key))continue;const value=item.data||{};if(item.type==='chat'){state.chats[item.id]=value;await dbPut('chats',value);changed=true;}else if(item.type==='message'){await dbPut('messages',value);if(state.msgCache[value.chatId])state.msgCache[value.chatId].push(value);changed=true;}else if(item.type==='story'){state.stories.push(value);await dbPut('stories',value);changed=true;}else if(item.type==='profile'){Object.assign(state.profile,value);await kvSet('profile',state.profile);applyTheme(state.profile.theme||'cyber');updateSettingsAvatar();changed=true;}}
+  if(push.length){for(let i=0;i<push.length;i+=2){const wr=await fetchT(API_URL+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({items:push.slice(i,i+2)})},20000);if(!wr.ok)throw new Error('cloud_write_'+wr.status);}}
+  if(changed){if(state.activeChat){state.msgCache[state.activeChat]=await dbByIndex('messages','chatId',state.activeChat);state.msgCache[state.activeChat].sort((a,b)=>msgTs(a)-msgTs(b));renderMessages();}renderChats();renderContacts();renderStories();}
+ }catch(e){console.warn('CyberForce cloud sync:',e);}
+ finally{cloudSyncBusy=false;}
+}
 async function syncAccount(manual){
 if(!state.account||!state.account.phone){if(manual)toast('Сначала войди в аккаунт','error');return;}
 try{const id=await dirPut(state.account.phone,{uid:state.account.uid||(cfAuth&&cfAuth.currentUser&&cfAuth.currentUser.uid)||'',pin:'',n:state.profile.name,b:state.profile.bio||'',xp:state.profile.xp||0,lv:state.profile.level||1,th:state.profile.theme||'cyber',email:state.account.email||'',ts:Date.now()},state.account.dirId);
@@ -760,11 +798,11 @@ else el.innerText=(state.account.synced&&state.account.dirId?'Синхрониз
 async function wipeStores(){for(const s of ['chats','messages','stories','scheduled','comments'])await dbClear(s);state.chats={};state.msgCache={};state.stories=[];state.scheduled=[];state.outbox=[];state.blocked=[];state.quests={};chatSig='';contactsSig='';saveBlocked();saveQuests();saveOutbox();}
 async function logout(){const ok=await confirmDlg('Выйти?','Данные останутся на устройстве. Для входа потребуется подтверждение аккаунта.','Выйти',true);if(!ok)return;localStorage.setItem(LOGGED_OUT,'1');if(cfAuth)await cfAuth.signOut().catch(()=>{});location.reload();}
 
-let schedInterval=null,reconnectInterval=null,newsPollInterval=null,messagePollInterval=null,messageSyncBusy=false;
+let schedInterval=null,reconnectInterval=null,newsPollInterval=null,messagePollInterval=null,messageSyncBusy=false,cloudSyncInterval=null,cloudSyncBusy=false;
 async function initApp(){document.getElementById('auth-screen').classList.remove('active');document.getElementById('app-screen').classList.add('active');
-await ensureSystemChats();await loadNews(true);applyTheme(state.profile.theme||'cyber');applySettings();
+await ensureSystemChats();await syncCloudState();await loadNews(true);applyTheme(state.profile.theme||'cyber');applySettings();
 updateQuestUI();renderStories();renderChats();renderContacts();updateSettingsAvatar();updateSchedPreview();updateStorageInfo();updateAcctStatus();initRecButton();fillCountries();
-connectPeer();syncInbox();if(!messagePollInterval)messagePollInterval=setInterval(()=>{syncInbox();flushOutbox();},4000);addXP(0);setTimeout(moveInk,60);setTimeout(moveInk,400);
+connectPeer();syncInbox();if(!messagePollInterval)messagePollInterval=setInterval(()=>{syncInbox();flushOutbox();},4000);if(!cloudSyncInterval)cloudSyncInterval=setInterval(syncCloudState,10000);addXP(0);setTimeout(moveInk,60);setTimeout(moveInk,400);
 if(state.account)syncAccount(false);
 if(!schedInterval)schedInterval=setInterval(sendScheduledDue,5000);if(!newsPollInterval)newsPollInterval=setInterval(()=>loadNews(true),15000);
 if(!reconnectInterval)reconnectInterval=setInterval(()=>{if(state.peer&&state.peer.disconnected&&!state.peer.destroyed){try{state.peer.reconnect();}catch(e){}}},8000);
@@ -1001,7 +1039,7 @@ const row=document.createElement('div');row.className='msg-wrapper '+(m.out?'out
 if(m.forwarded)html+='<div style="font-size:.7rem;opacity:.7;font-style:italic">Переслано</div>';
 if(m.reply)html+='<div class="reply-quote" onclick="jumpToMessage(\''+m.reply.id+'\')"><b>'+escapeHtml(m.reply.name)+'</b>'+escapeHtml(m.reply.text)+'</div>';
 if(m.kind==='text'){const isE=/^[\p{Emoji}\s]+$/u.test(m.text)&&m.text.length<10;if(isE&&(state.profile.level||1)>=10)html+='<div class="emoji-only">'+escapeHtml(m.text)+'</div>';else html+='<div>'+formatText(m.text||'')+'</div>';}
-else if(m.kind==='sticker')html+='<div class="sticker-msg">'+escapeHtml(m.text)+'</div>';
+else if(m.kind==='sticker')html+=m.content&&/^https?:\\/\\//i.test(m.content)?'<div class="sticker-msg animated-sticker-wrap"><img class="animated-sticker" src="'+escapeHtml(m.content)+'" alt="'+escapeHtml(m.text||'Стикер')+'" loading="lazy"></div>':'<div class="sticker-msg">'+escapeHtml(m.text)+'</div>';
 else if(m.kind==='image'){html+='<img src="'+m.content+'" class="msg-img" onclick="event.stopPropagation();openImageViewer(this.src)">';if(m.text)html+='<div class="caption">'+formatText(m.text)+'</div>';}
 else if(m.kind==='location'){let loc={};try{loc=JSON.parse(m.content);}catch(e){}html+='<div class="loc-card"><div class="loc-ico">📍</div><div><div style="font-weight:700;font-size:.85rem">Геолокация</div><div class="coords">'+Number(loc.lat).toFixed(4)+', '+Number(loc.lng).toFixed(4)+'</div><a href="https://www.openstreetmap.org/?mlat='+loc.lat+'&mlon='+loc.lng+'#map=16/'+loc.lat+'/'+loc.lng+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">Открыть карту</a></div></div>';}
 else if(m.kind==='audio')html+='<div class="voice-player"><button class="voice-play" onclick="event.stopPropagation();toggleVoicePlay(\''+m.id+'\')">'+SVG_PLAY+'</button><div class="voice-wave" onclick="event.stopPropagation();seekVoice(\''+m.id+'\',event)">'+voiceBars(m.id)+'</div><span class="voice-time">'+fmtTime(m.duration||0)+'</span><button class="voice-speed" onclick="event.stopPropagation();cycleSpeed(\''+m.id+'\',this)">1x</button><audio id="aud-'+m.id+'" src="'+m.content+'" preload="metadata" style="display:none"></audio></div>';
@@ -1012,7 +1050,7 @@ let rh='';if(m.reactions&&Object.keys(m.reactions).length)rh='<div class="reacti
 const bc=(m.kind==='video'||m.kind==='sticker')?'bubble circle-bubble':'bubble',st=m.out?'<span class="msg-status">'+(TICKS[m.status||'queued']||TICKS.queued)+'</span>':'',c=state.chats[state.activeChat];
 let cb='';if(c&&c.isChannel&&c.commentsEnabled)cb='<button class="comment-btn" onclick="openComments(\''+m.id+'\')"><svg><use href="#i-comment"/></svg>Комментировать<span id="cc-'+m.id+'">'+(m.commentsCount?' · '+m.commentsCount:'')+'</span></button>';
 row.innerHTML='<div class="msg-col"><div class="'+bc+'">'+html+rh+'<div class="msg-meta">'+(m.edited?'(изм.) ':'')+(m.invisible?'👁 ':'')+m.time+st+'</div></div>'+cb+'</div>';
-box.appendChild(row);attachBubbleHandlers(row.querySelector('.bubble'),m);
+box.appendChild(row);if(window.twemoji)try{window.twemoji.parse(row,{folder:'svg',ext:'.svg'});}catch(_){}attachBubbleHandlers(row.querySelector('.bubble'),m);
 if(m.kind==='audio'){const a=row.querySelector('audio'),btn=row.querySelector('.voice-play'),te=row.querySelector('.voice-time'),bars=row.querySelectorAll('.voice-bar'),gd=()=>(isFinite(a.duration)&&a.duration>0)?a.duration:(m.duration||0);
 a.onloadedmetadata=()=>{te.innerText=fmtTime(gd());};a.onplay=()=>btn.innerHTML=SVG_PAUSE;a.onpause=()=>btn.innerHTML=SVG_PLAY;
 a.ontimeupdate=()=>{const d=gd(),p=d?a.currentTime/d:0,n=Math.floor(p*bars.length);bars.forEach((b,i)=>b.classList.toggle('played',i<n));te.innerText=fmtTime(a.currentTime);};
@@ -1135,6 +1173,8 @@ function compressImage(file,max){max=max||900;return new Promise(res=>{const r=n
 function handleMedia(input){const f=input.files[0];if(!f)return;if(f.size>getMaxFileSize()){toast('Файл слишком большой. Лимит: '+(getMaxFileSize()/1048576)+' МБ','error');input.value='';return;}compressImage(f).then(src=>sendMedia('image',src));input.value='';}
 async function sendMedia(kind,data,duration,transcript){const c=state.chats[state.activeChat];if(!c)return;await ensureMessages(c.id);const m={id:uid(),chatId:c.id,kind,content:data,text:'',duration:duration||0,transcript:transcript||'',out:true,ts:Date.now(),time:getTime(),reactions:{},status:'queued',commentsCount:0};state.msgCache[c.id].push(m);saveMsg(m);touchLast(c,m);saveChat(c);appendMessage(m);scrollBottom();addXP(15);questProgress('media3');playSound('send');haptic(8);dispatchMessage(c,m);renderChats();}
 async function sendSticker(e){const c=state.chats[state.activeChat];if(!c)return;await ensureMessages(c.id);const m={id:uid(),chatId:c.id,kind:'sticker',content:'',text:e,out:true,ts:Date.now(),time:getTime(),reactions:{},status:'queued',commentsCount:0};state.msgCache[c.id].push(m);saveMsg(m);touchLast(c,m);saveChat(c);appendMessage(m);scrollBottom();addXP(5);questProgress('msg10');playSound('send');haptic(8);dispatchMessage(c,m);closeEmojiPanel();renderChats();}
+async function sendAnimatedSticker(url,title){const c=state.chats[state.activeChat];if(!c||!/^https:\/\//i.test(url))return;await ensureMessages(c.id);const m={id:uid(),chatId:c.id,kind:'sticker',content:url,text:title||'Анимированный стикер',out:true,ts:Date.now(),time:getTime(),reactions:{},status:'queued',commentsCount:0};state.msgCache[c.id].push(m);saveMsg(m);touchLast(c,m);saveChat(c);appendMessage(m);scrollBottom();dispatchMessage(c,m);closeEmojiPanel();renderChats();}
+async function sendGif(url,title){const c=state.chats[state.activeChat];if(!c||!/^https:\/\//i.test(url))return;await sendMedia('image',url);closeEmojiPanel();}
 function sendLocation(){if(!navigator.geolocation)return toast('Геолокация недоступна','error');toast('Определяем местоположение…');navigator.geolocation.getCurrentPosition(async pos=>{const c=state.chats[state.activeChat];if(!c)return;await ensureMessages(c.id);const m={id:uid(),chatId:c.id,kind:'location',content:JSON.stringify({lat:pos.coords.latitude,lng:pos.coords.longitude}),text:'',out:true,ts:Date.now(),time:getTime(),reactions:{},status:'queued',commentsCount:0};state.msgCache[c.id].push(m);saveMsg(m);touchLast(c,m);saveChat(c);appendMessage(m);scrollBottom();addXP(10);questProgress('media3');playSound('send');dispatchMessage(c,m);renderChats();},()=>toast('Не удалось получить геолокацию','error'),{timeout:10000});}
 
 const rb={down:false,t0:0,y0:0,dy:0,moved:false,timer:null,started:false};
@@ -1364,9 +1404,12 @@ function storyPrev(){storyView.i--;showStoryItem();}
 function closeStory(){clearTimeout(storyView.timer);const v=document.getElementById('story-viewer');v.classList.add('closing');setTimeout(()=>{v.classList.remove('active','closing');document.getElementById('story-content').innerHTML='';},240);}
 function toggleEmojiPanel(){const p=document.getElementById('emoji-panel');if(p.classList.contains('active'))closeEmojiPanel();else{renderEmojiPanel();p.classList.add('active');setTimeout(scrollBottom,120);}}
 function closeEmojiPanel(){document.getElementById('emoji-panel').classList.remove('active');}
-function renderEmojiPanel(){const tabs=[...Object.keys(EMOJI),'Стикеры'];document.getElementById('emoji-tabs').innerHTML=tabs.map(t=>'<div class="emoji-tab '+(state.emojiTab===t?'active':'')+'" onclick="switchEmojiTab(\''+t+'\')">'+t+'</div>').join('');
+function renderEmojiPanel(){const tabs=[...Object.keys(EMOJI),'Стикеры','Аним. стикеры','GIF'];document.getElementById('emoji-tabs').innerHTML=tabs.map(t=>'<div class="emoji-tab '+(state.emojiTab===t?'active':'')+'" onclick="switchEmojiTab(\''+t+'\')">'+t+'</div>').join('');
 const grid=document.getElementById('emoji-grid');
-grid.innerHTML=state.emojiTab==='Стикеры'?STICKERS.map(s=>'<div class="emoji-cell sticker" onclick="sendSticker(\''+s+'\')">'+s+'</div>').join(''):(EMOJI[state.emojiTab]||[]).map(e=>'<div class="emoji-cell" onclick="insertEmoji(\''+e+'\')">'+e+'</div>').join('');}
+if(state.emojiTab==='GIF'||state.emojiTab==='Аним. стикеры'){grid.innerHTML='<div class="gif-search-wrap"><input id="gif-search" placeholder="Поиск GIF и стикеров…" oninput="queueGifSearch(this.value)"><span>Powered by <a href="https://giphy.com" target="_blank" rel="noopener">GIPHY</a></span></div><div class="gif-results" id="gif-results">Загружаем…</div>';loadGiphy('trending');return;}
+grid.innerHTML=state.emojiTab==='Стикеры'?STICKERS.map(s=>'<div class="emoji-cell sticker" onclick="sendSticker(\''+s+'\')">'+s+'</div>').join(''):(EMOJI[state.emojiTab]||[]).map(e=>'<div class="emoji-cell" onclick="insertEmoji(\''+e+'\')">'+e+'</div>').join('');if(window.twemoji)try{window.twemoji.parse(grid,{folder:'svg',ext:'.svg'});}catch(_){}}
+let gifSearchTimer=null;function queueGifSearch(q){clearTimeout(gifSearchTimer);gifSearchTimer=setTimeout(()=>loadGiphy(q),450);}
+async function loadGiphy(q){const box=document.getElementById('gif-results');if(!box)return;box.textContent='Ищем…';try{const stickers=state.emojiTab==='Аним. стикеры',term=String(q||'').trim(),base=stickers?'https://api.giphy.com/v1/stickers/':'https://api.giphy.com/v1/gifs/',endpoint=term&&term!=='trending'?'search':'trending',url=base+endpoint+'?api_key=dc6zaTOxFJmzC&limit=18&rating=g&lang=ru'+(endpoint==='search'?'&q='+encodeURIComponent(term):'');const r=await fetch(url);if(!r.ok)throw new Error('GIPHY '+r.status);const j=await r.json();const items=(j.data||[]).map(x=>({preview:(x.images&&((x.images.fixed_height_small&&x.images.fixed_height_small.url)||(x.images.fixed_height&&x.images.fixed_height.url)))||'',url:(x.images&&((x.images.original&&x.images.original.url)||(x.images.fixed_height&&x.images.fixed_height.url)))||'',title:x.title||'GIF'})).filter(x=>x.url);box.innerHTML=items.length?items.map(x=>'<button class="gif-result" data-url="'+escapeHtml(encodeURIComponent(x.url))+'" data-title="'+escapeHtml(x.title)+'"><img src="'+escapeHtml(x.preview||x.url)+'" alt="GIF" loading="lazy"></button>').join(''):'Ничего не найдено';box.querySelectorAll('.gif-result').forEach(btn=>btn.onclick=()=>stickers?sendAnimatedSticker(decodeURIComponent(btn.dataset.url),btn.dataset.title):sendGif(decodeURIComponent(btn.dataset.url),btn.dataset.title));}catch(e){box.textContent='Не удалось загрузить GIF. Попробуй позже.';}}
 function switchEmojiTab(t){state.emojiTab=t;renderEmojiPanel();}
 function insertEmoji(e){const i=document.getElementById('msg-input'),s=i.selectionStart||i.value.length,en=i.selectionEnd||s;i.value=i.value.slice(0,s)+e+i.value.slice(en);i.selectionStart=i.selectionEnd=s+e.length;i.focus();onTypingInput();}
 function openAttachMenu(){document.getElementById('attach-sched-count').innerText=state.scheduled.length?'('+state.scheduled.length+')':'';openSheet('attach-sheet');}
