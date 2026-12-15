@@ -15,6 +15,7 @@ on:
       - "enhancements.js"
       - "version.json"
       - "scripts/**"
+      - "api/**"
       - ".github/workflows/build-android.yml"
 
 permissions:
