@@ -1,8 +1,9 @@
 {
-  "version": 23,
-  "versionName": "1.13.0",
-  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk?v=1.13.0",
+  "version": 24,
+  "versionName": "1.13.1",
+  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk?v=1.13.1",
   "releaseNotes": [
+    "Added exclusive Flash and Reverse-Flash themes for +79960712790",
     "Added authenticated cloud sync for profile, avatars, chats, messages and stories across browser and APK",
     "Added animated emoji rendering, GIPHY GIF search and animated stickers",
     "Removed the APK download entry from Android app settings",
