@@ -1,4 +1,4 @@
-name: Build CyberForce APK
+name: Build Pigeon Mail APK
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: cyberforce-android-${{ github.ref }}
+  group: pigeon-mail-android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -81,7 +81,7 @@ jobs:
       - name: Upload Play bundle draft
         uses: actions/upload-artifact@v4
         with:
-          name: CyberForce-Play-AAB-unsigned
+          name: Pigeon-Mail-Play-AAB-unsigned
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: warn
           retention-days: 30
@@ -92,17 +92,17 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git pull --rebase origin main
           mkdir -p downloads
-          cp android/app/build/outputs/apk/debug/app-debug.apk downloads/CyberForce.apk
-          git add downloads/CyberForce.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk downloads/PigeonMail.apk
+          git add downloads/PigeonMail.apk
           if ! git diff --cached --quiet; then
-            git commit -m "Publish CyberForce APK"
+            git commit -m "Publish Pigeon Mail APK"
             git push
           fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: CyberForce-APK
+          name: Pigeon-Mail-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
