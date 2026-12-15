@@ -829,7 +829,7 @@ function setupConnection(conn){state.connections[conn.peer]=conn;
 conn.on('open',()=>{conn.send({type:'hello',name:state.profile.name,phone:state.profile.phone,uid:cfAuth&&cfAuth.currentUser?cfAuth.currentUser.uid:'',avatar:state.profile.avatar,bio:state.profile.bio});flushOutbox(peerToPhone(conn.peer));updateChatStatus();renderChats();});
 conn.on('data',async data=>{const fromId=cleanPhone(data.phone||peerToPhone(conn.peer));
 if(data.type==='hello'){if(!state.chats[fromId])state.chats[fromId]={id:fromId,name:data.name,unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};const c=state.chats[fromId];c.name=data.name;if(data.uid)c.peerUid=data.uid;if(data.avatar)c.avatar=data.avatar;if(data.bio)c.bio=data.bio;saveChat(c);renderChats();renderContacts();updateChatStatus();}
-else if(data.type==='msg'){if(state.blocked.includes(fromId))return;if(!state.chats[fromId])state.chats[fromId]={id:fromId,name:data.name,unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};const c=state.chats[fromId];
+else if(data.type==='msg'){if(state.blocked.includes(fromId))return;const known=await ensureMessages(fromId);if(known.some(x=>String(x.id)===String(data.msgId))){sendToPeer(fromId,{type:'ack',msgId:String(data.msgId)});return;}if(!state.chats[fromId])state.chats[fromId]={id:fromId,name:data.name,unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};const c=state.chats[fromId];
 const m={id:String(data.msgId),chatId:fromId,kind:data.kind,content:data.content||'',text:data.text||'',duration:data.duration||0,transcript:data.transcript||'',poll:data.poll||null,reply:data.reply||null,forwarded:!!data.forwarded,invisible:!!data.invisible,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};
 await saveMsg(m);if(state.msgCache[fromId])state.msgCache[fromId].push(m);touchLast(c,m);
 if(state.activeChat===fromId&&document.visibilityState==='visible'){appendMessage(m);scrollBottom();sendToPeer(fromId,{type:'read',ids:[m.id]});}else c.unread=(c.unread||0)+1;
@@ -882,7 +882,7 @@ async function sendStoredMessage(id,m){
  return true;
 }
 async function queueSend(id,m){
- try{await sendStoredMessage(id,m);setMsgStatus(id,m.id,'sent');const c=state.connections[getPeerId(id)];if(c&&c.open)try{c.send(buildPayload(m));}catch(_){}}
+ try{await sendStoredMessage(id,m);setMsgStatus(id,m.id,'sent');}
  catch(e){const c=state.connections[getPeerId(id)];if(c&&c.open){try{c.send(buildPayload(m));setMsgStatus(id,m.id,'sent');return;}catch(_){}}
  if(!state.outbox.some(x=>x.chatId===id&&x.msgId===m.id))state.outbox.push({chatId:id,msgId:m.id});setMsgStatus(id,m.id,'queued');saveOutbox();connectToPeer(id);toast('Сообщение сохранено в очереди: '+(e.message||'нет связи'),'error',4500);}
 }
