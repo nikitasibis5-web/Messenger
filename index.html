@@ -409,7 +409,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 <div class="seg"><button class="seg-btn active" id="seg-login" onclick="setAuthMode('login')">Вход</button><button class="seg-btn" id="seg-reg" onclick="setAuthMode('reg')">Регистрация</button></div>
 <div id="email-fields"><input type="email" id="a-email" placeholder="Электронная почта" autocomplete="email"><input type="password" id="a-password" placeholder="Пароль (не менее 6 символов)" autocomplete="current-password"></div>
 <div class="phone-row" id="a-phone-row" style="display:none"><select class="ctry country-select" id="a-cc"></select><input type="tel" id="a-phone" placeholder="Номер телефона для поиска друзей" inputmode="tel" autocomplete="tel"></div>
-<input type="text" id="a-name" placeholder="Ваше имя" maxlength="20" style="display:none">
+<input type="text" id="a-name" placeholder="Ваше имя (обязательно)" maxlength="20" autocomplete="name" required style="display:block;margin-bottom:12px">
 <button class="btn-primary" id="a-go" onclick="authSubmit()">Войти</button>
 <button class="btn-secondary" id="a-reset" onclick="resetEmailPassword()" style="display:block">Забыли пароль?</button>
 <div class="auth-status" id="auth-status"></div>
@@ -725,7 +725,7 @@ hideBootScreen();
 window.addEventListener('error',e=>{try{toast('Ошибка: '+(e.message||''),'error');}catch(_){}});
 
 function authMsg(m,cls){const el=document.getElementById('auth-status');el.className='auth-status'+(cls?' '+cls:'');el.innerText=m||'';}
-function setAuthMode(m){state.authMode=m;const reg=m==='reg';document.getElementById('seg-login').classList.toggle('active',!reg);document.getElementById('seg-reg').classList.toggle('active',reg);document.getElementById('a-name').style.display=reg?'block':'none';document.getElementById('a-phone-row').style.display=reg?'flex':'none';document.getElementById('a-reset').style.display=reg?'none':'block';document.getElementById('a-password').autocomplete=reg?'new-password':'current-password';document.getElementById('a-go').innerText=reg?'Зарегистрироваться':'Войти';authMsg('');}
+function setAuthMode(m){state.authMode=m;const reg=m==='reg';document.getElementById('seg-login').classList.toggle('active',!reg);document.getElementById('seg-reg').classList.toggle('active',reg);document.getElementById('a-name').style.display='block';document.getElementById('a-name').placeholder=reg?'Ваше имя (обязательно)':'Ваше имя для входа (обязательно)';document.getElementById('a-phone-row').style.display=reg?'flex':'none';document.getElementById('a-reset').style.display=reg?'none':'block';document.getElementById('a-password').autocomplete=reg?'new-password':'current-password';document.getElementById('a-go').innerText=reg?'Зарегистрироваться':'Войти';authMsg('');}
 function normalizePhoneInput(cc,raw){const value=String(raw||'').trim();if(value.startsWith('+'))return cleanPhone(value);if(value.startsWith('00'))return cleanPhone(value.slice(2));const digits=cleanPhone(value),code=cleanPhone(cc);if(COUNTRIES.some(c=>digits.startsWith(c[0])&&digits.length>=10))return digits;return code+digits;}
 function normalizeContactPhone(raw){const value=String(raw||'').trim();if(value.startsWith('+'))return cleanPhone(value);if(value.startsWith('00'))return cleanPhone(value.slice(2));let digits=cleanPhone(value),own=cleanPhone(state.profile.phone),codes=COUNTRIES.map(c=>String(c[0])).sort((a,b)=>b.length-a.length),code=codes.find(c=>own.startsWith(c));if(code&&digits.length>=7&&digits.length<=12){digits=digits.replace(/^0/,'');return code+digits;}return digits;}
 function readAuth(){return{email:document.getElementById('a-email').value.trim().toLowerCase(),password:document.getElementById('a-password').value,phone:normalizePhoneInput(document.getElementById('a-cc').value,document.getElementById('a-phone').value),name:document.getElementById('a-name').value.trim()};}
@@ -787,7 +787,7 @@ async function authSubmit(){
  if(!f.email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
  if(f.password.length<6)return authMsg('Пароль должен содержать минимум 6 символов.','err');
  if(reg&&(f.phone.length<10||f.phone.length>15))return authMsg('Введи полный номер телефона с кодом страны.','err');
- if(reg&&f.name.length<2)return authMsg('Укажи имя (минимум 2 символа).','err');
+ if(f.name.length<2)return authMsg('Обязательно укажи имя (минимум 2 символа).','err');
  btn.disabled=true;
  try{
   if(reg){
@@ -822,6 +822,7 @@ async function authSubmit(){
    saveCustomSession(result);
    const u=result.user,rec=await dirFind(u.phone);
    if(!rec||!rec.uid||rec.uid!==u.uid)throw new Error('Профиль аккаунта не найден. Данные не изменены; попробуй ещё раз.');
+   if(f.name.trim().toLocaleLowerCase()!==String(rec.n||u.name||'').trim().toLocaleLowerCase())throw new Error('Имя не совпадает с именем аккаунта. Проверь написание.');
    const samePhone=state.profile.phone===u.phone;
    state.profile={phone:u.phone,name:rec.n||u.name||'Пользователь',bio:rec.b||'',avatar:samePhone?state.profile.avatar:'',xp:Number(rec.xp)||0,level:Number(rec.lv)||1,theme:rec.th||'cyber',role:isAdminPhone(u.phone)?'admin':'user'};
    state.account={phone:u.phone,email:u.email,uid:u.uid,dirId:dirKey(u.phone),synced:true};
@@ -836,6 +837,7 @@ async function authSubmit(){
   let rec=null;try{rec=await dirFind(phone);}catch(e){throw new Error('Не удалось загрузить профиль. Проверь интернет.');}
   if(rec&&rec.uid&&rec.uid!==user.uid)throw new Error('Этот номер уже привязан к другому аккаунту.');
   const samePhone=state.profile.phone===phone,nm=(rec&&rec.n)||(samePhone&&state.profile.name)||'Пользователь';
+  if(f.name.trim().toLocaleLowerCase()!==String(nm).trim().toLocaleLowerCase())throw new Error('Имя не совпадает с именем аккаунта. Проверь написание.');
   const data={uid:user.uid,n:nm,b:(rec&&rec.b)||(samePhone?state.profile.bio:'')||'',xp:Number(rec&&rec.xp)||(samePhone?state.profile.xp:0)||0,lv:Number(rec&&rec.lv)||(samePhone?state.profile.level:1)||1,th:(rec&&rec.th)||(samePhone?state.profile.theme:'cyber')||'cyber',pendingVerification:false,ts:Date.now()};
   try{
    const migrated=await authApi('/api/auth/migrate',{email:f.email,password:f.password,phone,name:nm},await user.getIdToken());
