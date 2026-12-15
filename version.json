@@ -1,12 +1,12 @@
 {
-  "version": 32,
-  "versionName": "1.14.5",
-  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/PigeonMail.apk?v=1.14.5",
+  "version": 33,
+  "versionName": "1.14.6",
+  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/PigeonMail.apk?v=1.14.6",
   "releaseNotes": [
-    "Исправлено применение и сохранение тем",
+    "Исправлено включение и сохранение тем",
     "Добавлена повторная загрузка SVG-иконок интерфейса",
-    "Улучшена нормализация номеров с кодом страны +7",
-    "Добавлен демонстрационный звонок и новые элементы управления",
+    "Исправлен поиск контактов с национальным номером и кодом +7",
+    "Обновлён экран звонка, добавлен демонстрационный режим",
     "Имя обязательно при входе и регистрации"
   ]
 }
