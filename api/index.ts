@@ -165,7 +165,9 @@ async function verifyRequestToken(req: Request) {
 function authReady(origin: string) {
   return (Bun.env.AUTH_SECRET || "").length >= 32 ? null :
     json({ error: "auth_not_configured" }, 503, origin);
-}\n\nBun.serve({
+}
+
+Bun.serve({
   port: Number(Bun.env.PORT || 3000),
   async fetch(req) {
     const url = new URL(req.url);
@@ -293,7 +295,8 @@ if (path === "/api/auth/register" && req.method === "POST") {
         uid: String(rows[0].uid), email: String(rows[0].email), phone: String(rows[0].phone),
         name: String(data.n || "Пользователь")
       } }, 200, origin);
-    }\n    if (path === "/api/sync" && req.method === "GET") {
+    }
+    if (path === "/api/sync" && req.method === "GET") {
       const claims = await verifyRequestToken(req);
       if (!claims) return json({ error: "unauthorized" }, 401, origin);
       const rows = await sql`SELECT type, id, data FROM cf_sync_items
