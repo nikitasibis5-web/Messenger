@@ -37,15 +37,14 @@ async function verifyFirebaseToken(request, env) {
   if (!token) throw new Error("Требуется вход в Pigeon Mail.");
   const parts = token.split(".");
   const now = Math.floor(Date.now() / 1000);
-  if (parts.length === 2 && env.AUTH_SECRET) {
-    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.AUTH_SECRET),
-      { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-    const valid = await crypto.subtle.verify("HMAC", key, decodeBase64Url(parts[1]), new TextEncoder().encode(parts[0]));
-    if (!valid) throw new Error("Подпись сессии недействительна.");
-    const claims = decodeJwtPart(parts[0]);
-    if (claims.iss !== "pigeon-mail" || !claims.sub || !claims.exp || claims.exp <= now)
-      throw new Error("Сессия входа истекла. Войди снова.");
-    return claims.sub;
+  if (parts.length === 2) {
+    const response = await fetch("https://cyberforce-shared-api-production.up.railway.app/api/auth/me", {
+      headers: { Authorization: "Bearer " + token, "Cache-Control": "no-store" }
+    });
+    if (!response.ok) throw new Error("Сессия Pigeon Mail недействительна. Войди снова.");
+    const payload = await response.json();
+    if (!payload?.user?.uid) throw new Error("Не удалось проверить аккаунт Pigeon Mail.");
+    return String(payload.user.uid);
   }
   if (parts.length !== 3) throw new Error("Недействительный токен входа.");
   const header = decodeJwtPart(parts[0]);
