@@ -10,9 +10,9 @@ let channelReady = false;
 async function ensureMessageChannel() {
   if (!isAndroid || channelReady) return;
   await LocalNotifications.createChannel({
-    id: 'cyberforce_messages',
+    id: 'pigeon_mail_messages',
     name: 'Сообщения',
-    description: 'Новые сообщения CyberForce',
+    description: 'Новые сообщения Pigeon Mail',
     importance: 5,
     visibility: 1
   });
@@ -40,7 +40,7 @@ async function showNotification(title, body) {
       id: Math.max(1, Date.now() % 2147483647),
       title: String(title || 'CyberForce'),
       body: String(body || 'Новое сообщение'),
-      channelId: isAndroid ? 'cyberforce_messages' : undefined,
+      channelId: isAndroid ? 'pigeon_mail_messages' : undefined,
       schedule: { at: new Date(Date.now() + 300) },
       extra: { app: 'CyberForce' }
     }]
