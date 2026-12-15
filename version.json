@@ -1,10 +1,10 @@
 {
-  "version": 25,
-  "versionName": "1.13.2",
-  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk?v=1.13.2",
+  "version": 26,
+  "versionName": "1.13.3",
+  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk?v=1.13.3",
   "releaseNotes": [
-    "Reverted the latest theme change to restore app startup",
-    "Preserved existing accounts, chats and messages",
-    "Improved cache refresh across browser and Android"
+    "Prevented Firebase startup delays from leaving the app on a black screen",
+    "Added a safe startup fallback if Firebase is slow or unavailable",
+    "Refreshed browser and Android app cache"
   ]
 }
