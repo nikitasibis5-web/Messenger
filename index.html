@@ -685,7 +685,7 @@ const prof=await kvGet('profile'),acc=await kvGet('account');
 if(prof&&prof.phone)Object.assign(state.profile,prof);
 if(cleanPhone(state.profile.phone)===ADMIN_PHONE){state.profile.role='creator';await kvSet('profile',state.profile);}
 if(acc&&acc.phone)state.account=acc;
-if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){const u=cfAuth&&cfAuth.currentUser,authPhone=cleanPhone(u&&(u.phoneNumber||u.displayName)||''),sessionOk=!!(u&&authPhone===cleanPhone(prof.phone)&&(!u.email||u.emailVerified));if(sessionOk){
+if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){const u=cfAuth&&cfAuth.currentUser,authPhone=cleanPhone(u&&(u.phoneNumber||u.displayName)||''),sessionOk=!!(u&&authPhone===cleanPhone(prof.phone));if(sessionOk){
  try{const rec=await dirFind(authPhone);if(!rec||!rec.uid||rec.uid===u.uid){await dirPut(authPhone,{uid:u.uid,n:(rec&&rec.n)||state.profile.name||'Пользователь',b:(rec&&rec.b)||state.profile.bio||'',xp:(rec&&rec.xp)||state.profile.xp||0,lv:(rec&&rec.lv)||state.profile.level||1,th:(rec&&rec.th)||state.profile.theme||'cyber',pendingVerification:false,ts:Date.now()});}}catch(e){console.warn('Directory sync postponed:',e);}
  await initApp();
 }else{document.getElementById('auth-screen').classList.add('active');authMsg(u&&u.email&&!u.emailVerified?'Подтверди почту по ссылке из письма, затем войди.':'Для доступа войди через электронную почту.','err');}}
@@ -716,9 +716,13 @@ try{
   if(existing)return authMsg('Этот номер уже привязан к аккаунту CyberForce. Войди в существующий аккаунт.','err');
   const credential=await cfAuth.createUserWithEmailAndPassword(f.email,f.password),user=credential.user;
   await user.updateProfile({displayName:f.phone});
-  await dirPut(f.phone,{uid:user.uid,n:f.name,b:'',xp:0,lv:1,th:'cyber',pendingVerification:true,ts:Date.now()});
-  await user.sendEmailVerification();await cfAuth.signOut();
-  authMsg('Аккаунт создан! Подтверди почту по ссылке из письма, затем войди. Номер телефона добавлен для поиска друзей.','ok');return;
+  await dirPut(f.phone,{uid:user.uid,n:f.name,b:'',xp:0,lv:1,th:'cyber',pendingVerification:false,ts:Date.now()});
+  await user.sendEmailVerification().catch(e=>console.warn('Email verification mail postponed:',e));
+  state.profile={phone:f.phone,name:f.name,bio:'',avatar:'',xp:0,level:1,theme:'cyber',role:f.phone===ADMIN_PHONE?'creator':'user'};
+  state.account={phone:f.phone,email:f.email,uid:user.uid,dirId:dirKey(f.phone),synced:true};
+  saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);
+  authMsg('Аккаунт создан! Ты уже вошёл в CyberForce. Письмо для подтверждения почты отправлено.','ok');
+  await initApp();toast('Добро пожаловать в CyberForce, '+f.name+'!','success');return;
  }
  authMsg('Входим через почту…');
  const credential=await cfAuth.signInWithEmailAndPassword(f.email,f.password),user=credential.user;
