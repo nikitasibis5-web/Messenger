@@ -226,7 +226,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   return !!p&&!p.closest('input,textarea,select,option,script,style,svg,[contenteditable="true"],.bubble,.emoji-only,.reaction-tag,.message-content');
  }
  function parseEmoji(node){
-  if(!window.twemoji||!allowedEmoji(node)||!/[\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/u.test(node.nodeValue||''))return;
+  if(!window.twemoji||!allowedEmoji(node)||!/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(node.nodeValue||''))return;
   try{
    const html=window.twemoji.parse(node.nodeValue,{folder:'svg',ext:'.svg',base:'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/'});
    if(html!==node.nodeValue){const t=document.createElement('template');t.innerHTML=html;node.replaceWith(t.content);}
@@ -300,4 +300,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/><path d="m10 8 5 3-5 3z"/></svg>';
   b.onclick=window.startDemoCall;anchor.after(b);
  }
+})();
+
+/* Reapply the selected theme after local profile restoration completes. */
+(() => {
+ const oldInit=window.initApp;
+ if(typeof oldInit!=='function')return;
+ window.initApp=async function(...args){
+  const result=await oldInit.apply(window,args);
+  const theme=state.profile&&state.profile.theme;
+  if(theme&&window.applyTheme)window.applyTheme(theme);
+  if(document.body&&theme)document.body.setAttribute('data-theme',theme);
+  return result;
+ };
 })();
