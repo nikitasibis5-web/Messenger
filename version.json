@@ -1,12 +1,11 @@
 {
-  "version": 22,
-  "versionName": "1.12.0",
-  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk?v=1.12.0",
+  "version": 23,
+  "versionName": "1.13.0",
+  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk?v=1.13.0",
   "releaseNotes": [
-    "Fixed CyberForce AI health check so it tests the real model without requiring sign-in",
-    "Improved AI chat startup while Firebase restores the signed-in user session",
-    "Android update detection now compares the actual installed app version",
-    "Added cache-busting to the APK download link",
-    "Added native app version reporting for Capacitor Android"
+    "Added authenticated cloud sync for profile, avatars, chats, messages and stories across browser and APK",
+    "Added animated emoji rendering, GIPHY GIF search and animated stickers",
+    "Removed the APK download entry from Android app settings",
+    "Improved local/cloud merge so existing device data is preserved"
   ]
 }
