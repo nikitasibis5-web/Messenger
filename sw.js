@@ -1,5 +1,5 @@
-const CACHE_NAME = "cyberforce-shell-v10";
-const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon.svg"];
+const CACHE_NAME = "cyberforce-shell-v11";
+const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon.svg", "./enhancements.js"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
