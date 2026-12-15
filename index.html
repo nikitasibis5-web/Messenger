@@ -699,15 +699,21 @@ if(prof&&prof.phone)Object.assign(state.profile,prof);
 if(isAdminPhone(state.profile.phone)){state.profile.role='admin';await kvSet('profile',state.profile);}
 if(acc&&acc.phone)state.account=acc;
 if(localStorage.getItem(LOGGED_OUT)!=='1'){
- const restored=await restoreCustomSession();
+ const restored=await Promise.race([
+  restoreCustomSession(),
+  new Promise(resolve=>setTimeout(()=>resolve(customSession&&customSession.user||null),4500))
+ ]);
  if(restored&&cleanPhone(restored.phone).length>=10){
-  const phone=cleanPhone(restored.phone),rec=await dirFind(phone).catch(()=>null);
-  if(rec&&rec.uid===restored.uid){
-   state.profile={phone,name:rec.n||restored.name||'Пользователь',bio:rec.b||'',avatar:state.profile.phone===phone?state.profile.avatar:'',xp:Number(rec.xp)||0,level:Number(rec.lv)||1,theme:rec.th||'cyber',role:isAdminPhone(phone)?'admin':'user'};
-   state.account={phone,email:restored.email,uid:restored.uid,dirId:dirKey(phone),synced:true};
+  const phone=cleanPhone(restored.phone);
+  let rec=null;
+  try{rec=await Promise.race([dirFind(phone),new Promise(resolve=>setTimeout(()=>resolve(null),3500))]);}catch(e){console.warn('Offline profile lookup skipped:',e);}
+  const localMatch=!!(acc&&cleanPhone(acc.phone)===phone&&acc.uid===restored.uid);
+  if((rec&&rec.uid===restored.uid)||(!rec&&localMatch)){
+   state.profile={phone,name:(rec&&rec.n)||restored.name||prof&&prof.name||'Пользователь',bio:(rec&&rec.b)||prof&&prof.bio||'',avatar:state.profile.phone===phone?state.profile.avatar:'',xp:Number(rec&&rec.xp)||Number(prof&&prof.xp)||0,level:Number(rec&&rec.lv)||Number(prof&&prof.level)||1,theme:(rec&&rec.th)||prof&&prof.theme||'cyber',role:isAdminPhone(phone)?'admin':'user'};
+   state.account={phone,email:restored.email||acc&&acc.email,uid:restored.uid,dirId:dirKey(phone),synced:!!rec};
    saveProfile();saveAccount();await initApp();return;
   }
-  clearCustomSession();
+  if(rec&&rec.uid&&rec.uid!==restored.uid)clearCustomSession();
  }
 }
 if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){const u=cfAuth&&cfAuth.currentUser,authPhone=cleanPhone(u&&(u.phoneNumber||u.displayName)||''),sessionOk=!!(u&&authPhone===cleanPhone(prof.phone));if(sessionOk){
