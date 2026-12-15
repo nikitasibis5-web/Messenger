@@ -1061,29 +1061,39 @@ const m={id:uid(),chatId:c.id,kind:'text',content:'',text,reply:state.replyTo,in
 state.msgCache[c.id].push(m);saveMsg(m);touchLast(c,m);c.draft='';saveChat(c);appendMessage(m);scrollBottom();input.value='';autoGrow();toggleSendButton();clearCompose();addXP(10);questProgress('msg10');playSound('send');haptic(8);dispatchMessage(c,m);if(state.invisibleMode)setTimeout(()=>deleteMsgLocal(c.id,m.id),10000);renderChats();}
 async function checkAIHealth(silent){
 const el=document.getElementById('ai-health-status');
-if(el)el.textContent='Проверяем настоящую модель ИИ…';
+if(el)el.textContent='Проверяем подключение к модели…';
 try{
-const user=cfAuth&&cfAuth.currentUser;if(!user)throw new Error('Сначала войди в CyberForce.');
-const token=await user.getIdToken();
 const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
 let response,data;
-try{response=await fetch('https://cyberforce-ai.nikitasib5.workers.dev/api/ai/status',{method:'GET',headers:{'Authorization':'Bearer '+token},cache:'no-store',signal:controller.signal});data=await response.json().catch(()=>({}));}finally{clearTimeout(timer);}
-if(!response.ok||!data.ok)throw new Error(data.details||data.error||'Модель не ответила.');
-const model=String(data.model||'').includes('llama-3.3-70b')?'Llama 3.3 70B':'резервная модель Llama 3.1 8B';
+try{response=await fetch('https://cyberforce-ai.nikitasib5.workers.dev/api/ai/status?check='+Date.now(),{method:'GET',cache:'no-store',signal:controller.signal});data=await response.json().catch(()=>({}));}finally{clearTimeout(timer);}
+if(!response.ok||!data.ok)throw new Error(data.details||data.error||('Сервер ответил '+response.status));
+const model=String(data.model||'').includes('llama-3.3-70b')?'Llama 3.3 70B':'резервная Llama 3.1 8B';
 if(el)el.textContent='Онлайн · '+model;
-if(!silent)toast('CyberForce AI проверен: модель отвечает.','success');
+if(!silent)toast('CyberForce AI действительно отвечает.','success');
 return true;
 }catch(e){
-if(el)el.textContent='Недоступен · '+String(e.message||'ошибка соединения').slice(0,90);
-if(!silent)toast('Проверка ИИ не прошла: '+String(e.message||'нет соединения'),'error');
+const message=e&&e.name==='AbortError'?'Тайм-аут: модель не ответила за 30 секунд.':String(e&&e.message||'нет соединения');
+if(el)el.textContent='Ошибка · '+message.slice(0,100);
+if(!silent)toast('Проверка ИИ: '+message,'error',6000);
 return false;
 }
+}
+window.checkAIHealth=checkAIHealth;
+async function waitForAIUser(){
+if(!cfAuth)return null;
+if(cfAuth.currentUser)return cfAuth.currentUser;
+return await new Promise(resolve=>{
+let finished=false,unsubscribe=()=>{};
+const finish=user=>{if(finished)return;finished=true;try{unsubscribe();}catch(e){}resolve(user||null);};
+try{unsubscribe=cfAuth.onAuthStateChanged(finish,()=>finish(null));}catch(e){finish(cfAuth.currentUser);}
+setTimeout(()=>finish(cfAuth.currentUser),6000);
+});
 }
 async function askAI(text){
 if(state.activeChat===AI_ID)showTyping();
 let answer='',failure='';
 try{
-const user=cfAuth&&cfAuth.currentUser;if(!user)throw new Error('Войди в CyberForce, чтобы пользоваться ИИ и его памятью.');
+const user=await waitForAIUser();if(!user)throw new Error('Войди в CyberForce, чтобы пользоваться ИИ и его памятью.');
 const history=(state.msgCache[AI_ID]||[]).filter(m=>m&&!m.isError&&typeof m.text==='string'&&m.text.trim()).slice(-14).map(m=>({role:m.out?'user':'assistant',content:m.text.slice(0,3500)}));
 if(history.length&&history[history.length-1].role==='user'&&history[history.length-1].content.trim()===String(text).trim())history.pop();
 const requestId='ai_'+uid();let data=null;
@@ -1436,7 +1446,7 @@ state.scheduled=p.scheduled||[];await dbBulk('scheduled',state.scheduled);
 applyTheme(state.profile.theme||'cyber');applySettings();await ensureSystemChats();
 renderChats();renderContacts();renderStories();updateQuestUI();updateSettingsAvatar();updateSchedPreview();updateStorageInfo();updateAcctStatus();toast('Данные восстановлены','success');}catch(err){toast('Файл повреждён или не подходит','error');}};
 r.readAsText(f);}
-function downloadApk(){const url='https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk';try{if(window.CyberForceNative&&typeof window.CyberForceNative.openExternal==='function'){window.CyberForceNative.openExternal(url).catch(()=>window.open(url,'_blank','noopener'));return;}const a=document.createElement('a');a.href=url;a.download='CyberForce.apk';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}catch(e){window.open(url,'_blank','noopener');}}
+function downloadApk(){const url='https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk?v=1.12.0';try{if(window.CyberForceNative&&typeof window.CyberForceNative.openExternal==='function'){window.CyberForceNative.openExternal(url).catch(()=>window.open(url,'_blank','noopener'));return;}const a=document.createElement('a');a.href=url;a.download='CyberForce.apk';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}catch(e){window.open(url,'_blank','noopener');}}
 function downloadApp(){const clone=document.documentElement.cloneNode(true);
 clone.querySelectorAll('.active,.closing').forEach(el=>el.classList.remove('active','closing'));
 clone.querySelectorAll('.ripple').forEach(el=>el.remove());
