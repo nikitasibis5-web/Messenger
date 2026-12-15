@@ -351,9 +351,10 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 .emoji-cell img.emoji{height:1.35em;width:1.35em}.emoji-only img.emoji,.sticker-msg img.emoji{height:1.7em;width:1.7em}
 .animated-sticker-wrap{width:min(190px,55vw);height:min(190px,55vw);display:grid;place-items:center}.animated-sticker{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
 .gif-search-wrap{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gif-search-wrap input{flex:1;min-width:140px;padding:10px 12px;border-radius:12px;background:var(--surface2);color:var(--text);border:1px solid var(--border)}.gif-search-wrap span{font-size:10px;color:var(--text2)}.gif-results{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.gif-result{height:100px;border-radius:10px;overflow:hidden;background:var(--surface2)}.gif-result img{width:100%;height:100%;object-fit:cover}.gif-results:not(:has(.gif-result)){display:block;padding:18px;text-align:center;color:var(--text2)}
-</style>
+#boot-screen{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(900px 500px at 15% -10%,rgba(108,92,231,.25),transparent 60%),radial-gradient(800px 500px at 110% 110%,rgba(0,210,255,.18),transparent 60%),var(--bg);color:var(--text);font-weight:600}#boot-screen[hidden]{display:none}#boot-screen .boot-spinner{width:30px;height:30px;border:3px solid var(--surface2);border-top-color:var(--primary2);border-radius:50%;animation:spin .8s linear infinite}#boot-screen small{color:var(--text2);font-weight:400}</style>
 </head>
 <body data-theme="cyber">
+<div id="boot-screen" role="status" aria-live="polite"><div class="boot-spinner"></div><div>Pigeon Mail запускается…</div><small>Подключаем аккаунт и загружаем чаты</small></div>
 <svg style="display:none" aria-hidden="true">
 <symbol id="i-back" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></symbol>
 <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
@@ -683,10 +684,11 @@ await dbBulk('messages',nm);if(nm.length)touchLast(c,nm[nm.length-1]);await dbPu
 if(p.stories)await dbBulk('stories',p.stories);if(p.scheduled)await dbBulk('scheduled',p.scheduled);
 localStorage.removeItem('cyberforce_v9');localStorage.removeItem('cyberforce_v8');}catch(e){}}
 
+function hideBootScreen(){const el=document.getElementById('boot-screen');if(el)el.hidden=true;}
 async function boot(){
 fillCountries();syncVV();
 if(cfAuth&&typeof cfAuth.authStateReady==='function'){try{await Promise.race([cfAuth.authStateReady(),new Promise(resolve=>setTimeout(resolve,2500))]);}catch(e){console.warn('Firebase auth state wait skipped:',e);}}
-try{await openDB();}catch(e){document.getElementById('auth-screen').classList.add('active');authMsg('IndexedDB недоступна в этом браузере','err');return;}
+try{await openDB();}catch(e){document.getElementById('auth-screen').classList.add('active');authMsg('IndexedDB недоступна в этом браузере','err');hideBootScreen();return;}
 await migrateOld();
 const set=await kvGet('settings'),q=await kvGet('quests'),bl=await kvGet('blocked'),ob=await kvGet('outbox');
 if(set)Object.assign(state.settings,set);if(q)state.quests=q;if(bl)state.blocked=bl;if(ob)state.outbox=ob;
@@ -713,6 +715,7 @@ if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){const u=cfAuth&&cfA
  await initApp();
 }else{document.getElementById('auth-screen').classList.add('active');authMsg(u&&u.email&&!u.emailVerified?'Подтверди почту по ссылке из письма, затем войди.':'Для доступа войди через электронную почту.','err');}}
 else document.getElementById('auth-screen').classList.add('active');}
+hideBootScreen();
 window.addEventListener('error',e=>{try{toast('Ошибка: '+(e.message||''),'error');}catch(_){}});
 
 function authMsg(m,cls){const el=document.getElementById('auth-status');el.className='auth-status'+(cls?' '+cls:'');el.innerText=m||'';}
@@ -885,7 +888,7 @@ async function wipeStores(){for(const s of ['chats','messages','stories','schedu
 async function logout(){const ok=await confirmDlg('Выйти?','Данные останутся на устройстве. Для входа потребуется пароль аккаунта.','Выйти',true);if(!ok)return;localStorage.setItem(LOGGED_OUT,'1');clearCustomSession();if(cfAuth)await cfAuth.signOut().catch(()=>{});location.reload();}
 
 let schedInterval=null,reconnectInterval=null,newsPollInterval=null,messagePollInterval=null,messageSyncBusy=false,cloudSyncInterval=null,cloudSyncBusy=false;
-async function initApp(){document.getElementById('auth-screen').classList.remove('active');document.getElementById('app-screen').classList.add('active');
+async function initApp(){hideBootScreen();document.getElementById('auth-screen').classList.remove('active');document.getElementById('app-screen').classList.add('active');
 await ensureSystemChats();await syncCloudState();await loadNews(true);applyTheme(state.profile.theme||'cyber');applySettings();
 updateQuestUI();renderStories();renderChats();renderContacts();updateSettingsAvatar();updateSchedPreview();updateStorageInfo();updateAcctStatus();initRecButton();fillCountries();
 connectPeer();syncInbox();if(!messagePollInterval)messagePollInterval=setInterval(()=>{syncInbox();flushOutbox();},4000);if(!cloudSyncInterval)cloudSyncInterval=setInterval(syncCloudState,10000);addXP(0);setTimeout(moveInk,60);setTimeout(moveInk,400);
@@ -1656,6 +1659,7 @@ function startCyberForceBoot(){
   console.error('Pigeon Mail startup failed:',e);
   const screen=document.getElementById('auth-screen');
   if(screen)screen.classList.add('active');
+  hideBootScreen();
   try{authMsg('Не удалось запустить приложение. Проверь интернет и обнови страницу.','err');}catch(_){}
  });
 }
@@ -1665,6 +1669,7 @@ const cfPersistence=Promise.race([firebaseReady,new Promise(resolve=>setTimeout(
 Promise.race([cfPersistence,new Promise(resolve=>setTimeout(resolve,4000))])
  .finally(startCyberForceBoot);
 setTimeout(startCyberForceBoot,5000);
+setTimeout(()=>{const splash=document.getElementById('boot-screen');if(splash&&!splash.hidden){const auth=document.getElementById('auth-screen');if(auth)auth.classList.add('active');hideBootScreen();try{authMsg('Запуск занял слишком много времени. Проверь интернет и нажми «Обновить страницу».','err');}catch(_){}}},25000);
 if("serviceWorker" in navigator && location.protocol === "https:" && !(window.CyberForceNative&&window.CyberForceNative.isNative)){
   let hadController=!!navigator.serviceWorker.controller,swReloaded=false;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadController&&!swReloaded){swReloaded=true;location.reload();}hadController=true;});
