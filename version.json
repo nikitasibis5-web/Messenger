@@ -1,10 +1,10 @@
 {
-  "version": 17,
-  "versionName": "1.7.0",
+  "version": 18,
+  "versionName": "1.8.0",
   "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk",
   "releaseNotes": [
-    "Добавлена отдельная кнопка CyberForce AI в настройках",
-    "Обновлён раздел ИИ-помощника",
-    "Подготовка собственного ядра CyberForce AI"
+    "Личные сообщения сохраняются на сервере и доходят после возвращения получателя в сеть",
+    "Эмодзи отображаются в виде SVG",
+    "Обновления сайта и APK разделены"
   ]
 }
