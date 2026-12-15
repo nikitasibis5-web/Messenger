@@ -1,10 +1,10 @@
 {
-  "version": 26,
-  "versionName": "1.13.3",
-  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/CyberForce.apk?v=1.13.3",
+  "version": 27,
+  "versionName": "1.14.0",
+  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/PigeonMail.apk?v=1.14.0",
   "releaseNotes": [
-    "Prevented Firebase startup delays from leaving the app on a black screen",
-    "Added a safe startup fallback if Firebase is slow or unavailable",
-    "Refreshed browser and Android app cache"
+    "Переименование в Pigeon Mail и новая иконка с голубем и письмом",
+    "Сохранены прежний идентификатор Android-приложения и подключение к существующему серверу",
+    "Обновлены экран входа, название приложения и PWA-оформление"
   ]
 }
