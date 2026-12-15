@@ -930,7 +930,7 @@ conn.on('data',d=>{if(done||!d||d.type!=='hello')return;done=true;clearTimeout(t
 conn.on('error',()=>{if(done)return;done=true;clearTimeout(to);res(null);});});}
 async function verifyNumber(phone){
 let netOk=true;
-try{const rec=await dirFind(phone);if(rec&&!rec.pendingVerification)return{ok:true,name:rec.n||('Пользователь +'+phone),source:'dir',uid:rec.uid||''};}catch(e){netOk=false;}
+try{const rec=await dirFind(phone);if(rec&&!rec.pendingVerification)return{ok:true,name:rec.n||('Пользователь +'+phone),source:'dir',uid:rec.uid||'',needsSync:!rec.uid};}catch(e){netOk=false;}
 const live=await probePeer(phone);
 if(live)return{ok:true,name:live.name,source:'p2p'};
 if(!netOk)return{ok:false,reason:'Не удалось связаться с сервером аккаунтов. Проверь интернет и попробуй снова.'};
@@ -974,7 +974,7 @@ else{state.chats[v.phone].name=v.name;if(v.uid)state.chats[v.phone].peerUid=v.ui
 saveChat(state.chats[v.phone]);renderChats();renderContacts();questProgress('search1');
 document.getElementById(p+'-result').innerHTML='';document.getElementById(p+'-phone').value='';state.verified[p]=null;
 if(p==='m')closeModal('modal-new-chat');
-switchTab(0);openChat(v.phone);connectToPeer(v.phone);toast('Контакт добавлен','success');}
+switchTab(0);openChat(v.phone);connectToPeer(v.phone);toast(v.uid?'Контакт добавлен':'Контакт добавлен. Попроси друга войти в актуальную версию CyberForce для синхронизации сообщений.','success',5000);}
 
 let chatCloseTimer=null,callConnectTimer=null;
 async function openChat(id){const c=state.chats[id];if(!c)return;saveDraft();clearTimeout(chatCloseTimer);const w=document.getElementById('chat-window');w.classList.remove('closing');state.activeChat=id;c.unread=0;saveChat(c);renderChats();exitSelectMode();closeMsgSearch();syncVV();w.classList.add('active');
