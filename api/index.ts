@@ -228,7 +228,7 @@ Bun.serve({
       let body: any;
       try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
       const post = body?.post;
-      const authorPhone = String(body?.authorPhone || "").replace(/\\D/g, "").slice(0, 15);
+      const authorPhone = String(body?.authorPhone || "").replace(/\D/g, "").slice(0, 15);
       if (!ADMIN_PHONES.has(authorPhone) || !(await accountOwnedBy(claims.sub, authorPhone))) return json({ error: "forbidden" }, 403, origin);
       if (!post || typeof post.id !== "string" || typeof post.text !== "string") return json({ error: "invalid_post" }, 400, origin);
       const raw = JSON.stringify(post);
