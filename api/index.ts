@@ -46,14 +46,14 @@ await sql`CREATE INDEX IF NOT EXISTS cf_messages_inbox_idx ON cf_messages (recip
 await sql`
   CREATE TABLE IF NOT EXISTS cf_sync_items (
     uid TEXT NOT NULL,
-    type TEXT NOT NULL,
-    id TEXT NOT NULL,
+    item_type TEXT NOT NULL,
+    item_id TEXT NOT NULL,
     data JSONB NOT NULL,
-    updated_at BIGINT NOT NULL DEFAULT 0,
-    PRIMARY KEY (uid, type, id)
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (uid, item_type, item_id)
   )
 `;
-await sql`CREATE INDEX IF NOT EXISTS cf_sync_items_uid_idx ON cf_sync_items (uid, updated_at)`;
+await sql`CREATE INDEX IF NOT EXISTS cf_sync_items_updated_idx ON cf_sync_items (uid, updated_at)`;
 await sql`
   CREATE TABLE IF NOT EXISTS cf_auth_users (
     uid TEXT PRIMARY KEY,
@@ -302,9 +302,9 @@ if (path === "/api/auth/register" && req.method === "POST") {
     if (path === "/api/sync" && req.method === "GET") {
       const claims = await verifyRequestToken(req);
       if (!claims) return json({ error: "unauthorized" }, 401, origin);
-      const rows = await sql`SELECT type, id, data FROM cf_sync_items
+      const rows = await sql`SELECT item_type, item_id, data FROM cf_sync_items
         WHERE uid = ${claims.sub} ORDER BY updated_at ASC LIMIT 5000`;
-      return json({ items: rows.map((row: any) => ({ type: row.type, id: row.id, data: row.data })) }, 200, origin);
+      return json({ items: rows.map((row: any) => ({ type: row.item_type, id: row.item_id, data: row.data })) }, 200, origin);
     }
     if (path === "/api/sync" && req.method === "POST") {
       const claims = await verifyRequestToken(req);
@@ -329,9 +329,9 @@ if (path === "/api/auth/register" && req.method === "POST") {
       for (const item of body.items) {
         const updatedAt = Number(item.data._cfUpdatedAt || item.data.updatedAt ||
           item.data.lastTs || item.data.ts) || Date.now();
-        await sql`INSERT INTO cf_sync_items (uid, type, id, data, updated_at)
-          VALUES (${claims.sub}, ${item.type}, ${item.id}, ${sql.json(item.data)}, ${updatedAt})
-          ON CONFLICT (uid, type, id) DO UPDATE
+        await sql`INSERT INTO cf_sync_items (uid, item_type, item_id, data, updated_at)
+          VALUES (${claims.sub}, ${item.type}, ${item.id}, ${sql.json(item.data)}, to_timestamp(${updatedAt} / 1000.0))
+          ON CONFLICT (uid, item_type, item_id) DO UPDATE
           SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at
           WHERE cf_sync_items.updated_at <= EXCLUDED.updated_at`;
       }
