@@ -683,10 +683,11 @@ await dbBulk('messages',nm);if(nm.length)touchLast(c,nm[nm.length-1]);await dbPu
 if(p.stories)await dbBulk('stories',p.stories);if(p.scheduled)await dbBulk('scheduled',p.scheduled);
 localStorage.removeItem('cyberforce_v9');localStorage.removeItem('cyberforce_v8');}catch(e){}}
 
+function hideBootScreen(){const el=document.getElementById('boot-screen');if(el)el.hidden=true;}
 async function boot(){
 fillCountries();syncVV();
 if(cfAuth&&typeof cfAuth.authStateReady==='function'){try{await Promise.race([cfAuth.authStateReady(),new Promise(resolve=>setTimeout(resolve,2500))]);}catch(e){console.warn('Firebase auth state wait skipped:',e);}}
-try{await openDB();}catch(e){document.getElementById('auth-screen').classList.add('active');authMsg('IndexedDB недоступна в этом браузере','err');return;}
+try{await openDB();}catch(e){document.getElementById('auth-screen').classList.add('active');authMsg('IndexedDB недоступна в этом браузере','err');hideBootScreen();return;}
 await migrateOld();
 const set=await kvGet('settings'),q=await kvGet('quests'),bl=await kvGet('blocked'),ob=await kvGet('outbox');
 if(set)Object.assign(state.settings,set);if(q)state.quests=q;if(bl)state.blocked=bl;if(ob)state.outbox=ob;
@@ -713,6 +714,7 @@ if(prof&&prof.phone&&localStorage.getItem(LOGGED_OUT)!=='1'){const u=cfAuth&&cfA
  await initApp();
 }else{document.getElementById('auth-screen').classList.add('active');authMsg(u&&u.email&&!u.emailVerified?'Подтверди почту по ссылке из письма, затем войди.':'Для доступа войди через электронную почту.','err');}}
 else document.getElementById('auth-screen').classList.add('active');}
+hideBootScreen();
 window.addEventListener('error',e=>{try{toast('Ошибка: '+(e.message||''),'error');}catch(_){}});
 
 function authMsg(m,cls){const el=document.getElementById('auth-status');el.className='auth-status'+(cls?' '+cls:'');el.innerText=m||'';}
@@ -1656,6 +1658,7 @@ function startCyberForceBoot(){
   console.error('Pigeon Mail startup failed:',e);
   const screen=document.getElementById('auth-screen');
   if(screen)screen.classList.add('active');
+  hideBootScreen();
   try{authMsg('Не удалось запустить приложение. Проверь интернет и обнови страницу.','err');}catch(_){}
  });
 }
