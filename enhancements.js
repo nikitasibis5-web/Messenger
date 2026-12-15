@@ -314,3 +314,74 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   return result;
  };
 })();
+
+
+/* Pigeon Mail 1.14.7: visible Reverse Flash hand and refined call UI. */
+(() => {
+ 'use strict';
+ const style=document.createElement('style');
+ style.textContent=`
+ /* Reverse Flash: the hand is deliberately visible and jitters independently of OS motion preferences. */
+ html[data-theme="reverse-flash"] #pigeon-speedster-fx .hand{
+  display:block!important;visibility:visible!important;opacity:1!important;
+  width:min(43vw,238px)!important;right:4%!important;bottom:10%!important;
+  transform-origin:72% 78%!important;
+  filter:drop-shadow(0 0 7px #ff173d) drop-shadow(0 0 20px #ff173d)!important;
+  animation:pm-reverse-hand-vibrate .042s steps(2,end) infinite!important;
+  will-change:transform;
+ }
+ html[data-theme="flash"] #pigeon-speedster-fx .hand{display:none!important}
+ @keyframes pm-reverse-hand-vibrate{
+  0%{transform:translate3d(0,0,0) rotate(-1.6deg)}
+  12%{transform:translate3d(2px,-2px,0) rotate(1.7deg)}
+  25%{transform:translate3d(-2px,1px,0) rotate(-2deg)}
+  38%{transform:translate3d(1px,2px,0) rotate(1.4deg)}
+  50%{transform:translate3d(-1px,-2px,0) rotate(-1.8deg)}
+  63%{transform:translate3d(2px,1px,0) rotate(2deg)}
+  76%{transform:translate3d(-2px,2px,0) rotate(-1.2deg)}
+  88%{transform:translate3d(1px,-1px,0) rotate(1.8deg)}
+  100%{transform:translate3d(0,0,0) rotate(-1.6deg)}
+ }
+ @media(prefers-reduced-motion:reduce){
+  html[data-theme="reverse-flash"] #pigeon-speedster-fx .hand{animation:pm-reverse-hand-vibrate .042s steps(2,end) infinite!important}
+ }
+ /* A more cinematic incoming/outgoing call screen. */
+ #call-screen{isolation:isolate;overflow:hidden}
+ #call-screen::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 34%,rgba(124,105,255,.2),transparent 42%),radial-gradient(ellipse at 50% 90%,rgba(0,210,255,.1),transparent 45%)}
+ #call-screen .call-overlay{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;text-align:center;width:min(88vw,370px);min-width:0;margin:0 0 122px;padding:34px 26px 26px;background:linear-gradient(155deg,rgba(32,39,65,.82),rgba(12,16,29,.84));border:1px solid rgba(255,255,255,.16);box-shadow:0 28px 90px #0009,inset 0 1px #ffffff18}
+ #call-screen .call-avatar{position:relative;display:grid;place-items:center;width:120px;height:120px;border-radius:50%;font-size:38px;font-weight:800;letter-spacing:-.04em;background:linear-gradient(145deg,#8b7bff,#3c8cdb);border:3px solid #ffffff50;box-shadow:0 0 0 9px #8b7bff16,0 0 0 18px #8b7bff0c,0 0 55px #7564ff80;margin-bottom:24px;animation:pm-call-avatar-glow 2.8s ease-in-out infinite}
+ #call-screen .call-avatar::after{content:"";position:absolute;inset:-12px;border:1px solid #a99eff70;border-radius:50%;animation:pm-call-ring 2.6s ease-out infinite}
+ #call-screen #call-name{font-size:clamp(22px,6vw,29px)!important;line-height:1.15;letter-spacing:-.035em;margin-bottom:10px!important}
+ #call-screen #call-status{max-width:260px;line-height:1.5;color:#c7cbe0!important;font-size:13px!important}
+ .pm-call-visualizer{height:30px;display:flex;align-items:center;justify-content:center;gap:4px;margin-top:18px;opacity:.9}
+ .pm-call-visualizer span{width:3px;height:7px;border-radius:5px;background:linear-gradient(#b3aaff,#5ad8ff);animation:pm-call-wave .72s ease-in-out infinite alternate}
+ .pm-call-visualizer span:nth-child(2){animation-delay:.12s}.pm-call-visualizer span:nth-child(3){animation-delay:.24s}.pm-call-visualizer span:nth-child(4){animation-delay:.36s}.pm-call-visualizer span:nth-child(5){animation-delay:.48s}.pm-call-visualizer span:nth-child(6){animation-delay:.36s}.pm-call-visualizer span:nth-child(7){animation-delay:.24s}
+ .pm-call-controls{z-index:7;gap:12px;padding:15px 12px;border-radius:28px;background:rgba(13,18,33,.88);border:1px solid #ffffff24;box-shadow:0 18px 55px #0008}
+ .pm-call-control{width:58px;height:60px;border-radius:19px;background:linear-gradient(155deg,#ffffff20,#ffffff0b);border:1px solid #ffffff20;transition:transform .18s ease,background .18s ease,box-shadow .18s ease}
+ .pm-call-control:active{transform:scale(.92)}
+ .pm-call-control.active{background:linear-gradient(145deg,#7666f4,#5144b8);box-shadow:0 5px 22px #7666f455}
+ .pm-call-control.end{width:66px;height:66px;background:linear-gradient(145deg,#ff6477,#df2447);box-shadow:0 7px 25px #ed315755}
+ @keyframes pm-call-wave{from{height:5px;opacity:.5}to{height:26px;opacity:1}}
+ @keyframes pm-call-avatar-glow{0%,100%{box-shadow:0 0 0 9px #8b7bff16,0 0 0 18px #8b7bff0c,0 0 38px #7564ff60}50%{box-shadow:0 0 0 12px #8b7bff20,0 0 0 24px #8b7bff10,0 0 62px #7564ff99}}
+ @keyframes pm-call-ring{0%{transform:scale(.94);opacity:.7}100%{transform:scale(1.22);opacity:0}}
+ @media(max-width:380px){#call-screen .call-overlay{padding:26px 18px 20px;margin-bottom:112px}#call-screen .call-avatar{width:100px;height:100px;margin-bottom:20px}.pm-call-controls{gap:7px}.pm-call-control{width:50px;height:54px}.pm-call-control.end{width:58px;height:58px}}
+ `;
+ document.head.appendChild(style);
+ function visualizer(){
+  const overlay=document.querySelector('#call-screen .call-overlay'),status=document.getElementById('call-status');
+  if(!overlay||!status||overlay.querySelector('.pm-call-visualizer'))return;
+  const bars=document.createElement('div');bars.className='pm-call-visualizer';bars.setAttribute('aria-hidden','true');
+  bars.innerHTML='<span></span><span></span><span></span><span></span><span></span><span></span><span></span>';
+  status.after(bars);
+ }
+ const oldShow=window.showCallScreen;
+ if(typeof oldShow==='function')window.showCallScreen=function(...args){const result=oldShow.apply(this,args);visualizer();return result;};
+ const oldDemo=window.startDemoCall;
+ if(typeof oldDemo==='function')window.startDemoCall=function(...args){const result=oldDemo.apply(this,args);visualizer();return result;};
+ document.addEventListener('click',ev=>{
+  const theme=ev.target.closest('.theme-opt,.cf-theme-opt');
+  if(theme&&theme.dataset.theme==='reverse-flash'){
+   requestAnimationFrame(()=>{const fx=document.getElementById('pigeon-speedster-fx');if(fx){fx.style.display='block';const hand=fx.querySelector('.hand');if(hand){hand.style.display='block';hand.style.animation='pm-reverse-hand-vibrate .042s steps(2,end) infinite';}}});
+  }
+ },true);
+})();
