@@ -1,8 +1,8 @@
 {
-  "name": "cyberforce-messenger",
-  "version": "1.13.3",
+  "name": "pigeon-mail",
+  "version": "1.14.0",
   "private": true,
-  "description": "CyberForce Messenger Android wrapper",
+  "description": "Pigeon Mail Android application",
   "scripts": {
     "build:web": "mkdir -p www && cp index.html manifest.json sw.js icon.svg enhancements.js version.json www/ && esbuild native-bridge.js --bundle --platform=browser --format=iife --outfile=www/native-bridge.js && node scripts/prepare-native-web.js",
     "android:sync": "npm run build:web && cap sync android"

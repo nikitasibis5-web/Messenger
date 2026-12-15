@@ -1,0 +1,28 @@
+name: Validate Pigeon Mail API
+
+on:
+  push:
+    branches: [main, "refactor/**"]
+    paths:
+      - "api/**"
+      - ".github/workflows/validate-api.yml"
+  pull_request:
+    paths:
+      - "api/**"
+      - ".github/workflows/validate-api.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Install API dependencies
+        run: bun install --cwd api
+      - name: Compile API
+        run: bun build api/index.ts --target=bun --outdir=/tmp/pigeon-mail-api-check

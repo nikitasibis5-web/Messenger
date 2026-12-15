@@ -1,0 +1,46 @@
+name: Validate Pigeon Mail client
+
+on:
+  push:
+    branches: [main, "refactor/**"]
+    paths:
+      - "index.html"
+      - "enhancements.js"
+      - "native-bridge.js"
+      - "scripts/**"
+      - "package.json"
+      - "manifest.json"
+      - "sw.js"
+      - ".github/workflows/validate-client.yml"
+  pull_request:
+    paths:
+      - "index.html"
+      - "enhancements.js"
+      - "native-bridge.js"
+      - "scripts/**"
+      - "package.json"
+      - "manifest.json"
+      - "sw.js"
+      - ".github/workflows/validate-client.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Validate inline application JavaScript
+        run: node scripts/check-inline-js.mjs
+      - name: Validate JavaScript
+        run: node --check enhancements.js && node --check native-bridge.js && node --check scripts/patch-android-manifest.js
+      - name: Build web package
+        run: npm run build:web
