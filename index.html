@@ -687,7 +687,7 @@ localStorage.removeItem('cyberforce_v9');localStorage.removeItem('cyberforce_v8'
 
 async function boot(){
 fillCountries();syncVV();
-if(cfAuth&&typeof cfAuth.authStateReady==='function'){try{await cfAuth.authStateReady();}catch(e){}}
+if(cfAuth&&typeof cfAuth.authStateReady==='function'){try{await Promise.race([cfAuth.authStateReady(),new Promise(resolve=>setTimeout(resolve,2500))]);}catch(e){console.warn('Firebase auth state wait skipped:',e);}}
 try{await openDB();}catch(e){document.getElementById('auth-screen').classList.add('active');authMsg('IndexedDB недоступна в этом браузере','err');return;}
 await migrateOld();
 const set=await kvGet('settings'),q=await kvGet('quests'),bl=await kvGet('blocked'),ob=await kvGet('outbox');
@@ -1526,9 +1526,22 @@ document.getElementById('cm-input').addEventListener('input',function(){this.sty
 
 
 // Keep Firebase authentication in LOCAL storage so a reload does not ask users to register again.
-Promise.resolve(cfAuth&&window.firebase?cfAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL):null)
+let cfBootStarted=false;
+function startCyberForceBoot(){
+ if(cfBootStarted)return;
+ cfBootStarted=true;
+ boot().catch(e=>{
+  console.error('CyberForce startup failed:',e);
+  const screen=document.getElementById('auth-screen');
+  if(screen)screen.classList.add('active');
+  try{authMsg('Не удалось запустить приложение. Проверь интернет и обнови страницу.','err');}catch(_){}
+ });
+}
+const cfPersistence=Promise.resolve().then(()=>cfAuth&&window.firebase?cfAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL):null);
+Promise.race([cfPersistence,new Promise(resolve=>setTimeout(resolve,2500))])
  .catch(e=>console.warn('Firebase local persistence unavailable:',e))
- .finally(()=>boot());
+ .finally(startCyberForceBoot);
+setTimeout(startCyberForceBoot,4000);
 if("serviceWorker" in navigator && location.protocol === "https:" && !(window.CyberForceNative&&window.CyberForceNative.isNative)){
   let hadController=!!navigator.serviceWorker.controller,swReloaded=false;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadController&&!swReloaded){swReloaded=true;location.reload();}hadController=true;});
