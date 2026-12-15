@@ -1,3 +1,4 @@
+// CyberForce 1.13.0 build trigger
 const fs = require('node:fs');
 const manifest = 'android/app/src/main/AndroidManifest.xml';
 let xml = fs.readFileSync(manifest, 'utf8');
