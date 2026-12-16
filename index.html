@@ -1749,7 +1749,7 @@ async function checkAdminAccess(){
   status.innerText=error&&error.status===403?'Номер не подтверждён сервером':'Не удалось проверить права · '+(error.message||'ошибка');
  }
 }
-function updateSettingsAvatar(){const el=document.getElementById('settings-avatar');if(state.profile.avatar)el.innerHTML='<img src="'+state.profile.avatar+'">';else el.innerText=(state.profile.name||'?').charAt(0).toUpperCase();}
+function updateSettingsAvatar(){const adminRow=document.getElementById('admin-settings-row');if(adminRow)adminRow.style.display=cleanPhone(state.profile.phone)===ADMIN_PHONE?'flex':'none';const el=document.getElementById('settings-avatar');if(state.profile.avatar)el.innerHTML='<img src="'+state.profile.avatar+'">';else el.innerText=(state.profile.name||'?').charAt(0).toUpperCase();}
 function renderStories(){const bar=document.getElementById('stories-bar');if(!bar)return;bar.innerHTML='<div class="story-circle add" onclick="openModal(\'modal-story-type\')"><div class="story-circle-inner">+</div></div>';
 const now=Date.now();state.stories=(state.stories||[]).filter(s=>now-s.ts<86400000);
 state.stories.forEach((s,i)=>{if(!s.items)s.items=[{type:'image',src:s.src}];const f=s.items[0],d=document.createElement('div');d.className='story-circle';d.onclick=()=>openStory(i);
