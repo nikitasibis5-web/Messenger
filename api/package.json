@@ -5,6 +5,7 @@
     "start": "bun run index.ts"
   },
   "dependencies": {
-    "postgres": "3.4.5"
+    "postgres": "3.4.5",
+    "livekit-server-sdk": "2.20.2"
   }
 }
