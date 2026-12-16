@@ -698,8 +698,8 @@ localStorage.removeItem('cyberforce_v9');localStorage.removeItem('cyberforce_v8'
 
 let cloudStartupPending=false,cloudStartupRetryBusy=false;
 function hideBootScreen(){if(cloudStartupPending)return;const el=document.getElementById('boot-screen');if(el)el.hidden=true;}
-function showContactsBootWait(){const el=document.getElementById('boot-screen');if(!el)return;el.hidden=false;const lines=el.querySelectorAll('div,small');if(lines[1])lines[1].textContent='Загружаем контакты и переписки…';if(lines[2])lines[2].textContent='Экран останется открытым, пока устройства не синхронизируются.';let b=document.getElementById('boot-sync-retry');if(!b){b=document.createElement('button');b.id='boot-sync-retry';b.type='button';b.textContent='Повторить сейчас';b.style.cssText='margin-top:12px;padding:12px 18px;border:1px solid var(--border);border-radius:12px;background:var(--primary);color:#fff;font-weight:700;cursor:pointer';b.onclick=retryStartupCloudSync;el.appendChild(b);}}
-async function retryStartupCloudSync(){if(cloudStartupRetryBusy)return;cloudStartupRetryBusy=true;const b=document.getElementById('boot-sync-retry');if(b){b.disabled=true;b.textContent='Проверяем…';}try{const ok=await syncCloudState();if(ok){contactsSig='';chatSig='';renderChats();renderContacts();renderStories();cloudStartupPending=false;if(cloudSyncInterval){clearInterval(cloudSyncInterval);cloudSyncInterval=null;}if(b)b.remove();hideBootScreen();}else if(b){b.disabled=false;b.textContent='Повторить сейчас';}}finally{cloudStartupRetryBusy=false;}}
+function showContactsBootWait(){const el=document.getElementById('boot-screen');if(!el)return;el.hidden=false;const lines=el.querySelectorAll('div,small');if(lines[1])lines[1].textContent='Загружаем ваши чаты и контакты…';if(lines[2])lines[2].textContent='Подключаем облако и получаем новые сообщения. Экран не закроется раньше времени.';let b=document.getElementById('boot-sync-retry');if(!b){b=document.createElement('button');b.id='boot-sync-retry';b.type='button';b.textContent='Повторить сейчас';b.style.cssText='margin-top:12px;padding:12px 18px;border:1px solid var(--border);border-radius:12px;background:var(--primary);color:#fff;font-weight:700;cursor:pointer';b.onclick=retryStartupCloudSync;el.appendChild(b);}}
+async function retryStartupCloudSync(){if(cloudStartupRetryBusy)return;cloudStartupRetryBusy=true;const b=document.getElementById('boot-sync-retry');if(b){b.disabled=true;b.textContent='Проверяем…';}try{const cloudOk=await syncCloudState(),inboxOk=await syncInbox();if(cloudOk&&inboxOk){chatSig='';contactsSig='';renderChats(true);renderContacts(true);renderStories();cloudStartupPending=false;if(b)b.remove();hideBootScreen();}else if(b){b.disabled=false;b.textContent='Повторить сейчас';}}finally{cloudStartupRetryBusy=false;}}
 async function boot(){
 fillCountries();syncVV();
 if(cfAuth&&typeof cfAuth.authStateReady==='function'){try{await Promise.race([cfAuth.authStateReady(),new Promise(resolve=>setTimeout(resolve,2500))]);}catch(e){console.warn('Firebase auth state wait skipped:',e);}}
@@ -1018,14 +1018,23 @@ async function wipeStores(){for(const s of ['chats','messages','stories','schedu
 async function logout(){const ok=await confirmDlg('Выйти?','Данные останутся на устройстве. Для входа потребуется пароль аккаунта.','Выйти',true);if(!ok)return;localStorage.setItem(LOGGED_OUT,'1');clearCustomSession();if(cfAuth)await cfAuth.signOut().catch(()=>{});location.reload();}
 
 let schedInterval=null,reconnectInterval=null,newsPollInterval=null,messagePollInterval=null,messageSyncBusy=false,cloudSyncInterval=null,cloudSyncBusy=false,cloudSyncDebounce=null;
-async function initApp(){cloudStartupPending=false;document.getElementById('auth-screen').classList.remove('active');document.getElementById('app-screen').classList.add('active');
-await ensureSystemChats();const cloudReady=await syncCloudState();await loadNews(true);applyTheme(state.profile.theme||'cyber');applySettings();
-updateQuestUI();renderStories();renderChats();renderContacts();updateSettingsAvatar();updateSchedPreview();updateStorageInfo();updateAcctStatus();initRecButton();fillCountries();
-connectPeer();syncInbox();if(!messagePollInterval)messagePollInterval=setInterval(()=>{syncInbox();flushOutbox();},2500);if(!cloudSyncInterval)cloudSyncInterval=setInterval(async()=>{const ready=await syncCloudState();if(ready&&cloudStartupPending){contactsSig='';chatSig='';renderChats();renderContacts();renderStories();cloudStartupPending=false;const retry=document.getElementById('boot-sync-retry');if(retry)retry.remove();hideBootScreen();}},3000);addXP(0);setTimeout(moveInk,60);setTimeout(moveInk,400);
+async function initApp(){
+cloudStartupPending=true;showContactsBootWait();
+document.getElementById('auth-screen').classList.remove('active');document.getElementById('app-screen').classList.add('active');
+await ensureSystemChats();
+const cloudReady=await syncCloudState(),inboxReady=await syncInbox();
+await loadNews(true);applyTheme(state.profile.theme||'cyber');applySettings();
+updateQuestUI();renderStories();renderChats(true);renderContacts(true);updateSettingsAvatar();updateSchedPreview();updateStorageInfo();updateAcctStatus();initRecButton();fillCountries();
+connectPeer();if(!messagePollInterval)messagePollInterval=setInterval(()=>{syncInbox();flushOutbox();},2500);
+if(!cloudSyncInterval)cloudSyncInterval=setInterval(async()=>{if(cloudStartupPending){const cloudOk=await syncCloudState(),inboxOk=await syncInbox();if(cloudOk&&inboxOk){chatSig='';contactsSig='';renderChats(true);renderContacts(true);renderStories();cloudStartupPending=false;const retry=document.getElementById('boot-sync-retry');if(retry)retry.remove();hideBootScreen();}}else{await syncCloudState();}},3000);
+addXP(0);setTimeout(moveInk,60);setTimeout(moveInk,400);
 if(state.account)syncAccount(false);
 if(!schedInterval)schedInterval=setInterval(sendScheduledDue,5000);if(!newsPollInterval)newsPollInterval=setInterval(()=>loadNews(true),15000);
 if(!reconnectInterval)reconnectInterval=setInterval(()=>{if(state.peer&&state.peer.disconnected&&!state.peer.destroyed){try{state.peer.reconnect();}catch(e){}}},8000);
-sendScheduledDue();if(state.account&&getAuthUser()&&!cloudReady){cloudStartupPending=true;showContactsBootWait();}else{cloudStartupPending=false;hideBootScreen();}}
+sendScheduledDue();
+if(cloudReady&&inboxReady){cloudStartupPending=false;const retry=document.getElementById('boot-sync-retry');if(retry)retry.remove();hideBootScreen();}
+else{cloudStartupPending=true;showContactsBootWait();}
+}
 async function ensureSystemChats(){const me=cleanPhone(state.profile.phone),now=Date.now();
 if(!state.chats[AI_ID]){const c={id:AI_ID,name:'Pigeon Mail AI',isAI:true,unread:1,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
 const ms=[{id:'ai_w1',chatId:AI_ID,kind:'text',content:'',text:'Привет! Я **Pigeon Mail AI** 🤖\nЯ живу прямо внутри мессенджера Pigeon Mail — это твой раздел «Чаты», а я твой личный собеседник здесь.',out:false,ts:now-7200000,time:getTime(now-7200000),reactions:{},status:'read',commentsCount:0},
@@ -1104,9 +1113,9 @@ conn.on('close',()=>{delete state.connections[conn.peer];const c=state.chats[pee
 function sendToPeer(id,p){if(id===AI_ID||id===FAV_ID)return;const c=state.connections[getPeerId(id)];if(c&&c.open)try{c.send(p);}catch(e){}}
 function buildPayload(m){return{type:'msg',phone:state.profile.phone,name:state.profile.name,msgId:m.id,kind:m.kind,content:m.content,text:m.text,duration:m.duration,transcript:m.transcript,poll:m.poll,reply:m.reply,invisible:m.invisible,forwarded:m.forwarded};}
 async function syncInbox(){
- if(messageSyncBusy||!getAuthUser())return;messageSyncBusy=true;
+ if(messageSyncBusy||!getAuthUser())return false;messageSyncBusy=true;
  try{
-  const token=await getAuthToken();if(!token)return;
+  const token=await getAuthToken();if(!token)return false;
   const response=await fetchT(API_URL+'/api/messages/inbox',{headers:{'Authorization':'Bearer '+token},cache:'no-store'},15000);
   if(!response.ok)throw new Error('inbox_'+response.status);
   const payload=await response.json(),items=Array.isArray(payload.messages)?payload.messages:[],ack=[];
@@ -1126,8 +1135,9 @@ async function syncInbox(){
    sendToPeer(from,{type:'ack',msgId:id});
   }
   if(ack.length)await fetchT(API_URL+'/api/messages/ack',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({ids:ack})},12000);
-  if(items.length){renderChats();renderContacts();if(state.activeChat)updateChatStatus();}
- }catch(e){console.warn('Inbox sync:',e);}finally{messageSyncBusy=false;}
+  if(items.length){renderChats(true);renderContacts(true);if(state.activeChat)updateChatStatus();}
+  return true;
+ }catch(e){console.warn('Inbox sync:',e);return false;}finally{messageSyncBusy=false;}
 }
 async function sendStoredMessage(id,m){
  const chat=state.chats[id];let recipientUid=chat&&chat.peerUid;
@@ -1150,36 +1160,58 @@ function dispatchMessage(c,m){if(c.isAI){setMsgStatus(c.id,m.id,'sent');if(m.kin
 if(c.isFav){setMsgStatus(c.id,m.id,'read');return;}
 if(c.isGroup||c.isChannel){let any=false;(c.members||[]).forEach(mb=>{if(mb!==cleanPhone(state.profile.phone)){queueSend(mb,m);any=true;}});if(!any)setMsgStatus(c.id,m.id,'sent');}else queueSend(c.id,m);}
 
-function switchTab(i){document.querySelectorAll('.tab').forEach((t,j)=>t.classList.toggle('active',j===i));document.querySelectorAll('.tab-content').forEach((c,j)=>c.classList.toggle('active',j===i));const t=document.querySelectorAll('.tab')[i];if(t)t.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});moveInk();}
+function switchTab(i){document.querySelectorAll('.tab').forEach((t,j)=>t.classList.toggle('active',j===i));document.querySelectorAll('.tab-content').forEach((c,j)=>c.classList.toggle('active',j===i));const t=document.querySelectorAll('.tab')[i];if(t)t.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});if(i===0)renderChats(true);else if(i===1)renderContacts(true);moveInk();}
 function moveInk(){const ink=document.getElementById('tab-ink'),t=document.querySelector('.tab.active');if(!ink||!t)return;ink.style.left=t.offsetLeft+'px';ink.style.width=t.offsetWidth+'px';}
-function setFilter(f){state.filter=f;document.querySelectorAll('.filter-chip').forEach(c=>c.classList.toggle('active',c.dataset.f===f));renderChats();}
+function setFilter(f){state.filter=f;document.querySelectorAll('.filter-chip').forEach(c=>c.classList.toggle('active',c.dataset.f===f));renderChats(true);}
 function onChatSearch(){state.chatQuery=document.getElementById('chat-search').value.trim().toLowerCase();renderChats();}
 function markAllRead(){Object.values(state.chats).forEach(c=>{c.unread=0;saveChat(c);});renderChats();toast('Все чаты прочитаны','success');}
 function chatPreview(c){if(c.draft&&state.activeChat!==c.id)return '<span style="color:var(--danger)">Черновик:</span> '+escapeHtml(c.draft);return escapeHtml(c.lastText||'Нет сообщений');}
 function listSignature(){let s=state.filter+'|'+state.chatQuery+'|';for(const id of Object.keys(state.chats)){const c=state.chats[id];let on=c.isAI?1:0;if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){const cn=state.connections[getPeerId(id)];on=(cn&&cn.open)?1:0;}s+=id+':'+(c.name||'')+':'+(c.unread||0)+':'+(c.lastTs||0)+':'+(c.lastText||'')+':'+(c.pinned?1:0)+':'+(c.muted?1:0)+':'+(c.archived?1:0)+':'+(c.draft?1:0)+':'+(c.avatar?1:0)+':'+on+';';}return s;}
-function renderChats(){const sig=listSignature();if(sig===chatSig)return;chatSig=sig;
-const list=document.getElementById('chats-list');list.innerHTML='';const q=state.chatQuery;
+function renderChats(force){
+const list=document.getElementById('chats-list');if(!list)return;
+const sig=listSignature(),q=state.chatQuery;
 let ids=Object.keys(state.chats).filter(id=>{const c=state.chats[id];if(!c)return false;if(state.filter==='archived')return !!c.archived;if(c.archived)return false;if(state.filter==='unread')return (c.unread||0)>0;if(state.filter==='personal')return !c.isGroup&&!c.isChannel&&!c.isAI&&!c.isFav;if(state.filter==='groups')return !!c.isGroup;if(state.filter==='channels')return !!c.isChannel;return true;});
 if(q)ids=ids.filter(id=>(state.chats[id].name||'').toLowerCase().includes(q)||(state.chats[id].lastText||'').toLowerCase().includes(q));
 ids.sort((a,b)=>{const ca=state.chats[a],cb=state.chats[b];if(!!ca.pinned!==!!cb.pinned)return ca.pinned?-1:1;return (cb.lastTs||0)-(ca.lastTs||0);});
-const tu=Object.values(state.chats).reduce((s,c)=>s+(c.unread||0),0);document.getElementById('mark-all-read').style.display=tu>0?'block':'none';
-if(!ids.length){list.innerHTML='<div class="empty-state"><div class="big">'+(state.filter==='archived'?'🗄':'💬')+'</div><b>'+(q?'Ничего не найдено':state.filter==='archived'?'Архив пуст':'Здесь пока пусто')+'</b>'+(q?'Попробуй другой запрос':'Проверь номер во вкладке «Контакты»')+'</div>';state.animateChats=false;return;}
-ids.forEach((id,idx)=>{const c=state.chats[id];let on=c.isAI;if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){const cn=state.connections[getPeerId(id)];on=!!(cn&&cn.open);}
+const expected=ids.length||1;
+if(!force&&sig===chatSig&&list.dataset.renderSignature===sig&&list.childElementCount===expected)return;
+delete list.dataset.renderSignature;
+try{
+list.innerHTML='';
+const allRead=document.getElementById('mark-all-read'),tu=Object.values(state.chats).reduce((sum,c)=>sum+(c.unread||0),0);if(allRead)allRead.style.display=tu>0?'block':'none';
+if(!ids.length){list.innerHTML='<div class="empty-state"><div class="big">'+(state.filter==='archived'?'🗄':'💬')+'</div><b>'+(q?'Ничего не найдено':state.filter==='archived'?'Архив пуст':'Здесь пока пусто')+'</b>'+(q?'Попробуй другой запрос':'Проверь номер во вкладке «Контакты»')+'</div>';state.animateChats=false;}
+else{
+ids.forEach((id,idx)=>{const c=state.chats[id];let on=!!c.isAI;if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){const cn=state.connections[getPeerId(id)];on=!!(cn&&cn.open);}
 let ac='avatar',at=getChatName(id).charAt(0).toUpperCase();if(c.isAI){ac+=' ai';at='AI';}if(c.isFav){ac+=' fav';at='★';}if(c.isGroup){ac+=' group';at='Г';}if(c.isChannel){ac+=' channel';at='К';}
-const div=document.createElement('div');div.className='chat-item'+(state.animateChats?' enter':'');if(state.animateChats)div.style.animationDelay=Math.min(idx*35,220)+'ms';div.onclick=()=>openChat(id);
+const div=document.createElement('div');div.className='chat-item'+(state.animateChats?' enter':'');div.dataset.chatId=String(id);if(state.animateChats)div.style.animationDelay=Math.min(idx*35,220)+'ms';div.onclick=()=>openChat(id);
 let pt=null;const sp=()=>{pt=setTimeout(()=>openChatSheet(id),500);},ep=()=>clearTimeout(pt);
 div.addEventListener('touchstart',sp,{passive:true});div.addEventListener('touchend',ep);div.addEventListener('touchmove',ep);div.addEventListener('mousedown',sp);div.addEventListener('mouseup',ep);div.addEventListener('mouseleave',ep);
 div.innerHTML='<div class="'+ac+'">'+(c.avatar?'<img src="'+c.avatar+'">':at)+(!c.isGroup&&!c.isChannel&&!c.isFav?'<div class="online-dot '+(on?'online':'')+'"></div>':'')+'</div><div class="chat-info"><div class="chat-name"><span class="name">'+(c.pinned?'<svg class="pin-ico"><use href="#i-pin"/></svg>':'')+'<span style="overflow:hidden;text-overflow:ellipsis">'+escapeHtml(getChatName(id))+verifiedBadgeHtml(id)+'</span>'+(c.muted?'🔇':'')+'</span><span class="time">'+(c.lastTime||'')+'</span></div><div class="chat-preview">'+chatPreview(c)+'</div></div>'+((c.unread||0)>0?'<div class="badge '+(c.muted?'muted':'')+'">'+c.unread+'</div>':'');
-list.appendChild(div);});state.animateChats=false;}
+list.appendChild(div);});
+state.animateChats=false;
+}
+list.dataset.renderSignature=sig;chatSig=sig;
+}catch(error){chatSig='';delete list.dataset.renderSignature;console.error('Pigeon Mail chat list rendering failed:',error);}
+}
 function getContactIds(){return Object.keys(state.chats).filter(id=>{const c=state.chats[id];return c&&id!==AI_ID&&id!==FAV_ID&&!c.isGroup&&!c.isChannel&&id!==cleanPhone(state.profile.phone);});}
 function contactsSignature(){let s='';for(const id of getContactIds()){const c=state.chats[id];s+=id+':'+(c.name||'')+':'+(c.avatar?1:0)+':'+(state.blocked.includes(id)?1:0)+';';}return s;}
-function renderContacts(){const sig=contactsSignature();if(sig===contactsSig)return;contactsSig=sig;
-const list=document.getElementById('contacts-list');list.innerHTML='';const ids=getContactIds();
-if(!ids.length){list.innerHTML='<div class="empty-state"><div class="big">👥</div><b>Контактов пока нет</b>Проверь номер выше — и добавь человека</div>';state.animateContacts=false;return;}
-ids.forEach((id,idx)=>{const c=state.chats[id],div=document.createElement('div');div.className='chat-item'+(state.animateContacts?' enter':'');if(state.animateContacts)div.style.animationDelay=Math.min(idx*35,220)+'ms';div.onclick=()=>openChat(id);
+function renderContacts(force){
+const list=document.getElementById('contacts-list');if(!list)return;
+const ids=getContactIds(),sig=contactsSignature(),expected=ids.length||1;
+if(!force&&sig===contactsSig&&list.dataset.renderSignature===sig&&list.childElementCount===expected)return;
+delete list.dataset.renderSignature;
+try{
+list.innerHTML='';
+if(!ids.length){list.innerHTML='<div class="empty-state"><div class="big">👥</div><b>Контактов пока нет</b>Проверь номер выше — и добавь человека</div>';state.animateContacts=false;}
+else{
+ids.forEach((id,idx)=>{const c=state.chats[id],div=document.createElement('div');div.className='chat-item'+(state.animateContacts?' enter':'');div.dataset.contactId=String(id);if(state.animateContacts)div.style.animationDelay=Math.min(idx*35,220)+'ms';div.onclick=()=>openChat(id);
 div.innerHTML='<div class="avatar">'+(c.avatar?'<img src="'+c.avatar+'">':getChatName(id).charAt(0).toUpperCase())+'</div><div class="chat-info"><div class="chat-name">'+escapeHtml(getChatName(id))+verifiedBadgeHtml(id)+'</div><div class="chat-preview">+'+id+'</div></div>'+(state.blocked.includes(id)?'<span style="background:var(--danger);color:#fff;padding:2px 6px;border-radius:8px;font-size:.7rem">блок</span>':'');
-list.appendChild(div);});state.animateContacts=false;}
-
+list.appendChild(div);});
+state.animateContacts=false;
+}
+list.dataset.renderSignature=sig;contactsSig=sig;
+}catch(error){contactsSig='';delete list.dataset.renderSignature;console.error('Pigeon Mail contacts rendering failed:',error);}
+}
 function probePeer(phone){return new Promise(res=>{if(!state.peer||!state.peer.open)return res(null);let done=false;let conn;
 try{conn=state.peer.connect(getPeerId(phone),{reliable:true});}catch(e){return res(null);}
 const to=setTimeout(()=>{if(done)return;done=true;try{conn.close();}catch(e){}res(null);},6000);
