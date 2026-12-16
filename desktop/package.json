@@ -1,6 +1,6 @@
 {
   "name": "pigeon-mail-desktop",
-  "version": "1.15.0",
+  "version": "1.15.1",
   "private": true,
   "description": "Pigeon Mail for Windows",
   "main": "main.cjs",
