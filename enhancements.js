@@ -385,3 +385,67 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
  },true);
 })();
+
+
+/* Pigeon Mail 1.14.8: realistic layered lightning with branching and irregular flashes. */
+(() => {
+ 'use strict';
+ const css=document.createElement('style');
+ css.textContent=`
+ #pigeon-speedster-fx .bolt{
+  fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-dashoffset:0;
+  mix-blend-mode:screen;opacity:0;filter:none;animation:pm-real-bolt-flash 2.65s steps(1,end) infinite;
+ }
+ #pigeon-speedster-fx .bolt.glow{stroke:var(--accent);stroke-width:27;opacity:0;filter:blur(8px)}
+ #pigeon-speedster-fx .bolt.mid{stroke:var(--accent);stroke-width:8;opacity:0;filter:drop-shadow(0 0 7px var(--accent))}
+ #pigeon-speedster-fx .bolt.core{stroke:#fff;stroke-width:2.5;opacity:0;filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 11px var(--accent))}
+ #pigeon-speedster-fx .branch.glow{stroke-width:15;filter:blur(5px)}
+ #pigeon-speedster-fx .branch.mid{stroke-width:4.5}
+ #pigeon-speedster-fx .branch.core{stroke-width:1.6}
+ #pigeon-speedster-fx .b2{animation-delay:.83s!important}
+ #pigeon-speedster-fx .b3{animation-delay:1.57s!important}
+ #pigeon-speedster-fx .b4{animation-delay:2.08s!important}
+ #pigeon-speedster-fx .branch{animation-duration:2.65s!important}
+ html[data-theme="reverse-flash"] #pigeon-speedster-fx .bolt.glow,
+ html[data-theme="reverse-flash"] #pigeon-speedster-fx .bolt.mid{stroke:#ff173d}
+ html[data-theme="flash"] #pigeon-speedster-fx .bolt.glow,
+ html[data-theme="flash"] #pigeon-speedster-fx .bolt.mid{stroke:#ffe044}
+ html[data-theme="flash"] #pigeon-speedster-fx .bolt.core{stroke:#fffbe2}
+ html[data-theme="reverse-flash"] #pigeon-speedster-fx .bolt.core{stroke:#fff0f2}
+ @keyframes pm-real-bolt-flash{
+  0%,3%,5%,10%,11%,100%{opacity:0}
+  1%,2%,6%,7%{opacity:1}
+  4%,8%,9%{opacity:.22}
+  12%,14%{opacity:.75}
+  15%,16%{opacity:0}
+ }
+ `;
+ document.head.appendChild(css);
+ function rebuildLightning(){
+  const fx=document.getElementById('pigeon-speedster-fx');
+  const svg=fx&&fx.querySelector('svg:not(.hand)');
+  if(!svg||svg.dataset.realLightning==='1')return;
+  svg.dataset.realLightning='1';
+  const sets=[
+   {id:'b1',d:'M92 -28 L116 46 101 72 146 119 126 151 174 194 155 226 211 277 185 312 247 365 222 401 286 457 260 492 325 548 296 580 369 647 342 681 415 741 389 778 455 831 429 866 492 927 470 1035',
+    branches:['M145 118 L207 104 223 73 255 61','M175 195 L119 213 95 251 63 267','M247 365 L308 340 333 304 369 293','M286 457 L226 474 204 515 169 535','M369 647 L430 621 453 581 490 565','M455 831 L520 804 544 766 581 747']},
+   {id:'b2',d:'M733 -35 L702 39 727 69 675 126 699 158 641 219 663 252 604 314 631 347 566 414 592 448 530 511 555 546 489 613 515 648 450 716 476 750 407 820 435 855 366 927',
+    branches:['M677 126 L621 105 595 72 563 56','M641 219 L700 207 732 173 766 163','M604 314 L548 287 518 252 485 235','M566 414 L626 397 657 363 692 349','M489 613 L431 590 402 557 368 540']},
+   {id:'b3',d:'M1018 154 L951 202 969 231 902 278 921 309 850 358 871 389 798 443 821 476 747 532 770 564 696 622 719 654 644 713',
+    branches:['M902 278 L852 255 824 222 793 207','M850 358 L900 341 931 307 962 295','M798 443 L749 415 720 380 688 365']},
+   {id:'b4',d:'M-24 608 L44 570 30 542 99 503 82 474 153 431 136 401 208 359',
+    branches:['M99 503 L151 520 181 552 214 566','M153 431 L104 405 78 372 48 356']}
+  ];
+  const layer=(d,cls,id)=>'<path class="bolt '+cls+' '+id+'" d="'+d+'"/>';
+  let markup='';
+  for(const set of sets){
+   markup+=layer(set.d,'glow',set.id)+layer(set.d,'mid',set.id)+layer(set.d,'core',set.id);
+   for(const branch of set.branches)markup+=layer(branch,'branch glow',set.id)+layer(branch,'branch mid',set.id)+layer(branch,'branch core',set.id);
+  }
+  svg.innerHTML=markup;
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',rebuildLightning,{once:true});
+ else rebuildLightning();
+ const observer=new MutationObserver(rebuildLightning);
+ observer.observe(document.documentElement,{childList:true,subtree:true});
+})();
