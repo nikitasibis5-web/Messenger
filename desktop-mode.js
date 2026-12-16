@@ -212,7 +212,6 @@ html.pm-desktop .bottom-sheet,.modal{background:rgba(0,0,0,.68)}
       updateButton.textContent = "Повторить";
       updateButton.disabled = false;
     });
-    window.PigeonDesktop.checkForUpdates().catch(error => console.warn("Desktop update check:", error));
   }
 
   function enableDesktop() {
