@@ -797,7 +797,8 @@ async function getAuthToken(force){
 async function authApi(path,body,token){
  const headers={'Content-Type':'application/json'};
  if(token)headers.Authorization='Bearer '+token;
- const response=await fetchT(API_URL+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,cache:'no-store'},18000);
+ const timeoutMs=/^\/api\/auth\/(?:register|login|legacy)\/start$/.test(path)?8000:18000;
+ const response=await fetchT(API_URL+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,cache:'no-store'},timeoutMs);
  const payload=await response.json().catch(()=>({}));
  if(!response.ok){const e=new Error(payload.error==='account_already_exists'?'Этот номер уже зарегистрирован. Войди в существующий аккаунт.':payload.error==='email_already_in_use'?'Эта почта уже зарегистрирована. Переключись на «Вход».':payload.error==='account_not_found'?'Аккаунт с такой почтой не найден.':payload.error==='invalid_credentials'?'Неверная почта или пароль.':payload.error==='weak_password'?'Пароль должен содержать минимум 6 символов.':payload.error==='account_link_conflict'?'Не удалось безопасно связать старый аккаунт. Обратись к администратору.':payload.error==='sms_not_configured'?'SMS пока не подключены: добавь ключ SenderKit в Railway.':payload.error==='sms_provider_not_configured'?'В SenderKit ещё не подключён SMS-оператор. Открой Channels и настрой SMS.':payload.error==='sms_rate_limited'?'Слишком много запросов SMS-кода. Подожди 10 минут.':payload.error==='email_not_configured'?'Отправка кодов по почте пока не настроена.':payload.error==='email_rate_limited'?'Слишком много запросов кода. Подожди 10 минут.':payload.error||('Ошибка сервера '+response.status));e.status=response.status;e.code=payload.error;throw e;}
  return payload;
@@ -807,7 +808,20 @@ async function restoreCustomSession(){
  try{const result=await authApi('/api/auth/me',null,customSession.token);customSession.user=result.user;localStorage.setItem('pigeon_mail_session',JSON.stringify(customSession));return result.user;}
  catch(e){if(e.status===401||e.status===403)clearCustomSession();return null;}
 }
-function authErrorMessage(e){const c=e&&e.code||'';return ({'auth/invalid-email':'Проверь адрес почты.','auth/user-not-found':'Аккаунт с такой почтой не найден.','auth/wrong-password':'Неверная почта или пароль.','auth/invalid-credential':'Неверная почта или пароль.','auth/email-already-in-use':'Эта почта уже зарегистрирована. Переключись на «Вход».','auth/weak-password':'Пароль должен содержать минимум 6 символов.','auth/network-request-failed':'Нет связи с Firebase. Проверь интернет.','auth/too-many-requests':'Слишком много попыток. Попробуй позже.','auth/operation-not-allowed':'В Firebase ещё не включён вход по почте и паролю.'})[c]||'Не удалось выполнить вход: '+(e&&e.message||'неизвестная ошибка');}
+function authErrorMessage(e){const c=e&&e.code||'';return ({'auth/invalid-email':'Проверь адрес почты.','auth/user-not-found':'Аккаунт с такой почтой не найден.','auth/wrong-password':'Неверная почта или пароль.','auth/invalid-credential':'Неверная почта или пароль.','auth/email-already-in-use':'Эта почта уже зарегистрирована. Переключись на «Вход».','auth/weak-password':'Пароль должен содержать минимум 6 символов.','auth/network-request-failed':'Нет связи с Firebase. Проверь интернет.','auth/too-many-requests':'Слишком много попыток. Попробуй позже.','auth/operation-not-allowed':'В Firebase ещё не включён вход по почте и паролю.','auth/unauthorized-domain':'Адрес сайта не разрешён в Firebase. Добавь nikitasibis5-web.github.io в Authentication → Settings → Authorized domains.'})[c]||'Не удалось выполнить вход: '+(e&&e.message||'неизвестная ошибка');}
+function canFallbackToFirebaseEmail(e){return authDeliveryMethod==='email'&&!!e&&(e.code==='email_not_configured'||e.code==='email_delivery_failed'||e.name==='TimeoutError'||e.name==='TypeError'||e.name==='AbortError'||Number(e.status)>=500);}
+async function waitForFirebaseAuth(){await Promise.race([firebaseReady,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Firebase долго не отвечает. Проверь интернет.')),10000))]);if(!cfAuth)throw new Error('Firebase недоступен. Проверь Authentication → Sign-in method и включи Email/Password.');return cfAuth;}
+async function registerWithFirebase(f){
+ const auth=await waitForFirebaseAuth();
+ const credential=await auth.createUserWithEmailAndPassword(f.email,f.password);
+ try{
+  await credential.user.updateProfile({displayName:f.phone});
+  try{localStorage.setItem('pigeon_pending_name_'+credential.user.uid,f.name);}catch(_){}
+  await credential.user.sendEmailVerification();
+ }catch(e){await auth.signOut().catch(()=>{});throw e;}
+ await auth.signOut().catch(()=>{});
+ authMsg('Firebase отправил письмо со ссылкой подтверждения на '+f.email+'. Открой письмо, перейди по ссылке и затем войди в Pigeon Mail.','ok');
+}
 let pendingEmailChallenge=null;
 function showEmailCode(challengeId,email,mode,name,channel){
  const method=channel==='sms'?'sms':'email';
@@ -851,9 +865,10 @@ async function finishFirebaseLogin(user,f){
  await user.reload();
  user=cfAuth.currentUser||user;
  if(!user.emailVerified){
-  try{await cfAuth.sendEmailVerification(user);}catch(_){}
+  let resendError=null;try{await user.sendEmailVerification();}catch(e){resendError=e;}
   await cfAuth.signOut().catch(()=>{});
-  throw new Error('Почта ещё не подтверждена. Открой письмо от Firebase и перейди по ссылке, затем войди снова.');
+  if(resendError)throw new Error('Почта ещё не подтверждена. Firebase не смог повторно отправить письмо: '+authErrorMessage(resendError));
+  throw new Error('Почта ещё не подтверждена. Firebase отправил новую ссылку на '+user.email+'. Проверь почту и папку «Спам».');
  }
  const phone=cleanPhone(user.displayName||'');
  if(phone.length<10||phone.length>15){await cfAuth.signOut().catch(()=>{});throw new Error('В аккаунте не найден номер телефона. Повтори регистрацию или обратись к администратору.');}
@@ -863,17 +878,20 @@ async function finishFirebaseLogin(user,f){
  const pendingKey='pigeon_pending_name_'+user.uid;
  let pendingName='';try{pendingName=localStorage.getItem(pendingKey)||'';}catch(_){}
  const profileName=(rec&&rec.n)||pendingName||f.name||'Пользователь';
+ let directorySynced=!!rec;
  if(!rec){
-  await dirPut(phone,{uid:user.uid,n:profileName,b:'',xp:0,lv:1,th:'cyber',pendingVerification:false,ts:Date.now()});
+  try{await dirPut(phone,{uid:user.uid,n:profileName,b:'',xp:0,lv:1,th:'cyber',pendingVerification:false,ts:Date.now()});directorySynced=true;}
+  catch(e){console.warn('Firebase login continues; directory sync postponed:',e);}
  }
  try{localStorage.removeItem(pendingKey);}catch(_){}
  const samePhone=state.profile.phone===phone;
  state.profile={phone,name:profileName,bio:rec?.b||(samePhone?state.profile.bio:''),avatar:samePhone?state.profile.avatar:'',xp:Number(rec?.xp)||(samePhone?state.profile.xp:0)||0,level:Number(rec?.lv)||1,theme:rec?.th||(samePhone?state.profile.theme:'cyber'),role:isAdminPhone(phone)?'admin':'user'};
- state.account={phone,email:user.email,uid:user.uid,dirId:dirKey(phone),synced:true};
+ state.account={phone,email:user.email,uid:user.uid,dirId:dirKey(phone),synced:directorySynced};
  saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);
  document.getElementById('email-code-panel').style.display='none';
  await initApp();
  toast((rec?'С возвращением, ':'Добро пожаловать в Pigeon Mail, ')+profileName+'!','success');
+ if(!directorySynced)toast('Вход через Firebase выполнен. Синхронизация профиля с сервером пока отложена.','info',5000);
 }
 async function authSubmit(){
  const f=readAuth(),btn=document.getElementById('a-go'),reg=state.authMode==='reg',channel=authDeliveryMethod;
@@ -890,16 +908,10 @@ async function authSubmit(){
     showEmailCode(startResult.challengeId,f.email,'register',f.name,channel);
     return;
    }catch(codeError){
-    if(codeError.code!=='email_not_configured'||channel!=='email')throw codeError;
-    authMsg('Коды пока не настроены. Используем резервное подтверждение Firebase…');
-    await Promise.race([firebaseReady,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Firebase долго не отвечает. Проверь интернет.')),10000))]);
-    if(!cfAuth)throw new Error('Сервис отправки кодов ещё не настроен, а Firebase недоступен.');
-    const credential=await cfAuth.createUserWithEmailAndPassword(f.email,f.password);
-    await credential.user.updateProfile({displayName:f.phone});
-    try{localStorage.setItem('pigeon_pending_name_'+credential.user.uid,f.name);}catch(_){}
-    await cfAuth.sendEmailVerification(credential.user);
-    await cfAuth.signOut();
-    authMsg('Пока отправлена резервная ссылка Firebase на '+f.email+'. Подтверди почту, затем войди снова.','ok');
+    if(!canFallbackToFirebaseEmail(codeError))throw codeError;
+    authMsg('Сервер кодов недоступен. Переключаемся на подтверждение через Firebase…');
+    await registerWithFirebase(f);
+    return;
    }
   }else{
    try{
@@ -908,10 +920,10 @@ async function authSubmit(){
     showEmailCode(startResult.challengeId,f.email,'login',f.name,channel);
     return;
    }catch(loginError){
-    if(loginError.code!=='account_not_found')throw loginError;
+    if(loginError.code!=='account_not_found'&&!canFallbackToFirebaseEmail(loginError))throw loginError;
+    authMsg(loginError.code==='account_not_found'?'Проверяем старый аккаунт через Firebase…':'Сервер кодов недоступен. Пробуем вход через Firebase…');
    }
-   await Promise.race([firebaseReady,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Firebase долго не отвечает. Проверь интернет.')),10000))]);
-   if(!cfAuth)throw new Error('Аккаунт пока не перенесён в систему кодов, а Firebase недоступен.');
+   await waitForFirebaseAuth();
    authMsg('Проверяем старый аккаунт…');
    const credential=await cfAuth.signInWithEmailAndPassword(f.email,f.password);
    await credential.user.reload();
@@ -945,6 +957,7 @@ async function authSubmit(){
   }
  }catch(e){
   const msg=e.code==='auth/operation-not-allowed'?'В Firebase не включён способ «Email/Password». Включи его в Authentication → Sign-in method.':
+   e.code==='auth/unauthorized-domain'?'Адрес сайта не разрешён в Firebase. Добавь nikitasibis5-web.github.io в Authentication → Settings → Authorized domains.':
    e.code==='auth/email-already-in-use'?'Эта почта уже зарегистрирована. Переключись на «Вход».':
    e.code==='auth/invalid-credential'?'Неверная почта или пароль.':
    e.code==='auth/user-not-found'?'Аккаунт с такой почтой не найден.':
