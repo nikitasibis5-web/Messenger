@@ -1,11 +1,14 @@
 {
   "name": "pigeon-mail-desktop",
-  "version": "1.14.9",
+  "version": "1.14.10",
   "private": true,
   "description": "Pigeon Mail for Windows",
   "main": "main.cjs",
   "scripts": {
-    "build": "electron-builder --win nsis --x64"
+    "build": "electron-builder --win nsis --x64 --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
   },
   "devDependencies": {
     "electron": "^36.0.0",
@@ -19,10 +22,19 @@
     },
     "files": [
       "main.cjs",
+      "preload.cjs",
       "package.json"
     ],
     "asar": true,
     "npmRebuild": false,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "nikitasibis5-web",
+        "repo": "Messenger",
+        "releaseType": "release"
+      }
+    ],
     "win": {
       "target": [
         {
