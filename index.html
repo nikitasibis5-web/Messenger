@@ -604,7 +604,15 @@ for(let i=0;i<64;i++){const S1=rr(e,6)^rr(e,11)^rr(e,25),ch=(e&f)^(~e&g),t1=(h+S
 H=[(H[0]+a)>>>0,(H[1]+b)>>>0,(H[2]+c)>>>0,(H[3]+d)>>>0,(H[4]+e)>>>0,(H[5]+f)>>>0,(H[6]+g)>>>0,(H[7]+h)>>>0];}
 return H.map(x=>x.toString(16).padStart(8,'0')).join('');}
 function dirKey(phone){return DIR_NS+sha256Hex('cf.salt.12|'+phone).slice(0,40);}
-function fetchT(url,opt,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||12000);return fetch(url,Object.assign({},opt,{signal:c.signal})).finally(()=>clearTimeout(t));}
+function fetchT(url,opt,ms){
+ const timeoutMs=ms||12000,c=new AbortController();
+ let timedOut=false;
+ const timer=setTimeout(()=>{timedOut=true;c.abort();},timeoutMs);
+ return fetch(url,Object.assign({},opt,{signal:c.signal})).catch(error=>{
+  if(timedOut){const e=new Error('Сервер не ответил за '+Math.ceil(timeoutMs/1000)+' сек. Проверь интернет и повтори попытку.');e.name='TimeoutError';throw e;}
+  throw error;
+ }).finally(()=>clearTimeout(timer));
+}
 async function dirFind(phone){
 const key=dirKey(phone),r=await fetchT(API_URL+'/api/accounts/'+key,{cache:'no-store'});
 if(r.status===404)return null;if(!r.ok)throw new Error('account_read');
