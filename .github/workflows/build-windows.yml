@@ -1,0 +1,59 @@
+name: Build Pigeon Mail for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-windows.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pigeon-mail-windows
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package.json
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Build Windows installer
+        working-directory: desktop
+        run: npm run build
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pigeon-Mail-Windows-Setup
+          path: desktop/dist/Pigeon-Mail-Setup.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish latest Windows installer
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-latest
+          name: Pigeon Mail for Windows
+          body: |
+            Установщик Pigeon Mail для Windows x64.
+            Приложение открывает актуальную веб-версию Pigeon Mail и требует подключения к интернету.
+          files: desktop/dist/Pigeon-Mail-Setup.exe
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          make_latest: true
