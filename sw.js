@@ -1,4 +1,4 @@
-const CACHE_NAME = "pigeon-mail-shell-v33";
+const CACHE_NAME = "pigeon-mail-shell-v34";
 const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon.jpg", "./enhancements.js", "./desktop-mode.js"];
 
 self.addEventListener("install", event => {
