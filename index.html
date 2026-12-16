@@ -1065,11 +1065,11 @@ async function publishPeerPresence(){
  const devices=Array.isArray(current&&current.peerDevices)?current.peerDevices.filter(d=>d&&d.deviceId!==PEER_DEVICE_ID&&Number(d.expiresAt)>now):[];
  devices.push({deviceId:PEER_DEVICE_ID,peerId:state.peerId,expiresAt:now+90000});
  const data={uid:getAuthUser().uid||'',pin:'',n:state.profile.name,b:state.profile.bio||'',xp:state.profile.xp||0,lv:state.profile.level||1,th:state.profile.theme||'cyber',email:state.account&&state.account.email||'',ts:now,peerId:state.peerId,peerDevices:devices};
- await dirPut(phone,data,current&&current.id);return true;
+ return await dirPut(phone,data,current&&current.id);
 }
 async function syncAccount(manual){
 if(!state.account||!state.account.phone){if(manual)toast('Сначала войди в аккаунт','error');return;}
-try{if(state.peerId)await publishPeerPresence();else await dirPut(state.account.phone,{uid:state.account.uid||(getAuthUser()&&getAuthUser().uid)||'',pin:'',n:state.profile.name,b:state.profile.bio||'',xp:state.profile.xp||0,lv:state.profile.level||1,th:state.profile.theme||'cyber',email:state.account.email||'',ts:Date.now()},state.account.dirId);
+try{const id=state.peerId?await publishPeerPresence():await dirPut(state.account.phone,{uid:state.account.uid||(getAuthUser()&&getAuthUser().uid)||'',pin:'',n:state.profile.name,b:state.profile.bio||'',xp:state.profile.xp||0,lv:state.profile.level||1,th:state.profile.theme||'cyber',email:state.account.email||'',ts:Date.now()},state.account.dirId);
 state.account.dirId=id;state.account.synced=true;saveAccount();updateAcctStatus();if(manual)toast('Аккаунт синхронизирован ☁️','success');}
 catch(e){state.account.synced=false;saveAccount();updateAcctStatus();if(manual)toast('Нет связи с сервером аккаунтов. Попробуй позже.','error');}}
 function updateAcctStatus(){const el=document.getElementById('acct-status');if(!el)return;
