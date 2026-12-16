@@ -11,12 +11,19 @@
   const desktopCss = `
 html.pm-desktop,html.pm-desktop body{width:100%;height:100%;min-width:900px;overflow:hidden;background:var(--bg)!important;color:var(--text)}
 html.pm-desktop body{display:block}
-html.pm-desktop #app-screen.active{display:grid;grid-template-columns:minmax(330px,390px) minmax(0,1fr);grid-template-rows:66px 58px minmax(0,1fr);gap:0;width:100%;max-width:1920px;height:100dvh;min-height:0;margin:0 auto;border:0;overflow:hidden;background:var(--bg)!important;color:var(--text)}
-html.pm-desktop #app-screen>.header{grid-column:1/-1;grid-row:1;min-width:0;padding:10px 24px;border-bottom:1px solid var(--border);background:var(--surface)!important}
+html.pm-desktop #app-screen.active{display:grid;grid-template-columns:minmax(340px,clamp(340px,28vw,440px)) minmax(0,1fr);grid-template-rows:72px 62px minmax(0,1fr);gap:0;width:100%;max-width:2048px;height:100dvh;min-height:0;margin:0 auto;border:0;overflow:hidden;background:var(--bg)!important;color:var(--text)}
+html.pm-desktop #app-screen>.header{grid-column:1/-1;grid-row:1;position:relative;min-width:0;padding:10px 26px;border-bottom:1px solid var(--border);background:linear-gradient(110deg,var(--surface),color-mix(in srgb,var(--surface) 88%,var(--primary) 12%))!important;box-shadow:0 6px 24px #00000012}
+html.pm-desktop #app-screen>.header h2{display:flex;align-items:center;gap:12px;letter-spacing:-.04em}
+html.pm-desktop #app-screen>.header h2:after{content:"РАБОЧЕЕ ПРОСТРАНСТВО";font-size:9px;font-weight:800;letter-spacing:.13em;color:var(--text2);padding:5px 8px;border:1px solid var(--border);border-radius:999px}
+html.pm-desktop #app-screen>.header .icon-btn{width:42px;height:42px;border-radius:13px;border:1px solid var(--border);background:var(--surface2);transition:transform .16s ease,border-color .16s ease}
+html.pm-desktop #app-screen>.header .icon-btn:hover{transform:translateY(-2px);border-color:var(--primary)}
 html.pm-desktop #app-screen>.header h2{font-size:1.35rem}
 html.pm-desktop #app-screen>.header .header-actions{gap:10px}
 html.pm-desktop #app-screen>#net-banner{position:fixed;top:66px;left:0;right:0;z-index:90;box-shadow:0 6px 20px #0003}
-html.pm-desktop #app-screen>.tabs{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-content:stretch;gap:4px;padding:7px 8px;background:var(--surface)!important;border-right:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden}
+html.pm-desktop #app-screen>.tabs{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-content:stretch;gap:6px;padding:9px 12px;background:var(--surface)!important;border-right:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden}
+html.pm-desktop #app-screen>.tabs .tab{height:44px;border-radius:12px;background:transparent;transition:background .16s ease,color .16s ease,transform .16s ease}
+html.pm-desktop #app-screen>.tabs .tab:hover{background:var(--surface2);transform:translateY(-1px)}
+html.pm-desktop #app-screen>.tabs .tab.active{background:color-mix(in srgb,var(--primary) 14%,var(--surface2));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 28%,transparent)}
 html.pm-desktop #app-screen>.tabs .tab{min-width:0;flex:initial;justify-content:center;gap:5px;padding:10px 5px;border:0;border-radius:10px;font-size:.76rem;white-space:nowrap}
 html.pm-desktop #app-screen>.tabs .tab svg{width:17px;height:17px}
 html.pm-desktop #app-screen>.tabs .tab.active{background:var(--surface2);color:var(--primary2)}
@@ -56,9 +63,36 @@ html.pm-desktop .chat-item,html.pm-desktop .search-box,html.pm-desktop .filter-c
 html.pm-desktop .modal,html.pm-desktop .bottom-sheet{background:rgba(0,0,0,.68)}
 html.pm-desktop .modal-box,html.pm-desktop .sheet-content{border-color:var(--border)}
 @media(max-width:1100px){
- html.pm-desktop #app-screen.active{grid-template-columns:minmax(300px,340px) minmax(0,1fr)}
+ html.pm-desktop #app-screen.active{grid-template-columns:minmax(310px,35vw) minmax(0,1fr)}
  html.pm-desktop #app-screen>.tabs .tab{font-size:.7rem;gap:3px}
 }
+html.pm-desktop #app-screen>.tab-content .search-row{padding:16px 16px 8px}
+html.pm-desktop #app-screen>.tab-content .search-box{min-height:44px;border-radius:13px;border:1px solid var(--border);background:var(--surface)!important;transition:border-color .15s ease,box-shadow .15s ease}
+html.pm-desktop #app-screen>.tab-content .search-box:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 14%,transparent)}
+html.pm-desktop #app-screen>.tab-content .filters{padding:9px 16px;gap:7px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+html.pm-desktop #app-screen>.tab-content .filter-chip{padding:7px 11px;border:1px solid var(--border);border-radius:999px;white-space:nowrap;transition:background .15s ease,border-color .15s ease}
+html.pm-desktop #app-screen>.tab-content .filter-chip.active{border-color:color-mix(in srgb,var(--primary) 48%,var(--border));background:color-mix(in srgb,var(--primary) 16%,var(--surface));color:var(--primary2)}
+html.pm-desktop #app-screen>.tab-content .chat-list{padding:8px 12px 18px;gap:6px}
+html.pm-desktop #app-screen>.tab-content .chat-item{min-height:72px;border:1px solid transparent;border-radius:14px;transition:background .16s ease,border-color .16s ease,transform .16s ease}
+html.pm-desktop #app-screen>.tab-content .chat-item:hover{background:var(--surface)!important;border-color:var(--border);transform:translateX(2px)}
+html.pm-desktop #app-screen>.tab-content .chat-item:focus-visible,html.pm-desktop #app-screen>.tabs .tab:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+html.pm-desktop #app-screen>.tab-content .chat-name{font-size:.92rem}
+html.pm-desktop #app-screen>.tab-content .chat-preview{font-size:.78rem}
+html.pm-desktop #app-screen>#chat-window .chat-header{min-height:70px;padding:12px 26px;border-bottom:1px solid var(--border)}
+html.pm-desktop #app-screen>#chat-window .chat-header>.icon-btn:first-child{display:none}
+html.pm-desktop #app-screen>#chat-window .chat-header-info{cursor:pointer}
+html.pm-desktop #app-screen>#chat-window .chat-header-name{font-size:1rem;font-weight:800}
+html.pm-desktop #app-screen>#chat-window .messages{padding:26px clamp(28px,5vw,110px);scrollbar-width:thin}
+html.pm-desktop #app-screen>#chat-window .input-area{padding:14px clamp(22px,3vw,54px) 20px;border-top:1px solid var(--border)}
+html.pm-desktop #app-screen>#chat-window .msg-input{min-height:44px;border-radius:14px}
+html.pm-desktop #pm-desktop-welcome .pm-welcome-shortcuts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px;color:var(--text2);font-size:.76rem}
+html.pm-desktop #pm-desktop-welcome .pm-welcome-shortcuts span{display:flex;align-items:center;gap:5px;padding:7px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+html.pm-desktop #pm-desktop-welcome kbd{padding:2px 6px;border:1px solid var(--border);border-radius:5px;background:var(--surface2);font:600 11px/1.3 inherit;color:var(--text)}
+html.pm-desktop #app-screen>.tab-content,html.pm-desktop #app-screen>#chat-window,html.pm-desktop #app-screen>.tabs{scrollbar-color:var(--border) transparent;scrollbar-width:thin}
+html.pm-desktop #app-screen ::-webkit-scrollbar{width:8px;height:8px}
+html.pm-desktop #app-screen ::-webkit-scrollbar-thumb{border-radius:999px;background:color-mix(in srgb,var(--text2) 28%,transparent)}
+html.pm-desktop #app-screen ::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--text2) 48%,transparent)}
+
 `;
 
   const style = document.createElement("style");
@@ -94,7 +128,7 @@ html.pm-desktop .modal-box,html.pm-desktop .sheet-content{border-color:var(--bor
       welcome = document.createElement("aside");
       welcome.id = "pm-desktop-welcome";
       welcome.setAttribute("aria-label", "Pigeon Mail");
-      welcome.innerHTML = '<img src="./icon.jpg" alt="Pigeon Mail"><h2>Pigeon Mail</h2><p>Выберите чат слева, чтобы продолжить переписку. Здесь будут сообщения, звонки и ваши вложения.</p><span class="pm-welcome-caption">Ваш мессенджер на большом экране</span>';
+      welcome.innerHTML = '<img src="./icon.jpg" alt="Pigeon Mail"><h2>Pigeon Mail</h2><p>Выберите чат слева, чтобы продолжить переписку. Здесь будут сообщения, звонки и ваши вложения.</p><span class="pm-welcome-caption">Ваш мессенджер на большом экране</span><div class="pm-welcome-shortcuts"><span><kbd>Ctrl</kbd> + <kbd>K</kbd> Поиск чатов</span><span><kbd>Esc</kbd> Закрыть чат</span></div>';
       appScreen.appendChild(welcome);
     }
 
@@ -274,6 +308,39 @@ html.pm-desktop .modal-box,html.pm-desktop .sheet-content{border-color:var(--bor
     if (isDesktop()) enableDesktop();
     else disableDesktop();
   }
+
+  function handleDesktopShortcuts(event) {
+    if (!isDesktop()) return;
+    const key = String(event.key || "").toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && key === "k") {
+      const search = document.getElementById("chat-search");
+      if (!search) return;
+      event.preventDefault();
+      if (typeof window.switchTab === "function" && !document.getElementById("tab-0")?.classList.contains("active")) {
+        window.switchTab(0);
+      }
+      search.focus();
+      search.select();
+      return;
+    }
+    if (key === "escape") {
+      const modal = document.querySelector(".modal.active");
+      if (modal && modal.id && typeof window.closeModal === "function") {
+        window.closeModal(modal.id);
+        return;
+      }
+      const sheet = document.querySelector(".bottom-sheet.active");
+      if (sheet && sheet.id && typeof window.closeSheet === "function") {
+        window.closeSheet(sheet.id);
+        return;
+      }
+      if (chatWindow && chatWindow.classList.contains("active") && typeof window.closeChat === "function") {
+        window.closeChat();
+      }
+    }
+  }
+
+  document.addEventListener("keydown", handleDesktopShortcuts);
 
   refreshMode();
   if (typeof wideScreen.addEventListener === "function") wideScreen.addEventListener("change", refreshMode);
