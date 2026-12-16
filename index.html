@@ -446,10 +446,19 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 @keyframes pmLetterDropPickup{0%{transform:translate(0,-12vh) rotate(-8deg);opacity:1}32%{transform:translate(3vw,28vh) rotate(10deg);opacity:1}47%{transform:translate(5vw,40vh) rotate(15deg);opacity:1}53%{transform:translate(8vw,39vh) rotate(5deg) scale(.94);opacity:.75}58%{transform:translate(10vw,36vh) rotate(0) scale(.82);opacity:0}100%{transform:translate(110vw,-35vh) rotate(-20deg);opacity:0}}
 
 
-/* Clean Pigeon Mail artwork-matched background: no clouds, streaks or moving scenery. */
-#boot-screen{background:linear-gradient(145deg,#101747 0%,#202b70 28%,#354ca0 58%,#5145a1 100%)!important;color:#fff!important}
-#boot-screen:before,#boot-screen:after{display:none!important}
-#boot-screen .boot-sky{display:none!important}
+/* Soft blue sky with full, fluffy drifting clouds only. */
+#boot-screen{background:linear-gradient(180deg,#398ed0 0%,#70b9e9 44%,#b8e0f6 100%)!important;color:#fff!important;overflow:hidden}
+#boot-screen:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 24%,#ffffff55 0%,transparent 48%),linear-gradient(180deg,#1b65a233,transparent 60%)}
+#boot-screen:after{display:none!important}
+#boot-screen .boot-sky{display:block!important;position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#boot-screen .boot-cloud{fill:#fff;opacity:.96;filter:drop-shadow(0 14px 22px #286da044);animation:pmCloud 48s ease-in-out infinite alternate}
+#boot-screen .boot-cloud.cloud-two{opacity:.88;animation-duration:62s;animation-direction:alternate-reverse}
+#boot-screen .boot-cloud.cloud-three{opacity:.72;animation-duration:56s}
+#boot-screen .boot-cloud.cloud-four{opacity:.94;animation-duration:68s;animation-direction:alternate-reverse}
+#boot-screen .boot-cloud.cloud-five{opacity:.82;animation-duration:58s}
+#boot-screen .boot-wind{display:none!important}
+#boot-screen .mail-flight,#boot-screen .pigeon-flight{display:none!important}
+#boot-screen .boot-brand,#boot-screen .boot-stage,#boot-screen #boot-detail,#boot-screen .boot-progress,#boot-screen .boot-step-meta,#boot-screen .boot-spinner{z-index:3}
 
 /* Logo-faithful loading flight: camera composition holds on the envelope until boot is truly complete. */
 #boot-screen .mail-flight{left:50%;top:42%;width:clamp(100px,23vw,142px);height:auto;transform:translate(-50%,-50%);animation:pmEnvelopeFocus 4.8s ease-in-out infinite;filter:drop-shadow(0 10px 14px #11194b55);z-index:3;will-change:transform}
@@ -477,6 +486,10 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
  <g class="boot-cloud cloud-four"><path d="M-70 760c0-30 24-54 54-54 8-43 45-75 90-75 38 0 71 24 83 58 8-3 16-5 24-5 39 0 70 31 70 70s-31 70-70 70H-10c-33 0-60-27-60-64z"/></g>
  <g class="boot-cloud cloud-five"><path d="M1110 700c0-24 19-43 43-43 7-34 37-59 72-59 31 0 58 19 68 47 6-2 12-4 18-4 31 0 56 25 56 56s-25 56-56 56h-147c-30 0-54-24-54-53z"/></g>
  <path class="boot-wind" d="M-80 420c180-90 270 70 450-10s250-45 410 0 260 40 430-28 210-40 300-5M-80 505c150-65 245 45 390 4s230-28 360 8 250 45 390-5 260-45 450 8M-70 650c180-75 270 35 420-3s250-24 390 15 270 28 420-10 230-24 360 15"/>
+
+ <g class="boot-cloud cloud-six" transform="translate(250 360) scale(1.25)"><path d="M-120 210c0-38 31-69 69-69 8-49 51-86 102-86 44 0 82 27 96 66 8-3 17-5 27-5 45 0 82 37 82 82s-37 82-82 82h-224c-39 0-70-31-70-70z"/></g>
+ <g class="boot-cloud cloud-seven" transform="translate(980 420) scale(1.15)"><path d="M-120 210c0-38 31-69 69-69 8-49 51-86 102-86 44 0 82 27 96 66 8-3 17-5 27-5 45 0 82 37 82 82s-37 82-82 82h-224c-39 0-70-31-70-70z"/></g>
+ <g class="boot-cloud cloud-eight" transform="translate(620 650) scale(1.5)"><path d="M-120 210c0-38 31-69 69-69 8-49 51-86 102-86 44 0 82 27 96 66 8-3 17-5 27-5 45 0 82 37 82 82s-37 82-82 82h-224c-39 0-70-31-70-70z"/></g>
 </svg>
 <svg class="mail-flight" viewBox="0 0 120 88" aria-hidden="true">
  <defs><linearGradient id="pmMailPaper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dcecff"/></linearGradient><linearGradient id="pmMailBlue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#397cff"/><stop offset="1" stop-color="#172e91"/></linearGradient></defs>
