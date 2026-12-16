@@ -491,6 +491,11 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 
 <div class="tab-content" id="tab-3"><div class="chat-list">
 <div class="chat-item" onclick="openProfile()"><div class="avatar" id="settings-avatar">?</div><div class="chat-info"><div class="chat-name">Профиль</div><div class="chat-preview">Имя, аватар, статус</div></div></div>
+<div class="setting-row" id="admin-settings-row" style="display:none">
+  <div class="s-ico">🛡️</div>
+  <div class="s-info"><div class="s-name">Панель администратора</div><div class="s-desc" id="admin-status">Проверка прав не выполнена</div></div>
+  <button class="mini-btn" type="button" onclick="checkAdminAccess()">Проверить</button>
+</div>
 <div class="setting-row"><div class="s-ico">☁️</div><div class="s-info"><div class="s-name">Аккаунт</div><div class="s-desc" id="acct-status">Проверка…</div></div><button class="mini-btn" onclick="syncAccount(true)">Синхронизировать</button></div>
 <div class="chat-item" onclick="openChat(AI_ID)"><div class="avatar ai">🤖</div><div class="chat-info"><div class="chat-name">Pigeon Mail AI</div><div class="chat-preview">Открыть ИИ-помощника</div></div><span class="mini-btn">Открыть</span></div>
 <div class="setting-row" id="ai-health-row"><div class="s-ico">🧠</div><div class="s-info"><div class="s-name">Состояние ИИ</div><div class="s-desc" id="ai-health-status">Проверь, отвечает ли настоящая модель</div></div><button class="mini-btn" onclick="checkAIHealth()">Проверить</button></div>
@@ -1729,6 +1734,21 @@ state.profile.name=name;state.profile.bio=document.getElementById('profile-bio')
 Object.keys(state.connections).forEach(id=>{const c=state.connections[id];if(c.open)c.send({type:'hello',name,phone:state.profile.phone,avatar:state.profile.avatar,bio:state.profile.bio});});
 toast('Профиль сохранён','success');}
 function uploadAvatar(input){const f=input.files[0];if(!f)return;compressImage(f,200).then(src=>{state.profile.avatar=src;document.getElementById('profile-avatar').src=src;document.getElementById('profile-avatar').style.display='block';document.getElementById('profile-avatar-placeholder').style.display='none';saveProfile();updateSettingsAvatar();});input.value='';}
+async function checkAdminAccess(){
+ const row=document.getElementById('admin-settings-row'),status=document.getElementById('admin-status');
+ if(!row||!status)return;
+ if(cleanPhone(state.profile.phone)!==ADMIN_PHONE){row.style.display='none';return;}
+ row.style.display='flex';status.innerText='Проверяем права на сервере…';
+ try{
+  const token=await getAuthToken();
+  const result=await authApi('/api/admin/me',null,token);
+  if(!result.isAdmin||result.role!=='admin')throw new Error('forbidden');
+  state.profile.role='admin';await kvSet('profile',state.profile);
+  status.innerText='Администратор подтверждён · '+result.phone;
+ }catch(error){
+  status.innerText=error&&error.status===403?'Номер не подтверждён сервером':'Не удалось проверить права · '+(error.message||'ошибка');
+ }
+}
 function updateSettingsAvatar(){const el=document.getElementById('settings-avatar');if(state.profile.avatar)el.innerHTML='<img src="'+state.profile.avatar+'">';else el.innerText=(state.profile.name||'?').charAt(0).toUpperCase();}
 function renderStories(){const bar=document.getElementById('stories-bar');if(!bar)return;bar.innerHTML='<div class="story-circle add" onclick="openModal(\'modal-story-type\')"><div class="story-circle-inner">+</div></div>';
 const now=Date.now();state.stories=(state.stories||[]).filter(s=>now-s.ts<86400000);
