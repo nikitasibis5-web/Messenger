@@ -107,8 +107,7 @@ html.pm-desktop #chat-window .msg-input{max-height:180px}
   }
 
   function downloadWindows() {
-    const opened = window.open(EXE_URL, "_blank", "noopener,noreferrer");
-    if (!opened) window.location.href = EXE_URL;
+    window.open(EXE_URL, "_blank", "noopener,noreferrer");
   }
 
   function enableDesktop() {
