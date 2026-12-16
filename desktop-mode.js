@@ -2,36 +2,38 @@
   "use strict";
 
   const EXE_URL = "https://github.com/nikitasibis5-web/Messenger/releases/latest/download/Pigeon-Mail-Setup.exe";
+  const GUIDE_URL = "./download.html";
   const mobileUA = /Android|iPhone|iPad|iPod|Mobile|IEMobile|Windows Phone/i;
   const wideScreen = window.matchMedia("(min-width: 900px)");
   const root = document.documentElement;
+  const isElectron = !!window.PigeonDesktop || /Electron\//i.test(navigator.userAgent);
 
   const desktopCss = `
-html.pm-desktop,html.pm-desktop body{width:100%;height:100%;min-width:900px;overflow:hidden}
+html.pm-desktop,html.pm-desktop body{width:100%;height:100%;min-width:900px;overflow:hidden;background:var(--bg)!important;color:var(--text)}
 html.pm-desktop body{display:block}
-html.pm-desktop #app-screen.active{display:grid;grid-template-columns:minmax(330px,390px) minmax(0,1fr);grid-template-rows:66px 58px minmax(0,1fr);gap:0;width:100%;max-width:1920px;height:100dvh;min-height:0;margin:0 auto;border:0;overflow:hidden}
-html.pm-desktop #app-screen>.header{grid-column:1/-1;grid-row:1;min-width:0;padding:10px 24px;border-bottom:1px solid var(--border)}
+html.pm-desktop #app-screen.active{display:grid;grid-template-columns:minmax(330px,390px) minmax(0,1fr);grid-template-rows:66px 58px minmax(0,1fr);gap:0;width:100%;max-width:1920px;height:100dvh;min-height:0;margin:0 auto;border:0;overflow:hidden;background:var(--bg)!important;color:var(--text)}
+html.pm-desktop #app-screen>.header{grid-column:1/-1;grid-row:1;min-width:0;padding:10px 24px;border-bottom:1px solid var(--border);background:var(--surface)!important}
 html.pm-desktop #app-screen>.header h2{font-size:1.35rem}
 html.pm-desktop #app-screen>.header .header-actions{gap:10px}
 html.pm-desktop #app-screen>#net-banner{position:fixed;top:66px;left:0;right:0;z-index:90;box-shadow:0 6px 20px #0003}
-html.pm-desktop #app-screen>.tabs{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-content:stretch;gap:4px;padding:7px 8px;background:var(--surface);border-right:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden}
+html.pm-desktop #app-screen>.tabs{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-content:stretch;gap:4px;padding:7px 8px;background:var(--surface)!important;border-right:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden}
 html.pm-desktop #app-screen>.tabs .tab{min-width:0;flex:initial;justify-content:center;gap:5px;padding:10px 5px;border:0;border-radius:10px;font-size:.76rem;white-space:nowrap}
 html.pm-desktop #app-screen>.tabs .tab svg{width:17px;height:17px}
 html.pm-desktop #app-screen>.tabs .tab.active{background:var(--surface2);color:var(--primary2)}
 html.pm-desktop #app-screen>.tabs .tab-ink{display:none}
-html.pm-desktop #app-screen>.tab-content.active{grid-column:1;grid-row:3;display:flex;width:auto;max-width:none;min-width:0;min-height:0;margin:0;padding:0 0 12px;overflow-y:auto;border-right:1px solid var(--border);animation:fadeIn .18s ease}
+html.pm-desktop #app-screen>.tab-content.active{grid-column:1;grid-row:3;display:flex;width:auto;max-width:none;min-width:0;min-height:0;margin:0;padding:0 0 12px;overflow-y:auto;border-right:1px solid var(--border);background:var(--bg)!important;animation:fadeIn .18s ease}
 html.pm-desktop #app-screen>.tab-content .search-row{padding:14px 14px 6px}
 html.pm-desktop #app-screen>.tab-content .filters{padding:8px 14px;flex-wrap:wrap;overflow:visible}
-html.pm-desktop #app-screen>.tab-content .chat-list{padding:10px;gap:7px}
+html.pm-desktop #app-screen>.tab-content .chat-list{padding:10px;gap:7px;background:transparent}
 html.pm-desktop #app-screen>.tab-content .chat-item{padding:11px 12px}
-html.pm-desktop #app-screen>#chat-window{position:relative;inset:auto;grid-column:2;grid-row:2/4;width:auto;height:auto;min-width:0;min-height:0;z-index:2;border:0;border-left:1px solid var(--border);background:var(--bg);animation:none}
+html.pm-desktop #app-screen>#chat-window{position:relative;inset:auto;grid-column:2;grid-row:2/4;width:auto;height:auto;min-width:0;min-height:0;z-index:2;border:0;border-left:1px solid var(--border);background:var(--bg)!important;animation:none}
 html.pm-desktop #app-screen>#chat-window.active{display:flex;animation:fadeIn .2s ease}
 html.pm-desktop #app-screen>#chat-window.closing{animation:fadeOut .18s ease forwards}
-html.pm-desktop #app-screen>#chat-window .chat-header{padding:14px 22px;gap:10px}
-html.pm-desktop #app-screen>#chat-window .messages{padding:24px clamp(24px,4vw,82px)}
+html.pm-desktop #app-screen>#chat-window .chat-header{padding:14px 22px;gap:10px;background:var(--surface)!important}
+html.pm-desktop #app-screen>#chat-window .messages{padding:24px clamp(24px,4vw,82px);background-color:var(--bg)!important}
 html.pm-desktop #app-screen>#chat-window .msg-col{max-width:min(72%,760px)}
-html.pm-desktop #app-screen>#chat-window .input-area{padding:12px 22px 18px}
-html.pm-desktop #app-screen>#pm-desktop-welcome{grid-column:2;grid-row:2/4;display:flex;min-width:0;min-height:0;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:36px;text-align:center;background:radial-gradient(ellipse at 50% 35%,rgba(108,92,231,.12),transparent 58%),var(--bg);border-left:1px solid var(--border)}
+html.pm-desktop #app-screen>#chat-window .input-area{padding:12px 22px 18px;background:var(--surface)!important}
+html.pm-desktop #app-screen>#pm-desktop-welcome{grid-column:2;grid-row:2/4;display:flex;min-width:0;min-height:0;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:36px;text-align:center;background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--primary) 12%,transparent),transparent 58%),var(--bg)!important;border-left:1px solid var(--border)}
 html.pm-desktop #app-screen.pm-chat-open>#pm-desktop-welcome{display:none}
 html.pm-desktop #pm-desktop-welcome img{width:84px;height:84px;border-radius:24px;box-shadow:0 12px 42px #0005}
 html.pm-desktop #pm-desktop-welcome h2{font-size:1.55rem;font-weight:800;letter-spacing:-.03em}
@@ -39,7 +41,17 @@ html.pm-desktop #pm-desktop-welcome p{max-width:390px;color:var(--text2);line-he
 html.pm-desktop #pm-desktop-welcome .pm-welcome-caption{margin-top:5px;padding:9px 14px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text2);font-size:.78rem}
 html.pm-desktop #cf-apk-download-row{border:1px solid var(--border)}
 html.pm-desktop #cf-apk-download-row .avatar{background:linear-gradient(135deg,var(--primary),var(--accent))!important}
+html.pm-desktop #pm-desktop-guide-row{margin:8px;border:1px solid var(--border);background:var(--surface)!important}
+html.pm-desktop #pm-desktop-guide-row .avatar{background:var(--surface2)!important}
 html.pm-desktop #chat-window .msg-input{max-height:180px}
+html.pm-desktop #pm-desktop-update{position:fixed;z-index:1500;top:16px;right:20px;display:none;align-items:center;gap:12px;max-width:min(520px,calc(100vw - 40px));padding:12px 14px;border:1px solid var(--accent);border-radius:14px;background:var(--surface);color:var(--text);box-shadow:0 14px 44px #0006;backdrop-filter:blur(18px)}
+html.pm-desktop #pm-desktop-update.open{display:flex}
+html.pm-desktop #pm-desktop-update .pm-update-copy{min-width:150px;flex:1;font-size:13px;line-height:1.35}
+html.pm-desktop #pm-desktop-update .pm-update-copy small{display:block;margin-top:3px;color:var(--text2)}
+html.pm-desktop #pm-desktop-update button{padding:10px 14px;border:0;border-radius:10px;background:var(--primary);color:white;font-weight:800;white-space:nowrap}
+html.pm-desktop #pm-desktop-update button:disabled{opacity:.65;cursor:progress}
+html.pm-desktop .modal,.modal-box,.sheet-content{background-color:var(--surface)!important;color:var(--text)}
+html.pm-desktop .bottom-sheet,.modal{background:rgba(0,0,0,.68)}
 @media(max-width:1100px){
  html.pm-desktop #app-screen.active{grid-template-columns:minmax(300px,340px) minmax(0,1fr)}
  html.pm-desktop #app-screen>.tabs .tab{font-size:.7rem;gap:3px}
@@ -55,9 +67,14 @@ html.pm-desktop #chat-window .msg-input{max-height:180px}
   let chatWindow = null;
   let welcome = null;
   let chatObserver = null;
+  let updateBanner = null;
+  let updateButton = null;
+  let updateText = null;
+  let updateDownloaded = false;
 
   function isDesktop() {
-    return wideScreen.matches && !mobileUA.test(navigator.userAgent) &&
+    return !mobileUA.test(navigator.userAgent) &&
+      (isElectron || wideScreen.matches) &&
       !(window.CyberForceNative && window.CyberForceNative.isNative);
   }
 
@@ -90,30 +107,119 @@ html.pm-desktop #chat-window .msg-input{max-height:180px}
     appScreen.classList.toggle("pm-chat-open", chatWindow.classList.contains("active") && !chatWindow.classList.contains("closing"));
   }
 
-  function updateDownloadRow() {
-    const row = document.getElementById("cf-apk-download-row");
-    if (!row) return;
-    row.innerHTML = '<div class="avatar" aria-hidden="true">🖥️</div><div class="chat-info"><div class="chat-name">Скачать Pigeon Mail для Windows</div><div class="chat-preview">Установщик Windows · файл EXE</div></div><span class="mini-btn">Скачать ↓</span>';
-    row.setAttribute("role", "button");
-    row.setAttribute("tabindex", "0");
-    row.setAttribute("aria-label", "Скачать Pigeon Mail для Windows");
-    row.onclick = downloadWindows;
-    row.onkeydown = (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        downloadWindows();
-      }
-    };
+  function openGuide() {
+    const opened = window.open(GUIDE_URL, "_blank", "noopener,noreferrer");
+    if (!opened) window.location.href = GUIDE_URL;
   }
 
   function downloadWindows() {
     window.open(EXE_URL, "_blank", "noopener,noreferrer");
   }
 
+  function updateDownloadRow() {
+    const row = document.getElementById("cf-apk-download-row");
+    if (isElectron) {
+      if (row) row.remove();
+      const guide = document.getElementById("pm-desktop-guide-row");
+      if (guide) guide.remove();
+      ["#cyberforce-apk-download", "#btn-install-app", '[onclick="downloadApk()"]', '[onclick="downloadApp()"]'].forEach(selector => {
+        document.querySelectorAll(selector).forEach(element => element.remove());
+      });
+      return;
+    }
+    if (row) {
+      row.innerHTML = '<div class="avatar" aria-hidden="true">🖥️</div><div class="chat-info"><div class="chat-name">Скачать Pigeon Mail для Windows</div><div class="chat-preview">Установщик Windows · файл EXE</div></div><span class="mini-btn">Скачать ↓</span>';
+      row.setAttribute("role", "button");
+      row.setAttribute("tabindex", "0");
+      row.setAttribute("aria-label", "Скачать Pigeon Mail для Windows");
+      row.onclick = downloadWindows;
+      row.onkeydown = event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          downloadWindows();
+        }
+      };
+    }
+
+    const section = row && row.parentElement;
+    if (section && !document.getElementById("pm-desktop-guide-row")) {
+      const guide = document.createElement("div");
+      guide.className = "chat-item";
+      guide.id = "pm-desktop-guide-row";
+      guide.innerHTML = '<div class="avatar" aria-hidden="true">📖</div><div class="chat-info"><div class="chat-name">Как скачать и установить на ПК</div><div class="chat-preview">Пошаговая инструкция для Windows</div></div><span class="mini-btn">Открыть →</span>';
+      guide.onclick = openGuide;
+      section.insertBefore(guide, row.nextSibling);
+    }
+  }
+
+  function showUpdateBanner() {
+    if (!updateBanner) {
+      updateBanner = document.createElement("div");
+      updateBanner.id = "pm-desktop-update";
+      updateBanner.innerHTML = '<div class="pm-update-copy"><b id="pm-update-title">Доступно обновление Pigeon Mail</b><small id="pm-update-subtitle">Новая версия готова к установке</small></div><button id="pm-update-action" type="button">Обновить</button>';
+      document.body.appendChild(updateBanner);
+      updateButton = updateBanner.querySelector("#pm-update-action");
+      updateText = updateBanner.querySelector("#pm-update-subtitle");
+      updateButton.addEventListener("click", handleUpdateClick);
+    }
+    updateBanner.classList.add("open");
+  }
+
+  async function handleUpdateClick() {
+    if (!window.PigeonDesktop || !updateButton) return;
+    if (updateDownloaded) {
+      updateButton.disabled = true;
+      updateButton.textContent = "Перезапуск…";
+    } else {
+      updateButton.disabled = true;
+      updateButton.textContent = "Скачивание…";
+      if (updateText) updateText.textContent = "Загружаем обновление безопасным каналом.";
+    }
+    const result = await window.PigeonDesktop.installUpdate();
+    if (result && result.ok && result.installing) return;
+    if (result && result.ok && result.downloading) return;
+    updateButton.disabled = false;
+    updateButton.textContent = updateDownloaded ? "Перезапустить и обновить" : "Повторить";
+    if (updateText) updateText.textContent = result && result.error || "Не удалось загрузить обновление.";
+  }
+
+  function mountUpdateBridge() {
+    if (!isElectron || !window.PigeonDesktop || updateBanner) return;
+    window.PigeonDesktop.onUpdateAvailable(info => {
+      showUpdateBanner();
+      if (updateText) updateText.textContent = "Доступна версия " + (info.version || "новая") + ".";
+      updateButton.textContent = "Обновить";
+      updateButton.disabled = false;
+      updateDownloaded = false;
+    });
+    window.PigeonDesktop.onUpdateProgress(progress => {
+      showUpdateBanner();
+      const percent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
+      if (updateText) updateText.textContent = "Скачивание обновления: " + percent + "%";
+      updateButton.textContent = "Скачивание…";
+      updateButton.disabled = true;
+    });
+    window.PigeonDesktop.onUpdateDownloaded(info => {
+      updateDownloaded = true;
+      showUpdateBanner();
+      if (updateText) updateText.textContent = "Версия " + (info.version || "обновление") + " загружена.";
+      updateButton.textContent = "Перезапустить и обновить";
+      updateButton.disabled = false;
+    });
+    window.PigeonDesktop.onUpdateError(info => {
+      if (!updateBanner || !updateBanner.classList.contains("open")) return;
+      if (updateText) updateText.textContent = info && info.message || "Ошибка обновления.";
+      updateButton.textContent = "Повторить";
+      updateButton.disabled = false;
+    });
+    window.PigeonDesktop.checkForUpdates().catch(error => console.warn("Desktop update check:", error));
+  }
+
   function enableDesktop() {
     if (!buildDesktopPanel()) return;
     root.classList.add("pm-desktop");
     updateDownloadRow();
+    mountUpdateBridge();
   }
 
   function disableDesktop() {
