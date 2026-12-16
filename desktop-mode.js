@@ -18,6 +18,7 @@ html.pm-desktop #app-screen>.header h2:after{content:"РАБОЧЕЕ ПРОСТ�
 html.pm-desktop #app-screen>.header .icon-btn{width:42px;height:42px;border-radius:13px;border:1px solid var(--border);background:var(--surface2);transition:transform .16s ease,border-color .16s ease}
 html.pm-desktop #app-screen>.header .icon-btn:hover{transform:translateY(-2px);border-color:var(--primary)}
 html.pm-desktop #app-screen>.header h2{font-size:1.35rem}
+html.pm-desktop #phonebook-import-btn,html.pm-desktop #phonebook-vcf{display:none!important}
 html.pm-desktop #app-screen>.header .header-actions{gap:10px}
 html.pm-desktop #app-screen>#net-banner{position:fixed;top:66px;left:0;right:0;z-index:90;box-shadow:0 6px 20px #0003}
 html.pm-desktop #app-screen>.tabs{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-content:stretch;gap:6px;padding:9px 12px;background:var(--surface)!important;border-right:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden}
