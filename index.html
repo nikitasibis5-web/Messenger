@@ -690,6 +690,13 @@ async function boot(){
 fillCountries();syncVV();
 if(cfAuth&&typeof cfAuth.authStateReady==='function'){try{await Promise.race([cfAuth.authStateReady(),new Promise(resolve=>setTimeout(resolve,2500))]);}catch(e){console.warn('Firebase auth state wait skipped:',e);}}
 try{await openDB();}catch(e){document.getElementById('auth-screen').classList.add('active');authMsg('IndexedDB недоступна в этом браузере','err');hideBootScreen();return;}
+const resetKey='pigeon_mail_reset_20261216';
+if(localStorage.getItem(resetKey)!=='1'){
+ await wipeStores();await dbClear('kv');clearCustomSession();
+ localStorage.removeItem('cyberforce_v9');localStorage.removeItem('cyberforce_v8');localStorage.setItem(LOGGED_OUT,'1');
+ firebaseReady.then(a=>{if(a)a.signOut().catch(()=>{});}).catch(()=>{});
+ localStorage.setItem(resetKey,'1');
+}
 await migrateOld();
 const set=await kvGet('settings'),q=await kvGet('quests'),bl=await kvGet('blocked'),ob=await kvGet('outbox');
 if(set)Object.assign(state.settings,set);if(q)state.quests=q;if(bl)state.blocked=bl;if(ob)state.outbox=ob;
