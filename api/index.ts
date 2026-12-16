@@ -225,7 +225,6 @@ if (path === "/api/auth/register/start" && req.method === "POST") {
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return json({error:"invalid_email"},400,origin);
       if(password.length<6||password.length>200)return json({error:"weak_password"},400,origin);
       if(phone.length<10||name.length<2)return json({error:"invalid_profile"},400,origin);
-      if(ADMIN_PHONES.has(phone))return json({error:"admin_phone_migration_required"},403,origin);
       const usedEmail=await sql`SELECT 1 FROM cf_auth_users WHERE email=${email} LIMIT 1`;
       if(usedEmail.length)return json({error:"email_already_in_use"},409,origin);
       const key=await directoryKey(phone),usedPhone=await sql`SELECT 1 FROM cf_accounts WHERE account_key=${key} LIMIT 1`;
