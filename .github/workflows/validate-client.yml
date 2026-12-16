@@ -7,6 +7,9 @@ on:
       - "index.html"
       - "enhancements.js"
       - "desktop-mode.js"
+      - "download.html"
+      - "version.json"
+      - "desktop/**"
       - "native-bridge.js"
       - "scripts/**"
       - "package.json"
@@ -42,6 +45,6 @@ jobs:
       - name: Validate inline application JavaScript
         run: node scripts/check-inline-js.mjs
       - name: Validate JavaScript
-        run: node --check enhancements.js && node --check desktop-mode.js && node --check native-bridge.js && node --check scripts/patch-android-manifest.js
+        run: node --check enhancements.js && node --check desktop-mode.js && node --check native-bridge.js && node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check scripts/patch-android-manifest.js
       - name: Build web package
         run: npm run build:web
