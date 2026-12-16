@@ -445,6 +445,12 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 @keyframes pmBeakCatch{0%,48%{opacity:0;transform:translate(-7px,8px) scale(.75) rotate(-18deg)}55%{opacity:1;transform:translate(0,0) scale(1) rotate(0)}100%{opacity:1;transform:translate(0,0) scale(1) rotate(0)}}
 @keyframes pmLetterDropPickup{0%{transform:translate(0,-12vh) rotate(-8deg);opacity:1}32%{transform:translate(3vw,28vh) rotate(10deg);opacity:1}47%{transform:translate(5vw,40vh) rotate(15deg);opacity:1}53%{transform:translate(8vw,39vh) rotate(5deg) scale(.94);opacity:.75}58%{transform:translate(10vw,36vh) rotate(0) scale(.82);opacity:0}100%{transform:translate(110vw,-35vh) rotate(-20deg);opacity:0}}
 
+
+/* Clean Pigeon Mail artwork-matched background: no clouds, streaks or moving scenery. */
+#boot-screen{background:linear-gradient(145deg,#101747 0%,#202b70 28%,#354ca0 58%,#5145a1 100%)!important;color:#fff!important}
+#boot-screen:before,#boot-screen:after{display:none!important}
+#boot-screen .boot-sky{display:none!important}
+
 /* Logo-faithful loading flight: camera composition holds on the envelope until boot is truly complete. */
 #boot-screen .mail-flight{left:50%;top:42%;width:clamp(100px,23vw,142px);height:auto;transform:translate(-50%,-50%);animation:pmEnvelopeFocus 4.8s ease-in-out infinite;filter:drop-shadow(0 10px 14px #11194b55);z-index:3;will-change:transform}
 #boot-screen .pigeon-flight{left:-42%;top:28%;width:clamp(205px,49vw,320px);height:auto;opacity:0;z-index:4;overflow:visible;filter:drop-shadow(0 14px 17px #11194b88)}
