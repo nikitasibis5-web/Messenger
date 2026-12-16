@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { AccessToken } from "livekit-server-sdk";
 
 const databaseUrl = Bun.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required");
@@ -235,10 +236,11 @@ if (path === "/api/auth/register/start" && req.method === "POST") {
     if (path === "/api/auth/login/start" && req.method === "POST") {
       const unavailable=authReady(origin); if(unavailable)return unavailable;
       let body:any;try{body=await req.json()}catch{return json({error:"invalid_json"},400,origin)}
-      const email=String(body?.email||"").trim().toLowerCase(),password=String(body?.password||"");
+      const email=String(body?.email||"").trim().toLowerCase(),password=String(body?.password||""),phone=String(body?.phone||"").replace(/\D/g,"").slice(0,15);
+      if(phone.length<10||phone.length>15)return json({error:"invalid_profile"},400,origin);
       const rows=await sql`SELECT uid,email,password_hash,phone FROM cf_auth_users WHERE email=${email} LIMIT 1`;
       if(!rows.length)return json({error:"account_not_found"},404,origin);
-      if(!(await Bun.password.verify(password,rows[0].password_hash)))return json({error:"invalid_credentials"},401,origin);
+      if(!(await Bun.password.verify(password,rows[0].password_hash))||String(rows[0].phone||"").replace(/\D/g,"")!==phone)return json({error:"invalid_credentials"},401,origin);
       try{const challengeId=await createEmailChallenge(email,"login",{uid:String(rows[0].uid)});return json({ok:true,challengeId,expiresIn:600},200,origin)}
       catch(e:any){const c=String(e?.message||"");return json({error:c==="email_not_configured"?c:c==="email_rate_limited"?c:"email_delivery_failed"},c==="email_not_configured"?503:c==="email_rate_limited"?429:502,origin)}
     }
@@ -340,6 +342,45 @@ if (path === "/api/auth/register/start" && req.method === "POST") {
         uid: String(rows[0].uid), email: String(rows[0].email), phone: String(rows[0].phone),
         name: String(data.n || "Пользователь")
       } }, 200, origin);
+    }
+    if (path === "/api/admin/me" && req.method === "GET") {
+      const claims = await verifyRequestToken(req);
+      if (!claims?.sub) return json({ error: "unauthorized" }, 401, origin);
+      const users = await sql`SELECT uid, phone FROM cf_auth_users WHERE uid = ${String(claims.sub)} LIMIT 1`;
+      if (!users.length) return json({ error: "session_not_found" }, 401, origin);
+      const phone = String(users[0].phone || "").replace(/\D/g, "").slice(0, 15);
+      if (!ADMIN_PHONES.has(phone) || !(await accountOwnedBy(String(claims.sub), phone)))
+        return json({ error: "forbidden" }, 403, origin);
+      return json({ isAdmin: true, role: "admin", phone }, 200, origin);
+    }
+    if (path === "/api/calls/livekit-token" && req.method === "POST") {
+      const claims = await verifyRequestToken(req);
+      if (!claims?.sub) return json({ error: "unauthorized" }, 401, origin);
+      const apiKey = Bun.env.LIVEKIT_API_KEY || "";
+      const apiSecret = Bun.env.LIVEKIT_API_SECRET || "";
+      const serverUrl = Bun.env.LIVEKIT_URL || "wss://sibkuty-zgcij8vn.livekit.cloud";
+      if (!apiKey || !apiSecret) return json({ error: "livekit_not_configured" }, 503, origin);
+      let body: any;
+      try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+      const peerUid = String(body?.peerUid || "").slice(0, 128);
+      const callType = body?.callType === "video" ? "video" : "audio";
+      if (!peerUid || peerUid === String(claims.sub)) return json({ error: "invalid_peer" }, 400, origin);
+      const participants = await sql`SELECT uid, phone FROM cf_auth_users WHERE uid = ANY(${[String(claims.sub), peerUid]})`;
+      if (participants.length !== 2) return json({ error: "participant_not_found" }, 404, origin);
+      const pair = participants.map((row: any) => String(row.uid)).sort().join(":");
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pigeon-livekit-v1|" + pair));
+      const roomName = "pm-" + [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 40);
+      const me = participants.find((row: any) => String(row.uid) === String(claims.sub));
+      const accountKey = await directoryKey(String(me.phone));
+      const profile = await sql`SELECT data FROM cf_accounts WHERE account_key = ${accountKey} LIMIT 1`;
+      const token = new AccessToken(apiKey, apiSecret, {
+        identity: "u-" + String(claims.sub),
+        name: String(profile[0]?.data?.n || "Пользователь").slice(0, 80),
+        ttl: "10m"
+      });
+      token.addGrant({ roomJoin: true, room: roomName, canPublish: true, canSubscribe: true });
+      const participantToken = await token.toJwt();
+      return json({ server_url: serverUrl, participant_token: participantToken, room_name: roomName, call_type: callType }, 201, origin);
     }
     if (path === "/api/sync" && req.method === "GET") {
       const claims = await verifyRequestToken(req);
