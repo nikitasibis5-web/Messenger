@@ -391,57 +391,47 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 
 </style>
 <style>
-/* Pigeon Mail loading screen — final visual layer */
-#boot-screen{
- isolation:isolate;overflow:hidden;gap:15px;
- background:linear-gradient(155deg,#111b56 0%,#302b83 27%,#5146a7 49%,#3e83c2 75%,#b5d9f3 100%)!important;
- color:#fff!important;
-}
-#boot-screen:before{
- content:"";position:absolute;inset:-12%;z-index:-3;
- background:
- radial-gradient(ellipse at 18% 18%,rgba(159,157,255,.55),transparent 34%),
- radial-gradient(ellipse at 82% 34%,rgba(109,188,255,.42),transparent 38%),
- radial-gradient(ellipse at 48% 82%,rgba(220,232,255,.34),transparent 42%),
- linear-gradient(160deg,#111b56 0%,#302b83 36%,#477fc0 72%,#c0dff5 100%);
- animation:pmSkyGlow 12s ease-in-out infinite alternate;
-}
-#boot-screen:after{
- content:"";position:absolute;inset:-20%;z-index:-2;opacity:.22;
- background:repeating-linear-gradient(165deg,transparent 0 78px,rgba(255,255,255,.8) 80px 82px,transparent 85px 155px);
- animation:pmWind 6s linear infinite;
-}
+/* Pigeon Mail: falling letter, hidden bird, five-second pickup and takeoff */
+#boot-screen{isolation:isolate;overflow:hidden;gap:15px;background:linear-gradient(155deg,#111747 0%,#29266e 28%,#4c429b 53%,#4786c6 78%,#c2def4 100%)!important;color:#fff!important}
+#boot-screen:before{content:"";position:absolute;inset:-14%;z-index:-3;background:radial-gradient(ellipse at 18% 18%,rgba(173,164,255,.55),transparent 34%),radial-gradient(ellipse at 82% 34%,rgba(109,188,255,.42),transparent 38%),radial-gradient(ellipse at 48% 82%,rgba(220,232,255,.32),transparent 42%),linear-gradient(160deg,#111747,#393187 42%,#4786c6 76%,#c2def4);animation:pmSkyGlow 12s ease-in-out infinite alternate}
+#boot-screen:after{content:"";position:absolute;inset:-20%;z-index:-2;opacity:.22;background:repeating-linear-gradient(165deg,transparent 0 78px,rgba(255,255,255,.8) 80px 82px,transparent 85px 155px);animation:pmWind 6s linear infinite}
 #boot-screen .boot-sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
-#boot-screen .boot-cloud{fill:#fff;opacity:.76;filter:drop-shadow(0 12px 20px #11194b66);animation:pmCloud 27s linear infinite}
-#boot-screen .boot-cloud.cloud-two{opacity:.52;animation-duration:38s;animation-direction:reverse}
+#boot-screen .boot-cloud{fill:#fff;opacity:.8;filter:drop-shadow(0 12px 20px #11194b66);animation:pmCloud 27s linear infinite}
+#boot-screen .boot-cloud.cloud-two{opacity:.55;animation-duration:38s;animation-direction:reverse}
+#boot-screen .boot-cloud.cloud-three{opacity:.34;animation-duration:34s;animation-delay:-13s}
+#boot-screen .boot-cloud.cloud-four{opacity:.5;animation-duration:45s;animation-direction:reverse}
+#boot-screen .boot-cloud.cloud-five{opacity:.38;animation-duration:39s;animation-delay:-20s}
 #boot-screen .boot-wind{fill:none;stroke:#eaf4ff;stroke-width:3.5;stroke-linecap:round;opacity:.6;stroke-dasharray:30 25;animation:pmWindLine 4s linear infinite}
-#boot-screen .boot-brand,#boot-screen .boot-stage,#boot-screen #boot-detail,#boot-screen .boot-progress,#boot-screen .boot-step-meta,#boot-screen .boot-spinner{position:relative;z-index:4}
+#boot-screen .boot-brand,#boot-screen .boot-stage,#boot-screen #boot-detail,#boot-screen .boot-progress,#boot-screen .boot-step-meta,#boot-screen .boot-spinner{position:relative;z-index:5}
 #boot-screen .boot-brand{color:#fff;font-size:19px;text-shadow:0 3px 14px #11194b99}
 #boot-screen .boot-brand img{width:46px;height:46px;border-radius:15px;box-shadow:0 7px 25px #10174777}
-#boot-screen .boot-stage{font-size:clamp(21px,5vw,27px);font-weight:850;letter-spacing:-.025em;color:#fff;text-shadow:0 3px 16px #11194bcc}
+#boot-screen .boot-stage{font-size:clamp(21px,5vw,27px);font-weight:850;color:#fff;text-shadow:0 3px 16px #11194bcc}
 #boot-screen #boot-detail{max-width:390px;min-height:38px;line-height:1.5;color:#f2f6ff;font-size:14px;text-shadow:0 2px 9px #11194b99}
 #boot-screen .boot-progress{width:min(380px,82vw);height:7px;border-radius:99px;background:#ffffff45;box-shadow:0 3px 14px #11194b55;overflow:hidden}
 #boot-screen .boot-progress span{background:linear-gradient(90deg,#9c8cff,#8bd5ff,#fff)}
 #boot-screen .boot-step-meta{color:#e5edff;font-size:10px;text-shadow:0 2px 8px #11194b}
 #boot-screen .boot-spinner{border-color:#ffffff55;border-top-color:#fff;filter:drop-shadow(0 2px 8px #11194b88)}
-#boot-screen .mail-flight{position:absolute;left:-18%;top:57%;width:clamp(74px,17vw,104px);height:auto;z-index:2;filter:drop-shadow(0 12px 12px #11194b66);animation:pmLetterRide 8.5s linear infinite;pointer-events:none}
-#boot-screen .pigeon-flight{position:absolute;left:-25%;top:38%;width:clamp(175px,43vw,285px);height:auto;z-index:3;opacity:0;filter:drop-shadow(0 15px 16px #11194b77);transform-origin:center;pointer-events:none}
-#boot-screen .pigeon-body{transform-origin:256px 256px;animation:pmBodyBob .9s ease-in-out infinite}
-#boot-screen .pigeon-wing{transform-origin:240px 270px;animation:pmWing .32s ease-in-out infinite alternate}
-#boot-screen .pigeon-envelope{animation:pmEnvelopeSwing .85s ease-in-out infinite}
-#boot-screen[data-mail-stage="final"] .pigeon-flight{opacity:1;animation:pmPigeonChase 8.5s 1.05s linear infinite}
-#boot-screen[data-mail-stage="final"] .mail-flight{animation:pmLetterRide 8.5s linear infinite}
+#boot-screen .mail-flight{position:absolute;left:42%;top:-16%;width:clamp(72px,17vw,105px);height:auto;z-index:2;filter:drop-shadow(0 12px 12px #11194b66);animation:pmLetterFall 6.8s cubic-bezier(.35,.02,.72,.95) infinite;pointer-events:none}
+#boot-screen .pigeon-flight{position:absolute;left:-42%;top:43%;width:clamp(185px,47vw,300px);height:auto;z-index:3;opacity:0;filter:drop-shadow(0 15px 16px #11194b88);transform-origin:center;pointer-events:none}
+#boot-screen .pigeon-body{transform-origin:256px 256px;animation:pmBodyBob .72s ease-in-out infinite}
+#boot-screen .pigeon-wing{transform-box:fill-box;transform-origin:20% 50%;animation:pmWing .23s ease-in-out infinite alternate}
+#boot-screen .pigeon-envelope{transform-origin:430px 160px;animation:pmLetterSwing .5s ease-in-out infinite}
+#boot-screen[data-mail-stage="final"] .pigeon-flight{opacity:1;animation:pmPickupTakeoff 5s cubic-bezier(.25,.7,.25,1) both}
+#boot-screen[data-mail-stage="final"] .mail-flight{animation:pmLetterDropPickup 5s ease-in-out both}
 #boot-screen[data-mode="waiting"] .boot-stage{color:#fff}
+#boot-screen.pm-shake{animation:pmScreenShake .11s linear infinite}
 @keyframes pmSkyGlow{from{transform:scale(1);filter:saturate(1)}to{transform:scale(1.06);filter:saturate(1.25)}}
 @keyframes pmWind{to{background-position:0 155px}}
 @keyframes pmCloud{from{transform:translateX(-22%)}to{transform:translateX(38%)}}
 @keyframes pmWindLine{to{stroke-dashoffset:-165}}
-@keyframes pmLetterRide{0%{transform:translate(-5vw,20px) rotate(-13deg)}25%{transform:translate(24vw,-7px) rotate(5deg)}55%{transform:translate(66vw,-22px) rotate(-3deg)}100%{transform:translate(132vw,-5px) rotate(-8deg)}}
-@keyframes pmPigeonChase{0%{transform:translate(-22vw,74px) scale(.66)}18%{transform:translate(-5vw,44px) scale(.82)}38%{transform:translate(24vw,22px) scale(.96)}58%{transform:translate(55vw,4px) scale(1)}100%{transform:translate(132vw,-16px) scale(.95)}}
-@keyframes pmBodyBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-8px) rotate(1deg)}}
-@keyframes pmWing{from{transform:rotate(-12deg) translateY(4px)}to{transform:rotate(15deg) translateY(-11px)}}
-@keyframes pmEnvelopeSwing{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(4deg)}}
-@media(max-height:650px){#boot-screen{gap:9px}#boot-screen .boot-brand img{width:36px;height:36px}#boot-screen .mail-flight{top:60%}#boot-screen .pigeon-flight{top:39%;width:clamp(145px,35vw,220px)}}
+@keyframes pmLetterFall{0%{transform:translate(0,-12vh) rotate(-8deg)}35%{transform:translate(5vw,28vh) rotate(9deg)}70%{transform:translate(-3vw,60vh) rotate(-5deg)}100%{transform:translate(2vw,112vh) rotate(14deg)}}
+@keyframes pmLetterDropPickup{0%{transform:translate(0,-12vh) rotate(-8deg);opacity:1}30%{transform:translate(5vw,30vh) rotate(12deg);opacity:1}48%{transform:translate(2vw,43vh) rotate(20deg);opacity:1}62%{transform:translate(5vw,40vh) rotate(0deg) scale(.88);opacity:0}100%{transform:translate(90vw,-20vh) rotate(-20deg);opacity:0}}
+@keyframes pmPickupTakeoff{0%{opacity:0;transform:translate(-38vw,60vh) scale(.72) rotate(8deg)}18%{opacity:1;transform:translate(-10vw,30vh) scale(.9) rotate(2deg)}35%{transform:translate(16vw,13vh) scale(1) rotate(-3deg)}48%{transform:translate(24vw,10vh) scale(1) rotate(0deg)}60%{transform:translate(26vw,8vh) scale(1) rotate(-3deg)}70%{transform:translate(40vw,-3vh) scale(1.05) rotate(-10deg)}100%{transform:translate(145vw,-55vh) scale(.72) rotate(-18deg)}}
+@keyframes pmBodyBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-7px) rotate(1deg)}}
+@keyframes pmWing{from{transform:rotate(-25deg) translateY(4px)}to{transform:rotate(24deg) translateY(-12px)}}
+@keyframes pmLetterSwing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
+@keyframes pmScreenShake{0%{transform:translate(0,0)}25%{transform:translate(3px,-2px)}50%{transform:translate(-3px,2px)}75%{transform:translate(2px,3px)}100%{transform:translate(-2px,-3px)}}
+@media(max-height:650px){#boot-screen{gap:9px}#boot-screen .boot-brand img{width:36px;height:36px}#boot-screen .mail-flight{width:68px}#boot-screen .pigeon-flight{width:clamp(150px,38vw,230px)}}
 @media(prefers-reduced-motion:reduce){#boot-screen:before,#boot-screen:after,#boot-screen .boot-cloud,#boot-screen .boot-wind,#boot-screen .mail-flight,#boot-screen .pigeon-flight,#boot-screen .pigeon-body,#boot-screen .pigeon-wing{animation-duration:18s}}
 </style>
 </head>
@@ -450,6 +440,9 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 <svg class="boot-sky" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
  <g class="boot-cloud"><path d="M-120 210c0-38 31-69 69-69 8-49 51-86 102-86 44 0 82 27 96 66 8-3 17-5 27-5 45 0 82 37 82 82s-37 82-82 82h-224c-39 0-70-31-70-70z"/></g>
  <g class="boot-cloud cloud-two"><path d="M920 260c0-30 24-54 54-54 7-39 40-68 80-68 34 0 64 21 75 52 7-3 14-4 21-4 36 0 65 29 65 65s-29 65-65 65H975c-30 0-55-25-55-56z"/></g>
+ <g class="boot-cloud cloud-three"><path d="M430 120c0-25 20-45 45-45 8-38 41-65 80-65 35 0 65 21 77 52 7-3 14-4 21-4 34 0 62 28 62 62s-28 62-62 62H485c-30 0-55-25-55-62z"/></g>
+ <g class="boot-cloud cloud-four"><path d="M-70 760c0-30 24-54 54-54 8-43 45-75 90-75 38 0 71 24 83 58 8-3 16-5 24-5 39 0 70 31 70 70s-31 70-70 70H-10c-33 0-60-27-60-64z"/></g>
+ <g class="boot-cloud cloud-five"><path d="M1110 700c0-24 19-43 43-43 7-34 37-59 72-59 31 0 58 19 68 47 6-2 12-4 18-4 31 0 56 25 56 56s-25 56-56 56h-147c-30 0-54-24-54-53z"/></g>
  <path class="boot-wind" d="M-80 420c180-90 270 70 450-10s250-45 410 0 260 40 430-28 210-40 300-5M-80 505c150-65 245 45 390 4s230-28 360 8 250 45 390-5 260-45 450 8M-70 650c180-75 270 35 420-3s250-24 390 15 270 28 420-10 230-24 360 15"/>
 </svg>
 <svg class="mail-flight" viewBox="0 0 100 72" aria-hidden="true"><path d="M9 18Q50 4 91 18L50 49Z" fill="#fff" stroke="#347ba7" stroke-width="3"/><path d="M9 18L50 49 91 18" fill="none" stroke="#347ba7" stroke-width="3"/><path d="M9 18L50 49 9 59Z" fill="#eaf7ff" stroke="#347ba7" stroke-width="2"/><path d="M91 18L50 49 91 59Z" fill="#d7effb" stroke="#347ba7" stroke-width="2"/><path d="M9 59L50 30 91 59" fill="#fff" stroke="#347ba7" stroke-width="2"/></svg>
@@ -459,15 +452,32 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
   <linearGradient id="pmEnv" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dbe7ff"/></linearGradient>
  </defs>
  <g class="pigeon-body">
-  <path d="M93 341c47-70 102-109 164-126-17-35-5-76 34-103-3 34 14 53 43 64 34 13 63 8 96-9-11 38-35 65-68 82 31 16 53 39 70 69-49-12-86-8-121 13-65 39-129 43-218 15z" fill="url(#pmBird)"/>
-  <path class="pigeon-wing" d="M148 320c46-50 86-75 134-86-21 34-45 63-75 88 47-18 83-19 122-5-49 42-108 58-181 49z" fill="#7fa6ec"/>
-  <circle cx="326" cy="177" r="6" fill="#24336e"/>
-  <path d="m419 248 47 12-45 18z" fill="#f3bd72"/>
-  <g class="pigeon-envelope">
-   <path d="M177 291c37-11 75-14 112-7l82 55c-48 21-105 27-170 11z" fill="url(#pmEnv)" stroke="#d7e5ff" stroke-width="7" stroke-linejoin="round"/>
-   <path d="m177 291 96 63 98-15" fill="none" stroke="#8098d8" stroke-width="6" stroke-linejoin="round"/>
-   <path d="M273 354v-39l49 39" fill="#dbe7ff"/>
-   <path d="M205 315h51m-51 18h37" stroke="#879bd0" stroke-width="5" stroke-linecap="round"/>
+  <!-- rounded chest and neck -->
+  <path d="M91 343c28-63 81-112 151-139 25-10 45-22 60-43 13-20 19-43 43-59 7 28-2 52-18 71 42 13 83 7 126-17-10 34-31 61-65 78 39 20 65 48 84 87-45-18-88-19-124-4-36 15-66 44-119 53-48 8-91-2-138-27z" fill="url(#pmBird)" stroke="#d8e8ff" stroke-width="5" stroke-linejoin="round"/>
+  <!-- tail feathers -->
+  <path d="M111 330 34 365q35 8 85-1l-57 37q49-2 91-27" fill="#a9c5ed" stroke="#e5efff" stroke-width="5" stroke-linejoin="round"/>
+  <!-- far wing -->
+  <path d="M162 286c28-54 77-92 133-108-13 28-30 52-52 72 42-24 82-31 124-24-39 35-77 58-119 74 40-6 71-1 101 14-65 37-128 45-187 23z" fill="#a7c3ed" stroke="#e4efff" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M185 284q47-54 93-76M215 299q51-43 105-53M246 313q48-29 91-30" fill="none" stroke="#789bd0" stroke-width="8" stroke-linecap="round" opacity=".8"/>
+  <!-- head and face -->
+  <path d="M299 171c-1-35 22-69 56-78 28-8 56 2 77 21-10 23-31 40-56 47-22 6-49 10-77 10z" fill="#f8fbff" stroke="#d9e8ff" stroke-width="4"/>
+  <path d="M350 103q27-18 54 3" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".8"/>
+  <circle cx="385" cy="127" r="10" fill="#fff"/><circle cx="388" cy="128" r="5.5" fill="#1e2851"/><circle cx="390" cy="126" r="1.8" fill="#fff"/>
+  <path d="M422 143q24 2 44 17-22 14-45 7l-12-10z" fill="#e9a85d" stroke="#c77c48" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M427 162q20 3 35-2" fill="none" stroke="#a95d43" stroke-width="2"/>
+  <!-- neck iridescence -->
+  <path d="M319 177q32 16 66-2-12 30-43 39-21-9-23-37z" fill="#8b9edb" opacity=".65"/>
+  <!-- near wing, layered feathers -->
+  <path class="pigeon-wing" d="M139 310c40-65 96-105 160-117-13 31-37 60-68 83 48-22 95-23 139-8-43 39-91 63-144 72 44-3 78 6 108 25-70 31-135 35-195 7z" fill="#789bdc" stroke="#dceaff" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M161 316q58-69 117-92M190 337q63-59 128-72M225 350q60-43 113-47" fill="none" stroke="#d7e6ff" stroke-width="8" stroke-linecap="round" opacity=".92"/>
+  <path d="M180 323q40-43 75-62M211 339q43-38 83-49M246 349q40-27 74-31" fill="none" stroke="#5279c5" stroke-width="4" stroke-linecap="round" opacity=".65"/>
+  <!-- small feet -->
+  <path d="M259 380l-5 19m5-4-13 8m13-8 10 8" stroke="#d18d68" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <!-- letter carried in the beak; it swings then locks during the grab -->
+  <g class="pigeon-envelope beak-letter">
+   <path d="M428 158l55 5 7 47-57-5z" fill="url(#pmEnv)" stroke="#8da8dd" stroke-width="4" stroke-linejoin="round"/>
+   <path d="m428 158 34 29 28-24M433 205l29-18 28 23" fill="none" stroke="#7894d2" stroke-width="3" stroke-linejoin="round"/>
+   <path d="M442 175l25 2" stroke="#9baee0" stroke-width="3" stroke-linecap="round"/>
   </g>
  </g>
 </svg>
@@ -844,7 +854,8 @@ function setBootProgress(title,detail,step,total=10,mode='loading'){
  el.dataset.mailStage=(app&&app.classList.contains('active')&&(current/count)>=0.82)?'final':'early';
  if(fill)fill.style.width=Math.round(current/count*100)+'%';if(meta)meta.textContent='Этап '+current+' из '+count;if(bar)bar.setAttribute('aria-valuenow',String(current));
 }
-function hideBootScreen(){if(cloudStartupPending)return;const el=document.getElementById('boot-screen');if(el){setBootProgress('Всё готово','Pigeon Mail запущен.',10,10,'done');el.hidden=true;}}
+let bootFinalSequenceStarted=false;
+function hideBootScreen(){if(cloudStartupPending)return;const el=document.getElementById('boot-screen');if(!el)return;if(bootFinalSequenceStarted)return;bootFinalSequenceStarted=true;setBootProgress('Почти готово — голубь несёт письмо','Голубь подхватывает конверт и летит к вам.',10,10,'done');el.dataset.mailStage='final';el.classList.remove('pm-shake');setTimeout(()=>{el.classList.add('pm-shake');},3200);setTimeout(()=>{el.classList.remove('pm-shake');el.hidden=true;},5000);}
 function showContactsBootWait(){const el=document.getElementById('boot-screen');if(!el)return;el.hidden=false;let b=document.getElementById('boot-sync-retry');if(!b){b=document.createElement('button');b.id='boot-sync-retry';b.type='button';b.textContent='Повторить сейчас';b.style.cssText='margin-top:12px;padding:12px 18px;border:1px solid var(--border);border-radius:12px;background:var(--primary);color:#fff;font-weight:700;cursor:pointer';b.onclick=retryStartupCloudSync;el.appendChild(b);}}
 async function retryStartupCloudSync(){
  if(cloudStartupRetryBusy)return;cloudStartupRetryBusy=true;const b=document.getElementById('boot-sync-retry');if(b){b.disabled=true;b.textContent='Проверяем…';}
@@ -908,7 +919,6 @@ async function boot(){
   document.getElementById('auth-screen').classList.add('active');
   setBootProgress('Загружаем поле входа','Введите данные аккаунта. Чаты, сообщения, новости и контакты пока не загружаются.',1,1,'done');
   const bootVisual=document.getElementById('boot-screen');if(bootVisual)bootVisual.dataset.mailStage='final';
-  await new Promise(resolve=>setTimeout(resolve,1600));
   hideBootScreen();
   window.addEventListener('error',e=>{try{toast('Ошибка: '+(e.message||''),'error');}catch(_){}});
   return;
