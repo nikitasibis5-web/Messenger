@@ -1,9 +1,10 @@
 {
-  "version": 35,
-  "versionName": "1.14.8",
-  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/PigeonMail.apk?v=1.14.8",
+  "version": 36,
+  "versionName": "1.14.9",
+  "versionCode": 23,
+  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/PigeonMail.apk?v=1.14.9",
   "releaseNotes": [
-    "Молнии стали реалистичнее: добавлены разветвления, яркое белое ядро и мягкое свечение",
-    "Добавлены нерегулярные вспышки молний на фоне в темах Флэш и Обратный Флэш"
+    "Исправлена повторная просьба скачать уже установленное обновление",
+    "Добавлено подтверждение email шестизначным кодом при регистрации и каждом входе"
   ]
 }
