@@ -426,7 +426,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 @keyframes pmWindLine{to{stroke-dashoffset:-165}}
 @keyframes pmLetterFall{0%{transform:translate(0,-12vh) rotate(-8deg)}35%{transform:translate(5vw,28vh) rotate(9deg)}70%{transform:translate(-3vw,60vh) rotate(-5deg)}100%{transform:translate(2vw,112vh) rotate(14deg)}}
 @keyframes pmLetterDropPickup{0%{transform:translate(0,-12vh) rotate(-8deg);opacity:1}30%{transform:translate(5vw,30vh) rotate(12deg);opacity:1}48%{transform:translate(2vw,43vh) rotate(20deg);opacity:1}62%{transform:translate(5vw,40vh) rotate(0deg) scale(.88);opacity:0}100%{transform:translate(90vw,-20vh) rotate(-20deg);opacity:0}}
-@keyframes pmPickupTakeoff{0%{opacity:0;transform:translate(-42vw,62vh) scale(.72) rotate(7deg)}20%{opacity:1;transform:translate(-18vw,43vh) scale(.86) rotate(2deg)}42%{opacity:1;transform:translate(2vw,30vh) scale(.98) rotate(-2deg)}52%{opacity:1;transform:translate(8vw,27vh) scale(1) rotate(0)}60%{opacity:1;transform:translate(10vw,25vh) scale(1) rotate(-3deg)}72%{opacity:1;transform:translate(35vw,5vh) scale(1.04) rotate(-9deg)}100%{opacity:0;transform:translate(150vw,-58vh) scale(.68) rotate(-18deg)}}18%{opacity:1;transform:translate(-10vw,30vh) scale(.9) rotate(2deg)}35%{transform:translate(16vw,13vh) scale(1) rotate(-3deg)}48%{transform:translate(24vw,10vh) scale(1) rotate(0deg)}60%{transform:translate(26vw,8vh) scale(1) rotate(-3deg)}70%{transform:translate(40vw,-3vh) scale(1.05) rotate(-10deg)}100%{transform:translate(145vw,-55vh) scale(.72) rotate(-18deg)}}
+@keyframes pmPickupTakeoff{0%{opacity:0;transform:translate(-44vw,18vh) scale(.72) rotate(4deg)}32%{opacity:1;transform:translate(-9vw,3vh) scale(.92) rotate(0)}48%{opacity:1;transform:translate(2vw,0) scale(1) rotate(-2deg)}60%{opacity:1;transform:translate(2vw,-1vh) scale(1) rotate(-2deg)}72%{opacity:1;transform:translate(30vw,-13vh) scale(1.02) rotate(-9deg)}100%{opacity:0;transform:translate(150vw,-58vh) scale(.68) rotate(-18deg)}}20%{opacity:1;transform:translate(-18vw,43vh) scale(.86) rotate(2deg)}42%{opacity:1;transform:translate(2vw,30vh) scale(.98) rotate(-2deg)}52%{opacity:1;transform:translate(8vw,27vh) scale(1) rotate(0)}60%{opacity:1;transform:translate(10vw,25vh) scale(1) rotate(-3deg)}72%{opacity:1;transform:translate(35vw,5vh) scale(1.04) rotate(-9deg)}100%{opacity:0;transform:translate(150vw,-58vh) scale(.68) rotate(-18deg)}}18%{opacity:1;transform:translate(-10vw,30vh) scale(.9) rotate(2deg)}35%{transform:translate(16vw,13vh) scale(1) rotate(-3deg)}48%{transform:translate(24vw,10vh) scale(1) rotate(0deg)}60%{transform:translate(26vw,8vh) scale(1) rotate(-3deg)}70%{transform:translate(40vw,-3vh) scale(1.05) rotate(-10deg)}100%{transform:translate(145vw,-55vh) scale(.72) rotate(-18deg)}}
 @keyframes pmBodyBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-7px) rotate(1deg)}}
 @keyframes pmWing{from{transform:rotate(-25deg) translateY(4px)}to{transform:rotate(24deg) translateY(-12px)}}
 @keyframes pmLetterSwing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
@@ -444,6 +444,22 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 #boot-screen .mail-flight{width:clamp(76px,18vw,112px)}
 @keyframes pmBeakCatch{0%,48%{opacity:0;transform:translate(-7px,8px) scale(.75) rotate(-18deg)}55%{opacity:1;transform:translate(0,0) scale(1) rotate(0)}100%{opacity:1;transform:translate(0,0) scale(1) rotate(0)}}
 @keyframes pmLetterDropPickup{0%{transform:translate(0,-12vh) rotate(-8deg);opacity:1}32%{transform:translate(3vw,28vh) rotate(10deg);opacity:1}47%{transform:translate(5vw,40vh) rotate(15deg);opacity:1}53%{transform:translate(8vw,39vh) rotate(5deg) scale(.94);opacity:.75}58%{transform:translate(10vw,36vh) rotate(0) scale(.82);opacity:0}100%{transform:translate(110vw,-35vh) rotate(-20deg);opacity:0}}
+
+/* Logo-faithful loading flight: camera composition holds on the envelope until boot is truly complete. */
+#boot-screen .mail-flight{left:50%;top:42%;width:clamp(100px,23vw,142px);height:auto;transform:translate(-50%,-50%);animation:pmEnvelopeFocus 3.6s ease-in-out infinite;filter:drop-shadow(0 16px 22px #11194b77);z-index:3}
+#boot-screen .pigeon-flight{left:-42%;top:28%;width:clamp(205px,49vw,320px);height:auto;opacity:0;z-index:4;overflow:visible;filter:drop-shadow(0 14px 17px #11194b88)}
+#boot-screen .pigeon-body{transform-origin:256px 256px;animation:pmBodyBob .75s ease-in-out infinite}
+#boot-screen .pigeon-wing{transform-box:fill-box;transform-origin:48% 40%;animation:pmWing .22s ease-in-out infinite alternate}
+#boot-screen .beak-letter{opacity:0}
+#boot-screen[data-mail-stage="approach"] .pigeon-flight{opacity:1;animation:pmBirdApproachWait 4.8s cubic-bezier(.2,.65,.25,1) infinite}
+#boot-screen[data-mail-stage="approach"] .mail-flight{animation:pmEnvelopeFocus 3.6s ease-in-out infinite}
+#boot-screen[data-mail-stage="final"] .pigeon-flight{opacity:1;animation:pmPickupTakeoff 5s cubic-bezier(.25,.7,.25,1) both}
+#boot-screen[data-mail-stage="final"] .beak-letter{animation:pmBeakCatch 5s ease-in-out both}
+#boot-screen[data-mail-stage="final"] .mail-flight{animation:pmLetterDropPickup 5s ease-in-out both}
+@keyframes pmEnvelopeFocus{0%,100%{transform:translate(-50%,-50%) scale(1) rotate(-2deg)}50%{transform:translate(-50%,-50%) scale(1.07) rotate(2deg)}}
+@keyframes pmBirdApproachWait{0%{opacity:0;transform:translate(-8vw,10vh) scale(.7) rotate(4deg)}38%{opacity:1;transform:translate(34vw,9vh) scale(.98) rotate(0)}52%,86%{opacity:1;transform:translate(34vw,8vh) scale(.98) rotate(-2deg)}100%{opacity:0;transform:translate(38vw,5vh) scale(.98) rotate(-3deg)}}
+@keyframes pmBeakCatch{0%,46%{opacity:0;transform:translate(-7px,8px) scale(.7)}54%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:1;transform:translate(0,0) scale(1)}}
+@keyframes pmLetterDropPickup{0%{transform:translate(-50%,-50%) scale(1.04);opacity:1}42%{transform:translate(-50%,-50%) scale(1.12);opacity:1}54%{transform:translate(-15vw,-5vh) scale(.35);opacity:.3}61%{transform:translate(-15vw,-5vh) scale(.2);opacity:0}100%{transform:translate(100vw,-50vh) scale(.1);opacity:0}}
 </style>
 </head>
 <body data-theme="cyber">
@@ -470,28 +486,18 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 </svg>
 <svg class="pigeon-flight" viewBox="0 0 512 512" aria-hidden="true">
  <defs>
-  <linearGradient id="pmBirdBody" x1=".1" y1="0" x2=".9" y2="1"><stop stop-color="#fff"/><stop offset=".52" stop-color="#e8f2ff"/><stop offset="1" stop-color="#9db9e8"/></linearGradient>
-  <linearGradient id="pmBirdWing" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b8d0f7"/><stop offset=".55" stop-color="#6588ce"/><stop offset="1" stop-color="#344f9a"/></linearGradient>
-  <linearGradient id="pmBirdNeck" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4fc5b5"/><stop offset=".5" stop-color="#6578c8"/><stop offset="1" stop-color="#a77bd5"/></linearGradient>
-  <linearGradient id="pmBirdBeak" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffd38a"/><stop offset="1" stop-color="#d98242"/></linearGradient>
+  <linearGradient id="bird" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#b9d8ff"/></linearGradient>
  </defs>
  <g class="pigeon-body">
-  <path d="M91 343c24-63 83-116 158-144 29-11 46-28 57-52 10-23 22-46 49-57 25-10 58-3 79 17-9 21-27 37-52 48 29 7 61 2 94-14-10 30-33 54-66 68 36 18 65 48 82 83-43-15-82-17-117-3-35 14-63 41-112 52-58 13-112 0-172 2z" fill="url(#pmBirdBody)" stroke="#f8fbff" stroke-width="7" stroke-linejoin="round"/>
-  <path d="M111 333 32 365q38 10 91-2l-57 38q55-1 101-32" fill="#8faee2" stroke="#e7f0ff" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M154 300c37-69 98-119 171-137-19 34-43 61-75 84 55-26 111-28 161-8-45 42-97 67-153 80 51-3 92 8 127 32-82 35-160 39-231 4z" fill="url(#pmBirdWing)" stroke="#e7f0ff" stroke-width="7" stroke-linejoin="round"/>
-  <path d="M180 302q64-76 129-105M210 329q68-62 145-79M245 350q67-43 126-49" fill="none" stroke="#e4edff" stroke-width="10" stroke-linecap="round" opacity=".9"/>
-  <path d="M318 179q31 17 68-1-13 38-49 43-20-11-19-42z" fill="url(#pmBirdNeck)" opacity=".95"/>
-  <path d="M304 164c-8-33 10-74 45-91 35-17 76-5 99 23-13 27-38 45-70 53-23 6-47 11-74 15z" fill="url(#pmBirdBody)" stroke="#f8fbff" stroke-width="6"/>
-  <path d="M355 94q31-22 61 2" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".85"/>
-  <ellipse cx="390" cy="126" rx="11" ry="12" fill="#fff"/><circle cx="393" cy="127" r="6.5" fill="#1c2c58"/><circle cx="395" cy="124" r="2.2" fill="#fff"/>
-  <path d="M431 143q25 1 45 16-21 16-47 8l-13-12z" fill="url(#pmBirdBeak)" stroke="#c77845" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M430 163q20 5 37-2" fill="none" stroke="#a75e42" stroke-width="2.5"/>
-  <path d="M260 379l-5 20m5-5-13 9m13-9 11 9" stroke="#d18d68" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M93 341c47-70 102-109 164-126-17-35-5-76 34-103-3 34 14 53 43 64 34 13 63 8 96-9-11 38-35 65-68 82 31 16 53 39 70 69-49-12-86-8-121 13-65 39-129 43-218 15z" fill="url(#bird)"/>
+  <path class="pigeon-wing" d="M148 320c46-50 86-75 134-86-21 34-45 63-75 88 47-18 83-19 122-5-49 42-108 58-181 49z" fill="#7fa6ec"/>
+  <circle cx="326" cy="177" r="6" fill="#24336e"/>
+  <path d="m419 248 47 12-45 18z" fill="#f3bd72"/>
   <g class="pigeon-envelope beak-letter">
-   <rect x="449" y="151" width="39" height="31" rx="5" fill="#fff" stroke="#8da8dd" stroke-width="3"/>
-   <path d="m450 154 18 15 19-15" fill="none" stroke="#7894d2" stroke-width="2.5"/>
-   <rect x="460" y="158" width="17" height="17" rx="5" fill="#2857bd"/>
-   <path d="M462 168q4-7 9-7 3 0 5 2-2 3-6 4 4 2 5 5-5-2-8 0l-4-1 2-3z" fill="#fff"/>
+   <path d="M177 291c37-11 75-14 112-7l82 55c-48 21-105 27-170 11z" fill="#fff" stroke="#d7e5ff" stroke-width="7" stroke-linejoin="round"/>
+   <path d="m177 291 96 63 98-15" fill="none" stroke="#8098d8" stroke-width="6" stroke-linejoin="round"/>
+   <path d="M273 354v-39l49 39" fill="#dbe7ff"/>
+   <path d="M205 315h51m-51 18h37" stroke="#879bd0" stroke-width="5" stroke-linecap="round"/>
   </g>
  </g>
 </svg>
@@ -865,7 +871,7 @@ function setBootProgress(title,detail,step,total=10,mode='loading'){
  const heading=document.getElementById('boot-stage'),copy=document.getElementById('boot-detail'),fill=document.getElementById('boot-progress-fill'),meta=document.getElementById('boot-step-meta'),bar=el.querySelector('.boot-progress');
  if(heading&&title)heading.textContent=title;if(copy&&detail)copy.textContent=detail;
  const count=Math.max(1,Number(total)||10),current=Math.max(1,Math.min(count,Number(step)||1));
- el.dataset.mailStage=(app&&app.classList.contains('active')&&(current/count)>=0.82)?'final':'early';
+ el.dataset.mailStage=(app&&app.classList.contains('active'))?'approach':'early';
  if(fill)fill.style.width=Math.round(current/count*100)+'%';if(meta)meta.textContent='Этап '+current+' из '+count;if(bar)bar.setAttribute('aria-valuenow',String(current));
 }
 let bootFinalSequenceStarted=false;
