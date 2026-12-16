@@ -33,27 +33,18 @@ jobs:
         working-directory: desktop
         run: npm install
 
-      - name: Build Windows installer
+      - name: Build and publish Windows updater package
         working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build
 
-      - name: Upload installer artifact
+      - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: Pigeon-Mail-Windows-Setup
-          path: desktop/dist/Pigeon-Mail-Setup.exe
+          path: |
+            desktop/dist/Pigeon-Mail-Setup.exe
+            desktop/dist/latest.yml
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish latest Windows installer
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: desktop-latest
-          name: Pigeon Mail for Windows
-          body: |
-            Установщик Pigeon Mail для Windows x64.
-            Приложение открывает актуальную веб-версию Pigeon Mail и требует подключения к интернету.
-          files: desktop/dist/Pigeon-Mail-Setup.exe
-          overwrite_files: true
-          fail_on_unmatched_files: true
-          make_latest: true
