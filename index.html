@@ -473,7 +473,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 
 <div class="tab-content" id="tab-1">
 <div style="padding:12px">
-<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px"><div class="picker-label" style="margin:0">Контакты</div><button class="btn-primary" style="width:auto;padding:10px 14px;white-space:nowrap" onclick="importPhoneContacts()">＋ Телефонная книга</button></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px"><div class="picker-label" style="margin:0">Контакты</div><button class="btn-primary" style="width:auto;padding:10px 14px;white-space:nowrap" id="phonebook-import-btn" onclick="importPhoneContacts()">＋ Телефонная книга</button></div>
 <input id="phonebook-vcf" type="file" accept=".vcf,text/vcard" multiple hidden onchange="importVCardFile(this)">
 <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Импортируй людей из телефонной книги или найди друга по номеру.</div>
 <div class="phone-row"><select class="ctry country-select" id="c-cc"></select><input type="tel" id="c-phone" placeholder="Номер телефона" inputmode="tel"></div>
@@ -1333,14 +1333,21 @@ try{
 finally{input.value='';}
 }
 async function checkContact(p){
-const phone=normalizePhoneInput(document.getElementById(p+'-cc').value,document.getElementById(p+'-phone').value);
+const cc=document.getElementById(p+'-cc'),input=document.getElementById(p+'-phone'),btn=input&&input.parentElement&&input.parentElement.parentElement?input.parentElement.parentElement.querySelector('button'):null;
+const phone=normalizePhoneInput(cc?cc.value:'',input?input.value:'');
 state.verified[p]=null;
-if(phone.length<10)return renderVerify(p,{ok:false,reason:'Введите полный номер (10+ цифр).'});
-if(phone===cleanPhone(state.profile.phone))return renderVerify(p,{ok:false,reason:'Это ваш собственный номер.'});
+if(!phone||phone.length<10){renderVerify(p,{ok:false,reason:'Укажи код страны и полный номер телефона (минимум 10 цифр).'});return;}
+if(phone===cleanPhone(state.profile.phone)){renderVerify(p,{ok:false,reason:'Это ваш собственный номер.'});return;}
+if(btn){btn.disabled=true;btn.textContent='Проверяем…';}
 renderVerify(p,{checking:true});
-const res=await verifyNumber(phone);
-if(res.ok)state.verified[p]={phone,name:res.name,uid:res.uid||''};
-renderVerify(p,res);}
+try{
+ const res=await verifyNumber(phone);
+ if(res&&res.ok)state.verified[p]={phone,name:res.name,uid:res.uid||''};
+ renderVerify(p,res||{ok:false,reason:'Сервер вернул пустой ответ. Попробуй ещё раз.'});
+}catch(e){
+ renderVerify(p,{ok:false,reason:(e&&e.message)||'Не удалось проверить номер. Проверь интернет и повтори попытку.'});
+}finally{if(btn){btn.disabled=false;btn.textContent='Проверить номер';}}
+}
 function addVerified(p){const v=state.verified[p];if(!v)return toast('Сначала проверьте номер','error');
 if(!state.chats[v.phone])state.chats[v.phone]={id:v.phone,name:v.name,peerUid:v.uid||'',unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};
 else{state.chats[v.phone].name=v.name;if(v.uid)state.chats[v.phone].peerUid=v.uid;}
