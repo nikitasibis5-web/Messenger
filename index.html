@@ -798,7 +798,7 @@ async function finishFirebaseLogin(user,f){
  await user.reload();
  user=cfAuth.currentUser||user;
  if(!user.emailVerified){
-  try{await cfAuth.sendSignInLinkToEmail?.(f.email,{});}catch(_){}
+  try{await cfAuth.sendEmailVerification(user);}catch(_){}
   await cfAuth.signOut().catch(()=>{});
   throw new Error('Почта ещё не подтверждена. Открой письмо от Firebase и перейди по ссылке, затем войди снова.');
  }
