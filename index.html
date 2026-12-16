@@ -426,13 +426,24 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 @keyframes pmWindLine{to{stroke-dashoffset:-165}}
 @keyframes pmLetterFall{0%{transform:translate(0,-12vh) rotate(-8deg)}35%{transform:translate(5vw,28vh) rotate(9deg)}70%{transform:translate(-3vw,60vh) rotate(-5deg)}100%{transform:translate(2vw,112vh) rotate(14deg)}}
 @keyframes pmLetterDropPickup{0%{transform:translate(0,-12vh) rotate(-8deg);opacity:1}30%{transform:translate(5vw,30vh) rotate(12deg);opacity:1}48%{transform:translate(2vw,43vh) rotate(20deg);opacity:1}62%{transform:translate(5vw,40vh) rotate(0deg) scale(.88);opacity:0}100%{transform:translate(90vw,-20vh) rotate(-20deg);opacity:0}}
-@keyframes pmPickupTakeoff{0%{opacity:0;transform:translate(-38vw,60vh) scale(.72) rotate(8deg)}18%{opacity:1;transform:translate(-10vw,30vh) scale(.9) rotate(2deg)}35%{transform:translate(16vw,13vh) scale(1) rotate(-3deg)}48%{transform:translate(24vw,10vh) scale(1) rotate(0deg)}60%{transform:translate(26vw,8vh) scale(1) rotate(-3deg)}70%{transform:translate(40vw,-3vh) scale(1.05) rotate(-10deg)}100%{transform:translate(145vw,-55vh) scale(.72) rotate(-18deg)}}
+@keyframes pmPickupTakeoff{0%{opacity:0;transform:translate(-42vw,62vh) scale(.72) rotate(7deg)}20%{opacity:1;transform:translate(-18vw,43vh) scale(.86) rotate(2deg)}42%{opacity:1;transform:translate(2vw,30vh) scale(.98) rotate(-2deg)}52%{opacity:1;transform:translate(8vw,27vh) scale(1) rotate(0)}60%{opacity:1;transform:translate(10vw,25vh) scale(1) rotate(-3deg)}72%{opacity:1;transform:translate(35vw,5vh) scale(1.04) rotate(-9deg)}100%{opacity:0;transform:translate(150vw,-58vh) scale(.68) rotate(-18deg)}}18%{opacity:1;transform:translate(-10vw,30vh) scale(.9) rotate(2deg)}35%{transform:translate(16vw,13vh) scale(1) rotate(-3deg)}48%{transform:translate(24vw,10vh) scale(1) rotate(0deg)}60%{transform:translate(26vw,8vh) scale(1) rotate(-3deg)}70%{transform:translate(40vw,-3vh) scale(1.05) rotate(-10deg)}100%{transform:translate(145vw,-55vh) scale(.72) rotate(-18deg)}}
 @keyframes pmBodyBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-7px) rotate(1deg)}}
 @keyframes pmWing{from{transform:rotate(-25deg) translateY(4px)}to{transform:rotate(24deg) translateY(-12px)}}
 @keyframes pmLetterSwing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
 @keyframes pmScreenShake{0%{transform:translate(0,0)}25%{transform:translate(3px,-2px)}50%{transform:translate(-3px,2px)}75%{transform:translate(2px,3px)}100%{transform:translate(-2px,-3px)}}
 @media(max-height:650px){#boot-screen{gap:9px}#boot-screen .boot-brand img{width:36px;height:36px}#boot-screen .mail-flight{width:68px}#boot-screen .pigeon-flight{width:clamp(150px,38vw,230px)}}
 @media(prefers-reduced-motion:reduce){#boot-screen:before,#boot-screen:after,#boot-screen .boot-cloud,#boot-screen .boot-wind,#boot-screen .mail-flight,#boot-screen .pigeon-flight,#boot-screen .pigeon-body,#boot-screen .pigeon-wing{animation-duration:18s}}
+
+/* Final logo-quality pigeon pickup: one bird, envelope emblem, clear catch and exit. */
+#boot-screen .pigeon-flight{width:clamp(190px,48vw,310px);left:-43%;top:40%;overflow:visible}
+#boot-screen .pigeon-body{transform-origin:256px 256px;animation:pmBodyBob .62s ease-in-out infinite}
+#boot-screen .pigeon-wing{transform-box:fill-box;transform-origin:20% 50%;animation:pmWing .19s ease-in-out infinite alternate}
+#boot-screen .beak-letter{opacity:0;transform-origin:450px 160px}
+#boot-screen[data-mail-stage="final"] .beak-letter{animation:pmBeakCatch 5s ease-in-out both}
+#boot-screen[data-mail-stage="final"] .mail-flight{animation:pmLetterDropPickup 5s ease-in-out both}
+#boot-screen .mail-flight{width:clamp(76px,18vw,112px)}
+@keyframes pmBeakCatch{0%,48%{opacity:0;transform:translate(-7px,8px) scale(.75) rotate(-18deg)}55%{opacity:1;transform:translate(0,0) scale(1) rotate(0)}100%{opacity:1;transform:translate(0,0) scale(1) rotate(0)}}
+@keyframes pmLetterDropPickup{0%{transform:translate(0,-12vh) rotate(-8deg);opacity:1}32%{transform:translate(3vw,28vh) rotate(10deg);opacity:1}47%{transform:translate(5vw,40vh) rotate(15deg);opacity:1}53%{transform:translate(8vw,39vh) rotate(5deg) scale(.94);opacity:.75}58%{transform:translate(10vw,36vh) rotate(0) scale(.82);opacity:0}100%{transform:translate(110vw,-35vh) rotate(-20deg);opacity:0}}
 </style>
 </head>
 <body data-theme="cyber">
@@ -445,39 +456,42 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
  <g class="boot-cloud cloud-five"><path d="M1110 700c0-24 19-43 43-43 7-34 37-59 72-59 31 0 58 19 68 47 6-2 12-4 18-4 31 0 56 25 56 56s-25 56-56 56h-147c-30 0-54-24-54-53z"/></g>
  <path class="boot-wind" d="M-80 420c180-90 270 70 450-10s250-45 410 0 260 40 430-28 210-40 300-5M-80 505c150-65 245 45 390 4s230-28 360 8 250 45 390-5 260-45 450 8M-70 650c180-75 270 35 420-3s250-24 390 15 270 28 420-10 230-24 360 15"/>
 </svg>
-<svg class="mail-flight" viewBox="0 0 100 72" aria-hidden="true"><path d="M9 18Q50 4 91 18L50 49Z" fill="#fff" stroke="#347ba7" stroke-width="3"/><path d="M9 18L50 49 91 18" fill="none" stroke="#347ba7" stroke-width="3"/><path d="M9 18L50 49 9 59Z" fill="#eaf7ff" stroke="#347ba7" stroke-width="2"/><path d="M91 18L50 49 91 59Z" fill="#d7effb" stroke="#347ba7" stroke-width="2"/><path d="M9 59L50 30 91 59" fill="#fff" stroke="#347ba7" stroke-width="2"/></svg>
+<svg class="mail-flight" viewBox="0 0 120 88" aria-hidden="true">
+ <defs><linearGradient id="pmMailPaper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dcecff"/></linearGradient><linearGradient id="pmMailBlue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#397cff"/><stop offset="1" stop-color="#172e91"/></linearGradient></defs>
+ <path d="M10 24 60 7 110 24 60 81Z" fill="#b8d7f5" opacity=".45"/>
+ <path d="M9 20 60 5 111 20 60 83Z" fill="url(#pmMailPaper)" stroke="#5c83bb" stroke-width="2.5" stroke-linejoin="round"/>
+ <path d="m9 20 51 39 51-39" fill="none" stroke="#7c9dca" stroke-width="2.5"/>
+ <path d="M9 20 60 48 9 78Z" fill="#edf6ff" stroke="#7c9dca" stroke-width="2"/>
+ <path d="M111 20 60 48 111 78Z" fill="#d9eaff" stroke="#7c9dca" stroke-width="2"/>
+ <rect x="43" y="30" width="34" height="34" rx="10" fill="url(#pmMailBlue)" stroke="#fff" stroke-width="2"/>
+ <path d="M49 49q5-10 13-11 5-1 9 2-3 5-9 6 5 2 8 7-7-2-11 1-5 2-10-1l-5 2 3-6z" fill="#fff"/>
+ <path d="m67 42 7 2-6 4" fill="#fff"/>
+ <circle cx="64" cy="42" r="1.2" fill="#1c367f"/>
+</svg>
 <svg class="pigeon-flight" viewBox="0 0 512 512" aria-hidden="true">
  <defs>
-  <linearGradient id="pmBird" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#b9d8ff"/></linearGradient>
-  <linearGradient id="pmEnv" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dbe7ff"/></linearGradient>
+  <linearGradient id="pmBirdBody" x1=".1" y1="0" x2=".9" y2="1"><stop stop-color="#fff"/><stop offset=".52" stop-color="#e8f2ff"/><stop offset="1" stop-color="#9db9e8"/></linearGradient>
+  <linearGradient id="pmBirdWing" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b8d0f7"/><stop offset=".55" stop-color="#6588ce"/><stop offset="1" stop-color="#344f9a"/></linearGradient>
+  <linearGradient id="pmBirdNeck" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4fc5b5"/><stop offset=".5" stop-color="#6578c8"/><stop offset="1" stop-color="#a77bd5"/></linearGradient>
+  <linearGradient id="pmBirdBeak" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffd38a"/><stop offset="1" stop-color="#d98242"/></linearGradient>
  </defs>
  <g class="pigeon-body">
-  <!-- rounded chest and neck -->
-  <path d="M91 343c28-63 81-112 151-139 25-10 45-22 60-43 13-20 19-43 43-59 7 28-2 52-18 71 42 13 83 7 126-17-10 34-31 61-65 78 39 20 65 48 84 87-45-18-88-19-124-4-36 15-66 44-119 53-48 8-91-2-138-27z" fill="url(#pmBird)" stroke="#d8e8ff" stroke-width="5" stroke-linejoin="round"/>
-  <!-- tail feathers -->
-  <path d="M111 330 34 365q35 8 85-1l-57 37q49-2 91-27" fill="#a9c5ed" stroke="#e5efff" stroke-width="5" stroke-linejoin="round"/>
-  <!-- far wing -->
-  <path d="M162 286c28-54 77-92 133-108-13 28-30 52-52 72 42-24 82-31 124-24-39 35-77 58-119 74 40-6 71-1 101 14-65 37-128 45-187 23z" fill="#a7c3ed" stroke="#e4efff" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M185 284q47-54 93-76M215 299q51-43 105-53M246 313q48-29 91-30" fill="none" stroke="#789bd0" stroke-width="8" stroke-linecap="round" opacity=".8"/>
-  <!-- head and face -->
-  <path d="M299 171c-1-35 22-69 56-78 28-8 56 2 77 21-10 23-31 40-56 47-22 6-49 10-77 10z" fill="#f8fbff" stroke="#d9e8ff" stroke-width="4"/>
-  <path d="M350 103q27-18 54 3" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".8"/>
-  <circle cx="385" cy="127" r="10" fill="#fff"/><circle cx="388" cy="128" r="5.5" fill="#1e2851"/><circle cx="390" cy="126" r="1.8" fill="#fff"/>
-  <path d="M422 143q24 2 44 17-22 14-45 7l-12-10z" fill="#e9a85d" stroke="#c77c48" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M427 162q20 3 35-2" fill="none" stroke="#a95d43" stroke-width="2"/>
-  <!-- neck iridescence -->
-  <path d="M319 177q32 16 66-2-12 30-43 39-21-9-23-37z" fill="#8b9edb" opacity=".65"/>
-  <!-- near wing, layered feathers -->
-  <path class="pigeon-wing" d="M139 310c40-65 96-105 160-117-13 31-37 60-68 83 48-22 95-23 139-8-43 39-91 63-144 72 44-3 78 6 108 25-70 31-135 35-195 7z" fill="#789bdc" stroke="#dceaff" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M161 316q58-69 117-92M190 337q63-59 128-72M225 350q60-43 113-47" fill="none" stroke="#d7e6ff" stroke-width="8" stroke-linecap="round" opacity=".92"/>
-  <path d="M180 323q40-43 75-62M211 339q43-38 83-49M246 349q40-27 74-31" fill="none" stroke="#5279c5" stroke-width="4" stroke-linecap="round" opacity=".65"/>
-  <!-- small feet -->
-  <path d="M259 380l-5 19m5-4-13 8m13-8 10 8" stroke="#d18d68" stroke-width="5" stroke-linecap="round" fill="none"/>
-  <!-- letter carried in the beak; it swings then locks during the grab -->
+  <path d="M91 343c24-63 83-116 158-144 29-11 46-28 57-52 10-23 22-46 49-57 25-10 58-3 79 17-9 21-27 37-52 48 29 7 61 2 94-14-10 30-33 54-66 68 36 18 65 48 82 83-43-15-82-17-117-3-35 14-63 41-112 52-58 13-112 0-172 2z" fill="url(#pmBirdBody)" stroke="#f8fbff" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M111 333 32 365q38 10 91-2l-57 38q55-1 101-32" fill="#8faee2" stroke="#e7f0ff" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M154 300c37-69 98-119 171-137-19 34-43 61-75 84 55-26 111-28 161-8-45 42-97 67-153 80 51-3 92 8 127 32-82 35-160 39-231 4z" fill="url(#pmBirdWing)" stroke="#e7f0ff" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M180 302q64-76 129-105M210 329q68-62 145-79M245 350q67-43 126-49" fill="none" stroke="#e4edff" stroke-width="10" stroke-linecap="round" opacity=".9"/>
+  <path d="M318 179q31 17 68-1-13 38-49 43-20-11-19-42z" fill="url(#pmBirdNeck)" opacity=".95"/>
+  <path d="M304 164c-8-33 10-74 45-91 35-17 76-5 99 23-13 27-38 45-70 53-23 6-47 11-74 15z" fill="url(#pmBirdBody)" stroke="#f8fbff" stroke-width="6"/>
+  <path d="M355 94q31-22 61 2" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".85"/>
+  <ellipse cx="390" cy="126" rx="11" ry="12" fill="#fff"/><circle cx="393" cy="127" r="6.5" fill="#1c2c58"/><circle cx="395" cy="124" r="2.2" fill="#fff"/>
+  <path d="M431 143q25 1 45 16-21 16-47 8l-13-12z" fill="url(#pmBirdBeak)" stroke="#c77845" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M430 163q20 5 37-2" fill="none" stroke="#a75e42" stroke-width="2.5"/>
+  <path d="M260 379l-5 20m5-5-13 9m13-9 11 9" stroke="#d18d68" stroke-width="5" stroke-linecap="round" fill="none"/>
   <g class="pigeon-envelope beak-letter">
-   <path d="M428 158l55 5 7 47-57-5z" fill="url(#pmEnv)" stroke="#8da8dd" stroke-width="4" stroke-linejoin="round"/>
-   <path d="m428 158 34 29 28-24M433 205l29-18 28 23" fill="none" stroke="#7894d2" stroke-width="3" stroke-linejoin="round"/>
-   <path d="M442 175l25 2" stroke="#9baee0" stroke-width="3" stroke-linecap="round"/>
+   <rect x="449" y="151" width="39" height="31" rx="5" fill="#fff" stroke="#8da8dd" stroke-width="3"/>
+   <path d="m450 154 18 15 19-15" fill="none" stroke="#7894d2" stroke-width="2.5"/>
+   <rect x="460" y="158" width="17" height="17" rx="5" fill="#2857bd"/>
+   <path d="M462 168q4-7 9-7 3 0 5 2-2 3-6 4 4 2 5 5-5-2-8 0l-4-1 2-3z" fill="#fff"/>
   </g>
  </g>
 </svg>
