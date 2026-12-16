@@ -929,9 +929,10 @@ async function authSubmit(){
    await credential.user.reload();
    const user=cfAuth.currentUser||credential.user;
    if(!user.emailVerified){
-    try{await cfAuth.sendEmailVerification(user);}catch(_){}
+    let resendError=null;try{await user.sendEmailVerification();}catch(e){resendError=e;}
     await cfAuth.signOut().catch(()=>{});
-    throw new Error('Сначала подтверди почту по ссылке из письма Firebase, затем войди снова.');
+    if(resendError)throw new Error('Почта не подтверждена, Firebase не смог повторно отправить письмо: '+authErrorMessage(resendError));
+    throw new Error('Сначала подтверди почту по ссылке из письма Firebase на '+user.email+', затем войди снова.');
    }
    const phone=cleanPhone(user.displayName||'');
    if(phone.length<10||phone.length>15){
