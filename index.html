@@ -394,7 +394,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 /* Pigeon Mail: falling letter, hidden bird, five-second pickup and takeoff */
 #boot-screen{isolation:isolate;overflow:hidden;gap:15px;background:linear-gradient(155deg,#111747 0%,#29266e 28%,#4c429b 53%,#4786c6 78%,#c2def4 100%)!important;color:#fff!important}
 #boot-screen:before{content:"";position:absolute;inset:-14%;z-index:-3;background:radial-gradient(ellipse at 18% 18%,rgba(173,164,255,.55),transparent 34%),radial-gradient(ellipse at 82% 34%,rgba(109,188,255,.42),transparent 38%),radial-gradient(ellipse at 48% 82%,rgba(220,232,255,.32),transparent 42%),linear-gradient(160deg,#111747,#393187 42%,#4786c6 76%,#c2def4);animation:pmSkyGlow 12s ease-in-out infinite alternate}
-#boot-screen:after{content:"";position:absolute;inset:-20%;z-index:-2;opacity:.22;background:repeating-linear-gradient(165deg,transparent 0 78px,rgba(255,255,255,.8) 80px 82px,transparent 85px 155px);animation:pmWind 6s linear infinite}
+#boot-screen:after{content:"";position:absolute;inset:-20%;z-index:-2;opacity:.14;background:repeating-linear-gradient(165deg,transparent 0 78px,rgba(255,255,255,.8) 80px 82px,transparent 85px 155px);pointer-events:none}
 #boot-screen .boot-sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 #boot-screen .boot-cloud{fill:#fff;opacity:.8;filter:drop-shadow(0 12px 20px #11194b66);animation:pmCloud 27s linear infinite}
 #boot-screen .boot-cloud.cloud-two{opacity:.55;animation-duration:38s;animation-direction:reverse}
@@ -426,13 +426,13 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 @keyframes pmWindLine{to{stroke-dashoffset:-165}}
 @keyframes pmLetterFall{0%{transform:translate(0,-12vh) rotate(-8deg)}35%{transform:translate(5vw,28vh) rotate(9deg)}70%{transform:translate(-3vw,60vh) rotate(-5deg)}100%{transform:translate(2vw,112vh) rotate(14deg)}}
 @keyframes pmLetterDropPickup{0%{transform:translate(0,-12vh) rotate(-8deg);opacity:1}30%{transform:translate(5vw,30vh) rotate(12deg);opacity:1}48%{transform:translate(2vw,43vh) rotate(20deg);opacity:1}62%{transform:translate(5vw,40vh) rotate(0deg) scale(.88);opacity:0}100%{transform:translate(90vw,-20vh) rotate(-20deg);opacity:0}}
-@keyframes pmPickupTakeoff{0%,48%{opacity:1;transform:translate(65vw,8vh) scale(.98) rotate(-2deg)}58%{opacity:1;transform:translate(72vw,2vh) scale(1.02) rotate(-8deg)}72%{opacity:1;transform:translate(95vw,-16vh) scale(1.02) rotate(-12deg)}100%{opacity:0;transform:translate(165vw,-62vh) scale(.68) rotate(-20deg)}}20%{opacity:1;transform:translate(-18vw,43vh) scale(.86) rotate(2deg)}42%{opacity:1;transform:translate(2vw,30vh) scale(.98) rotate(-2deg)}52%{opacity:1;transform:translate(8vw,27vh) scale(1) rotate(0)}60%{opacity:1;transform:translate(10vw,25vh) scale(1) rotate(-3deg)}72%{opacity:1;transform:translate(35vw,5vh) scale(1.04) rotate(-9deg)}100%{opacity:0;transform:translate(150vw,-58vh) scale(.68) rotate(-18deg)}}18%{opacity:1;transform:translate(-10vw,30vh) scale(.9) rotate(2deg)}35%{transform:translate(16vw,13vh) scale(1) rotate(-3deg)}48%{transform:translate(24vw,10vh) scale(1) rotate(0deg)}60%{transform:translate(26vw,8vh) scale(1) rotate(-3deg)}70%{transform:translate(40vw,-3vh) scale(1.05) rotate(-10deg)}100%{transform:translate(145vw,-55vh) scale(.72) rotate(-18deg)}}
+@keyframes pmPickupTakeoff{0%,48%{opacity:1;transform:translate(65vw,8vh) scale(.98) rotate(-2deg)}58%{opacity:1;transform:translate(72vw,2vh) scale(1.02) rotate(-8deg)}74%{opacity:1;transform:translate(98vw,-18vh) scale(1.02) rotate(-12deg)}100%{opacity:0;transform:translate(165vw,-62vh) scale(.68) rotate(-20deg)}}
 @keyframes pmBodyBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-7px) rotate(1deg)}}
 @keyframes pmWing{from{transform:rotate(-25deg) translateY(4px)}to{transform:rotate(24deg) translateY(-12px)}}
 @keyframes pmLetterSwing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
 @keyframes pmScreenShake{0%{transform:translate(0,0)}25%{transform:translate(3px,-2px)}50%{transform:translate(-3px,2px)}75%{transform:translate(2px,3px)}100%{transform:translate(-2px,-3px)}}
 @media(max-height:650px){#boot-screen{gap:9px}#boot-screen .boot-brand img{width:36px;height:36px}#boot-screen .mail-flight{width:68px}#boot-screen .pigeon-flight{width:clamp(150px,38vw,230px)}}
-@media(prefers-reduced-motion:reduce){#boot-screen:before,#boot-screen:after,#boot-screen .boot-cloud,#boot-screen .boot-wind,#boot-screen .mail-flight,#boot-screen .pigeon-flight,#boot-screen .pigeon-body,#boot-screen .pigeon-wing{animation-duration:18s}}
+@media(prefers-reduced-motion:reduce){#boot-screen:before,#boot-screen:after,#boot-screen .boot-cloud,#boot-screen .boot-wind,#boot-screen .mail-flight,#boot-screen .pigeon-flight,#boot-screen .pigeon-body,#boot-screen .pigeon-wing{animation:none!important}}
 
 /* Final logo-quality pigeon pickup: one bird, envelope emblem, clear catch and exit. */
 #boot-screen .pigeon-flight{width:clamp(190px,48vw,310px);left:-43%;top:40%;overflow:visible}
@@ -446,12 +446,12 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 @keyframes pmLetterDropPickup{0%{transform:translate(0,-12vh) rotate(-8deg);opacity:1}32%{transform:translate(3vw,28vh) rotate(10deg);opacity:1}47%{transform:translate(5vw,40vh) rotate(15deg);opacity:1}53%{transform:translate(8vw,39vh) rotate(5deg) scale(.94);opacity:.75}58%{transform:translate(10vw,36vh) rotate(0) scale(.82);opacity:0}100%{transform:translate(110vw,-35vh) rotate(-20deg);opacity:0}}
 
 /* Logo-faithful loading flight: camera composition holds on the envelope until boot is truly complete. */
-#boot-screen .mail-flight{left:50%;top:42%;width:clamp(100px,23vw,142px);height:auto;transform:translate(-50%,-50%);animation:pmEnvelopeFocus 3.6s ease-in-out infinite;filter:drop-shadow(0 16px 22px #11194b77);z-index:3}
+#boot-screen .mail-flight{left:50%;top:42%;width:clamp(100px,23vw,142px);height:auto;transform:translate(-50%,-50%);animation:pmEnvelopeFocus 4.8s ease-in-out infinite;filter:drop-shadow(0 10px 14px #11194b55);z-index:3;will-change:transform}
 #boot-screen .pigeon-flight{left:-42%;top:28%;width:clamp(205px,49vw,320px);height:auto;opacity:0;z-index:4;overflow:visible;filter:drop-shadow(0 14px 17px #11194b88)}
-#boot-screen .pigeon-body{transform-origin:256px 256px;animation:pmBodyBob .75s ease-in-out infinite}
-#boot-screen .pigeon-wing{transform-box:fill-box;transform-origin:48% 40%;animation:pmWing .22s ease-in-out infinite alternate}
+#boot-screen .pigeon-body{transform-origin:256px 256px;animation:pmBodyBob .9s ease-in-out infinite;will-change:transform}
+#boot-screen .pigeon-wing{transform-box:fill-box;transform-origin:48% 40%;animation:pmWing .28s ease-in-out infinite alternate;will-change:transform}
 #boot-screen .beak-letter{opacity:0}
-#boot-screen[data-mail-stage="approach"] .pigeon-flight{opacity:1;animation:pmBirdApproachWait 4.8s cubic-bezier(.2,.65,.25,1) infinite}
+#boot-screen[data-mail-stage="approach"] .pigeon-flight{opacity:1;animation:pmBirdApproachWait 4.8s cubic-bezier(.2,.65,.25,1) forwards;will-change:transform,opacity}
 #boot-screen[data-mail-stage="approach"] .mail-flight{animation:pmEnvelopeFocus 3.6s ease-in-out infinite}
 #boot-screen[data-mail-stage="final"] .pigeon-flight{opacity:1;animation:pmPickupTakeoff 5s cubic-bezier(.25,.7,.25,1) both}
 #boot-screen[data-mail-stage="final"] .beak-letter{animation:pmBeakCatch 5s ease-in-out both}
