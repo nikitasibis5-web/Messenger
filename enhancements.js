@@ -60,15 +60,15 @@ function updateUi(){if(!(window.CyberForceNative&&window.CyberForceNative.isNati
 function compareAppVersions(a,b){const x=String(a||'0').split('.').map(n=>parseInt(n,10)||0),y=String(b||'0').split('.').map(n=>parseInt(n,10)||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0?1:-1;}return 0;}
 async function checkUpdate(){if(!(window.CyberForceNative&&window.CyberForceNative.isNative))return;try{
 const r=await fetch(VERSION_URL+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
-const v=await r.json();let installed=APP_VERSION_NAME;
-try{const info=await window.CyberForceNative.getAppInfo?.();if(info&&info.version)installed=info.version;}catch(e){}
+const v=await r.json();let installed=APP_VERSION_NAME,info={};
+try{info=await window.CyberForceNative.getAppInfo?.()||{};if(info.version)installed=info.version;}catch(e){}
 const latest=String(v.versionName||APP_VERSION_NAME);
-const info=await window.CyberForceNative.getAppInfo?.()||{};
 const installedBuild=Number(info.build||0),latestBuild=Number(v.versionCode||0);
 const needsUpdate=latestBuild>0&&installedBuild>0?latestBuild>installedBuild:compareAppVersions(latest,installed)>0;
 const banner=$('#cf-update-banner');
 if(needsUpdate)banner?.classList.add('open');else banner?.classList.remove('open');
-}catch(e){console.warn('CyberForce update check skipped:',e);}}
+}catch(e){console.warn('Pigeon Mail update check skipped:',e);}}
+
 function mount(){if(window.CyberForceNative&&window.CyberForceNative.isNative){const apkRow=$('#cf-apk-download-row');if(apkRow)apkRow.remove();}const d=$('[onclick="downloadApp()"]');if(d)d.remove();const a=$('#cyberforce-apk-download');if(a)a.remove();const ins=$('#btn-install-app');if(ins)ins.remove();const grid=$('#modal-themes .theme-grid');if(grid&&!grid.dataset.cfExtra){grid.dataset.cfExtra='1';themes.forEach(t=>{const e=document.createElement('button');e.className='cf-theme-opt';e.dataset.theme=t[0];e.textContent=t[1];e.style.background='linear-gradient(135deg,'+t[3]+','+t[4]+')';e.onclick=()=>window.applyTheme&&window.applyTheme(t[0]);grid.appendChild(e)})}['ct-bg','ct-surface','ct-surface2','ct-text','ct-text2','ct-primary','ct-accent'].forEach(id=>{const el=$('#'+id);if(el&&!el.dataset.cfLive){el.dataset.cfLive='1';el.addEventListener('input',()=>{const map={'ct-bg':'--bg','ct-surface':'--surface','ct-surface2':'--surface2','ct-text':'--text','ct-text2':'--text2','ct-primary':'--primary','ct-accent':'--accent'};document.documentElement.style.setProperty(map[id],el.value);});}});const card=document.createElement('div');card.className='cf-studio-card';card.id='cf-studio-card';card.innerHTML='<div class="cf-ico">🧩</div><div><b>Pigeon Mail Studio</b><small>Создавай и запускай свои HTML-приложения</small></div><span style="margin-left:auto">›</span>';card.onclick=()=>openApp(null);const s=[...document.querySelectorAll('.section-label')].find(x=>/данные и файл/i.test(x.textContent));if(s&&!$('#cf-studio-card'))s.parentNode.insertBefore(card,s.nextSibling);addStudio();updateUi()}
 window.CFStudio={open:()=>openApp(null)};window.CF_APP_VERSION=APK_VERSION;window.CF_WEB_VERSION=WEB_VERSION;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{mount();setTimeout(checkUpdate,1800)});else{mount();setTimeout(checkUpdate,1800)}
