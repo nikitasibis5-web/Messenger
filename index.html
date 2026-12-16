@@ -765,7 +765,7 @@ function setBootProgress(title,detail,step,total=10,mode='loading'){
  const el=document.getElementById('boot-screen');if(!el)return;
  const app=document.getElementById('app-screen');
  if(!app||!app.classList.contains('active')){
-  title='Загружаем вход и регистрацию';
+  title='Загружаем поле входа';
   detail='Подготавливаем форму авторизации. Чаты и остальные данные откроются после входа.';
   step=1;total=1;
  }
@@ -773,7 +773,7 @@ function setBootProgress(title,detail,step,total=10,mode='loading'){
  const heading=document.getElementById('boot-stage'),copy=document.getElementById('boot-detail'),fill=document.getElementById('boot-progress-fill'),meta=document.getElementById('boot-step-meta'),bar=el.querySelector('.boot-progress');
  if(heading&&title)heading.textContent=title;if(copy&&detail)copy.textContent=detail;
  const count=Math.max(1,Number(total)||10),current=Math.max(1,Math.min(count,Number(step)||1));
- el.dataset.mailStage=(current/count)>=0.82?'final':'early';
+ el.dataset.mailStage=(app&&app.classList.contains('active')&&(current/count)>=0.82)?'final':'early';
  if(fill)fill.style.width=Math.round(current/count*100)+'%';if(meta)meta.textContent='Этап '+current+' из '+count;if(bar)bar.setAttribute('aria-valuenow',String(current));
 }
 function hideBootScreen(){if(cloudStartupPending)return;const el=document.getElementById('boot-screen');if(el){setBootProgress('Всё готово','Pigeon Mail запущен.',10,10,'done');el.hidden=true;}}
@@ -839,6 +839,8 @@ async function boot(){
   setAuthMode('login');
   document.getElementById('auth-screen').classList.add('active');
   setBootProgress('Загружаем поле входа','Введите данные аккаунта. Чаты, сообщения, новости и контакты пока не загружаются.',1,1,'done');
+  const bootVisual=document.getElementById('boot-screen');if(bootVisual)bootVisual.dataset.mailStage='final';
+  await new Promise(resolve=>setTimeout(resolve,1600));
   hideBootScreen();
   window.addEventListener('error',e=>{try{toast('Ошибка: '+(e.message||''),'error');}catch(_){}});
   return;
