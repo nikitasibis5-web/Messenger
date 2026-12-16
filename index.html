@@ -794,38 +794,69 @@ let pendingEmailChallenge=null;
 function showEmailCode(challengeId,email,mode,name){pendingEmailChallenge={challengeId,email,mode,name};document.getElementById('email-code-panel').style.display='block';document.getElementById('email-code-hint').textContent='Код отправлен на '+email+'. Он действует 10 минут.';document.getElementById('a-email-code').value='';document.getElementById('a-email-code').focus();document.getElementById('a-go').style.display='none';document.getElementById('a-reset').style.display='none';authMsg('Проверь почту и папку «Спам».');}
 function cancelEmailCode(){pendingEmailChallenge=null;document.getElementById('email-code-panel').style.display='none';document.getElementById('a-go').style.display='block';document.getElementById('a-reset').style.display='block';document.getElementById('a-email-code').value='';}
 async function verifyEmailCode(){const btn=document.getElementById('a-verify-code'),code=document.getElementById('a-email-code').value.trim();if(!pendingEmailChallenge)return;if(!/^\d{6}$/.test(code))return authMsg('Введи шестизначный код из письма.','err');btn.disabled=true;try{const result=await authApi('/api/auth/verify-email-code',{challengeId:pendingEmailChallenge.challengeId,code});const user=result.user;saveCustomSession(result);let rec=null;try{rec=await dirFind(user.phone);}catch(e){console.warn('Directory lookup postponed:',e);}if(rec&&rec.uid&&rec.uid!==user.uid)throw new Error('Профиль привязан к другому аккаунту. Данные не изменены.');const isNew=pendingEmailChallenge.mode==='register';if(!isNew&&rec&&String(pendingEmailChallenge.name||'').trim().toLocaleLowerCase()!==String(rec.n||user.name||'').trim().toLocaleLowerCase())throw new Error('Имя не совпадает с именем аккаунта. Проверь написание.');const profileName=(rec&&rec.n)||user.name||'Пользователь';if(isNew||!rec){await dirPut(user.phone,{uid:user.uid,n:profileName,b:'',xp:0,lv:1,th:'cyber',pendingVerification:false,ts:Date.now()});}const samePhone=state.profile.phone===user.phone;state.profile={phone:user.phone,name:profileName,bio:rec?.b||(samePhone?state.profile.bio:''),avatar:samePhone?state.profile.avatar:'',xp:Number(rec?.xp)||(samePhone?state.profile.xp:0)||0,level:Number(rec?.lv)||1,theme:rec?.th||(samePhone?state.profile.theme:'cyber'),role:isAdminPhone(user.phone)?'admin':'user'};state.account={phone:user.phone,email:user.email,uid:user.uid,dirId:dirKey(user.phone),synced:true};saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);pendingEmailChallenge=null;document.getElementById('email-code-panel').style.display='none';await initApp();toast((isNew?'Добро пожаловать в Pigeon Mail, ':'С возвращением, ')+state.profile.name+'!','success');}catch(e){authMsg(e.message||'Не удалось подтвердить код.','err');}finally{btn.disabled=false;}}
+async function finishFirebaseLogin(user,f){
+ await user.reload();
+ user=cfAuth.currentUser||user;
+ if(!user.emailVerified){
+  try{await cfAuth.sendSignInLinkToEmail?.(f.email,{});}catch(_){}
+  await cfAuth.signOut().catch(()=>{});
+  throw new Error('Почта ещё не подтверждена. Открой письмо от Firebase и перейди по ссылке, затем войди снова.');
+ }
+ const phone=cleanPhone(user.displayName||'');
+ if(phone.length<10||phone.length>15){await cfAuth.signOut().catch(()=>{});throw new Error('В аккаунте не найден номер телефона. Повтори регистрацию или обратись к администратору.');}
+ let rec=null;
+ try{rec=await dirFind(phone);}catch(e){console.warn('Directory lookup postponed:',e);}
+ if(rec&&rec.uid&&rec.uid!==user.uid){await cfAuth.signOut().catch(()=>{});throw new Error('Этот номер уже привязан к другому аккаунту.');}
+ const pendingKey='pigeon_pending_name_'+user.uid;
+ let pendingName='';try{pendingName=localStorage.getItem(pendingKey)||'';}catch(_){}
+ const profileName=(rec&&rec.n)||pendingName||f.name||'Пользователь';
+ if(!rec){
+  await dirPut(phone,{uid:user.uid,n:profileName,b:'',xp:0,lv:1,th:'cyber',pendingVerification:false,ts:Date.now()});
+ }
+ try{localStorage.removeItem(pendingKey);}catch(_){}
+ const samePhone=state.profile.phone===phone;
+ state.profile={phone,name:profileName,bio:rec?.b||(samePhone?state.profile.bio:''),avatar:samePhone?state.profile.avatar:'',xp:Number(rec?.xp)||(samePhone?state.profile.xp:0)||0,level:Number(rec?.lv)||1,theme:rec?.th||(samePhone?state.profile.theme:'cyber'),role:isAdminPhone(phone)?'admin':'user'};
+ state.account={phone,email:user.email,uid:user.uid,dirId:dirKey(phone),synced:true};
+ saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);
+ document.getElementById('email-code-panel').style.display='none';
+ await initApp();
+ toast((rec?'С возвращением, ':'Добро пожаловать в Pigeon Mail, ')+profileName+'!','success');
+}
 async function authSubmit(){
  const f=readAuth(),btn=document.getElementById('a-go'),reg=state.authMode==='reg';
- if(!f.email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
+ if(!f.email||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
  if(f.password.length<6)return authMsg('Пароль должен содержать минимум 6 символов.','err');
  if(reg&&(f.phone.length<10||f.phone.length>15))return authMsg('Введи полный номер телефона с кодом страны.','err');
- if(f.name.length<2)return authMsg('Обязательно укажи имя (минимум 2 символа).','err');
+ if(reg&&f.name.length<2)return authMsg('Обязательно укажи имя (минимум 2 символа).','err');
  btn.disabled=true;
  try{
-  let result;
+  await Promise.race([firebaseReady,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Firebase долго не отвечает. Проверь интернет.')),10000))]);
+  if(!cfAuth)throw new Error('Firebase недоступен. Проверь подключение и настройки проекта.');
   if(reg){
-   authMsg('Создаём аккаунт и отправляем код на почту…');
-   try{result=await authApi('/api/auth/register/start',{email:f.email,password:f.password,phone:f.phone,name:f.name});}
-   catch(e){
-    if(e.code!=='admin_phone_migration_required')throw e;
-    await Promise.race([firebaseReady,new Promise(resolve=>setTimeout(resolve,8000))]);if(!cfAuth)throw new Error('Не удалось подключиться к старому аккаунту.');
-    const credential=await cfAuth.createUserWithEmailAndPassword(f.email,f.password);await credential.user.updateProfile({displayName:f.phone});
-    result=await authApi('/api/auth/legacy/start',{email:f.email,password:f.password,phone:f.phone,name:f.name},await credential.user.getIdToken());
-   }
-   showEmailCode(result.challengeId,f.email,'register',f.name);
+   authMsg('Создаём аккаунт в Firebase…');
+   const credential=await cfAuth.createUserWithEmailAndPassword(f.email,f.password);
+   await credential.user.updateProfile({displayName:f.phone});
+   try{localStorage.setItem('pigeon_pending_name_'+credential.user.uid,f.name);}catch(_){}
+   await cfAuth.sendEmailVerification(credential.user);
+   await cfAuth.signOut();
+   authMsg('Аккаунт создан. Мы отправили письмо со ссылкой для подтверждения на '+f.email+'. Подтверди почту, затем переключись на «Вход».','ok');
   }else{
-   authMsg('Проверяем пароль и отправляем код…');
-   try{result=await authApi('/api/auth/login/start',{email:f.email,password:f.password});}
-   catch(e){
-    if(e.code!=='account_not_found')throw e;
-    await Promise.race([firebaseReady,new Promise(resolve=>setTimeout(resolve,8000))]);if(!cfAuth)throw new Error('Не удалось подключиться к старому аккаунту.');
-    const credential=await cfAuth.signInWithEmailAndPassword(f.email,f.password),phone=cleanPhone(credential.user.displayName||'');if(phone.length<10)throw new Error('В старом аккаунте не найден номер телефона. Обратись к администратору.');
-    result=await authApi('/api/auth/legacy/start',{email:f.email,password:f.password,phone,name:f.name},await credential.user.getIdToken());
-   }
-   showEmailCode(result.challengeId,f.email,'login',f.name);
+   authMsg('Входим через Firebase…');
+   const credential=await cfAuth.signInWithEmailAndPassword(f.email,f.password);
+   await finishFirebaseLogin(credential.user,f);
   }
- }catch(e){authMsg(e.code==='email_not_configured'?'Отправка кодов пока не настроена на сервере. Администратору нужно добавить RESEND_API_KEY и EMAIL_FROM в Railway.':e.code==='email_rate_limited'?'Слишком много писем. Подожди 10 минут и попробуй снова.':e.code==='email_delivery_failed'?'Почтовый сервис не смог отправить письмо. Проверь настройки отправителя.':e.message||'Не удалось начать проверку почты.','err');}
- finally{btn.disabled=false;}
+ }catch(e){
+  const msg=e.code==='auth/operation-not-allowed'?'В Firebase не включён способ «Email/Password». Включи его в Authentication → Sign-in method.':
+   e.code==='auth/email-already-in-use'?'Эта почта уже зарегистрирована. Переключись на «Вход».':
+   e.code==='auth/invalid-credential'?'Неверная почта или пароль.':
+   e.code==='auth/user-not-found'?'Аккаунт с такой почтой не найден.':
+   e.code==='auth/wrong-password'?'Неверная почта или пароль.':
+   e.code==='auth/too-many-requests'?'Слишком много попыток. Попробуй позже.':
+   e.code==='auth/network-request-failed'?'Нет связи с Firebase. Проверь интернет.':
+   e.code==='auth/weak-password'?'Пароль должен содержать минимум 6 символов.':
+   e.message||authErrorMessage(e);
+  authMsg(msg,'err');
+ }finally{btn.disabled=false;}
 }
 async function resetEmailPassword(){const email=document.getElementById('a-email').value.trim();if(!email||!/^\S+@\S+\.\S+$/.test(email))return authMsg('Сначала введи свою почту.','err');try{if(!cfAuth)await Promise.race([firebaseReady,new Promise(resolve=>setTimeout(resolve,8000))]);if(!cfAuth)throw new Error('Firebase пока недоступен.');await cfAuth.sendPasswordResetEmail(email);authMsg('Ссылка для сброса пароля отправлена на почту. Проверь также папку «Спам».','ok');}catch(e){authMsg(authErrorMessage(e),'err');}}
 async function syncCloudState(){
