@@ -1,10 +1,12 @@
 {
-  "version": 36,
-  "versionName": "1.14.9",
-  "versionCode": 23,
-  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/PigeonMail.apk?v=1.14.9",
+  "version": 37,
+  "versionName": "1.15.0",
+  "versionCode": 24,
+  "apkUrl": "https://raw.githubusercontent.com/nikitasibis5-web/Messenger/main/downloads/PigeonMail.apk?v=1.15.0",
   "releaseNotes": [
-    "Исправлена повторная просьба скачать уже установленное обновление",
-    "Добавлено подтверждение email шестизначным кодом при регистрации и каждом входе"
+    "Улучшен интерфейс на компьютере и исправлена полноэкранная окраска тем.",
+    "Добавлена синхронизация контактов и переписок между устройствами.",
+    "Исправлен ввод номера с кодом страны +7 при регистрации.",
+    "Улучшена загрузка контактов и ожидание начальной синхронизации."
   ]
 }
