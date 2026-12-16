@@ -87,7 +87,7 @@ html.pm-desktop #app-screen>#chat-window .input-area{padding:14px clamp(22px,3vw
 html.pm-desktop #app-screen>#chat-window .msg-input{min-height:44px;border-radius:14px}
 html.pm-desktop #pm-desktop-welcome .pm-welcome-shortcuts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px;color:var(--text2);font-size:.76rem}
 html.pm-desktop #pm-desktop-welcome .pm-welcome-shortcuts span{display:flex;align-items:center;gap:5px;padding:7px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
-html.pm-desktop #pm-desktop-welcome kbd{padding:2px 6px;border:1px solid var(--border);border-radius:5px;background:var(--surface2);font:600 11px/1.3 inherit;color:var(--text)}
+html.pm-desktop #pm-desktop-welcome kbd{padding:2px 6px;border:1px solid var(--border);border-radius:5px;background:var(--surface2);font-family:inherit;font-size:11px;line-height:1.3;font-weight:600;color:var(--text)}
 html.pm-desktop #app-screen>.tab-content,html.pm-desktop #app-screen>#chat-window,html.pm-desktop #app-screen>.tabs{scrollbar-color:var(--border) transparent;scrollbar-width:thin}
 html.pm-desktop #app-screen ::-webkit-scrollbar{width:8px;height:8px}
 html.pm-desktop #app-screen ::-webkit-scrollbar-thumb{border-radius:999px;background:color-mix(in srgb,var(--text2) 28%,transparent)}
