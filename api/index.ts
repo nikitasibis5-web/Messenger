@@ -236,10 +236,11 @@ if (path === "/api/auth/register/start" && req.method === "POST") {
     if (path === "/api/auth/login/start" && req.method === "POST") {
       const unavailable=authReady(origin); if(unavailable)return unavailable;
       let body:any;try{body=await req.json()}catch{return json({error:"invalid_json"},400,origin)}
-      const email=String(body?.email||"").trim().toLowerCase(),password=String(body?.password||"");
+      const email=String(body?.email||"").trim().toLowerCase(),password=String(body?.password||""),phone=String(body?.phone||"").replace(/\D/g,"").slice(0,15);
+      if(phone.length<10||phone.length>15)return json({error:"invalid_profile"},400,origin);
       const rows=await sql`SELECT uid,email,password_hash,phone FROM cf_auth_users WHERE email=${email} LIMIT 1`;
       if(!rows.length)return json({error:"account_not_found"},404,origin);
-      if(!(await Bun.password.verify(password,rows[0].password_hash)))return json({error:"invalid_credentials"},401,origin);
+      if(!(await Bun.password.verify(password,rows[0].password_hash))||String(rows[0].phone||"").replace(/\D/g,"")!==phone)return json({error:"invalid_credentials"},401,origin);
       try{const challengeId=await createEmailChallenge(email,"login",{uid:String(rows[0].uid)});return json({ok:true,challengeId,expiresIn:600},200,origin)}
       catch(e:any){const c=String(e?.message||"");return json({error:c==="email_not_configured"?c:c==="email_rate_limited"?c:"email_delivery_failed"},c==="email_not_configured"?503:c==="email_rate_limited"?429:502,origin)}
     }
