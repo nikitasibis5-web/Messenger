@@ -729,6 +729,12 @@ localStorage.removeItem('cyberforce_v9');localStorage.removeItem('cyberforce_v8'
 let cloudStartupPending=false,cloudStartupRetryBusy=false;
 function setBootProgress(title,detail,step,total=10,mode='loading'){
  const el=document.getElementById('boot-screen');if(!el)return;
+ const app=document.getElementById('app-screen');
+ if(!app||!app.classList.contains('active')){
+  title='Загружаем вход и регистрацию';
+  detail='Подготавливаем форму авторизации. Чаты и остальные данные откроются после входа.';
+  step=1;total=1;
+ }
  el.hidden=false;el.dataset.mode=mode;
  const heading=document.getElementById('boot-stage'),copy=document.getElementById('boot-detail'),fill=document.getElementById('boot-progress-fill'),meta=document.getElementById('boot-step-meta'),bar=el.querySelector('.boot-progress');
  if(heading&&title)heading.textContent=title;if(copy&&detail)copy.textContent=detail;
