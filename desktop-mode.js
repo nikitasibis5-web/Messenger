@@ -50,8 +50,11 @@ html.pm-desktop #pm-desktop-update .pm-update-copy{min-width:150px;flex:1;font-s
 html.pm-desktop #pm-desktop-update .pm-update-copy small{display:block;margin-top:3px;color:var(--text2)}
 html.pm-desktop #pm-desktop-update button{padding:10px 14px;border:0;border-radius:10px;background:var(--primary);color:white;font-weight:800;white-space:nowrap}
 html.pm-desktop #pm-desktop-update button:disabled{opacity:.65;cursor:progress}
-html.pm-desktop .modal,.modal-box,.sheet-content{background-color:var(--surface)!important;color:var(--text)}
-html.pm-desktop .bottom-sheet,.modal{background:rgba(0,0,0,.68)}
+html.pm-desktop #app-screen,html.pm-desktop #app-screen>.tab-content,html.pm-desktop #app-screen>#chat-window,html.pm-desktop #app-screen>#pm-desktop-welcome{background-color:var(--bg)!important;color:var(--text)}
+html.pm-desktop .header,html.pm-desktop .tabs,html.pm-desktop .chat-header,html.pm-desktop .input-area,html.pm-desktop .setting-row,html.pm-desktop .modal-box,html.pm-desktop .sheet-content{background-color:var(--surface)!important;color:var(--text)}
+html.pm-desktop .chat-item,html.pm-desktop .search-box,html.pm-desktop .filter-chip,html.pm-desktop .icon-btn,html.pm-desktop .msg-input,html.pm-desktop .setting-row input{color:var(--text)}
+html.pm-desktop .modal,html.pm-desktop .bottom-sheet{background:rgba(0,0,0,.68)}
+html.pm-desktop .modal-box,html.pm-desktop .sheet-content{border-color:var(--border)}
 @media(max-width:1100px){
  html.pm-desktop #app-screen.active{grid-template-columns:minmax(300px,340px) minmax(0,1fr)}
  html.pm-desktop #app-screen>.tabs .tab{font-size:.7rem;gap:3px}
@@ -67,6 +70,7 @@ html.pm-desktop .bottom-sheet,.modal{background:rgba(0,0,0,.68)}
   let chatWindow = null;
   let welcome = null;
   let chatObserver = null;
+  let wallpaperObserver = null;
   let updateBanner = null;
   let updateButton = null;
   let updateText = null;
@@ -98,8 +102,35 @@ html.pm-desktop .bottom-sheet,.modal{background:rgba(0,0,0,.68)}
       chatObserver = new MutationObserver(syncChatState);
       chatObserver.observe(chatWindow, { attributes: true, attributeFilter: ["class"] });
     }
+    const messages = document.getElementById("messages");
+    if (messages && !wallpaperObserver) {
+      wallpaperObserver = new MutationObserver(syncDesktopWallpaper);
+      wallpaperObserver.observe(messages, { attributes: true, attributeFilter: ["style"] });
+    }
+    syncDesktopWallpaper();
     syncChatState();
     return true;
+  }
+
+  function syncDesktopWallpaper() {
+    const messages = document.getElementById("messages");
+    if (!messages) return;
+    const image = getComputedStyle(messages).backgroundImage;
+    const targets = [appScreen, chatWindow, welcome];
+    targets.forEach(target => {
+      if (!target) return;
+      if (image && image !== "none") {
+        target.style.backgroundImage = image;
+        target.style.backgroundRepeat = "no-repeat";
+        target.style.backgroundPosition = "center";
+        target.style.backgroundSize = "cover";
+      } else {
+        target.style.backgroundImage = "";
+        target.style.backgroundRepeat = "";
+        target.style.backgroundPosition = "";
+        target.style.backgroundSize = "";
+      }
+    });
   }
 
   function syncChatState() {
@@ -232,6 +263,10 @@ html.pm-desktop .bottom-sheet,.modal{background:rgba(0,0,0,.68)}
     if (chatObserver) {
       chatObserver.disconnect();
       chatObserver = null;
+    }
+    if (wallpaperObserver) {
+      wallpaperObserver.disconnect();
+      wallpaperObserver = null;
     }
   }
 
