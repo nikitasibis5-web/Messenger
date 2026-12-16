@@ -1,5 +1,5 @@
-const CACHE_NAME = "pigeon-mail-shell-v30";
-const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon.jpg", "./enhancements.js"];
+const CACHE_NAME = "pigeon-mail-shell-v31";
+const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon.jpg", "./enhancements.js", "./desktop-mode.js"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
