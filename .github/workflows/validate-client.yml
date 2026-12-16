@@ -20,6 +20,10 @@ on:
     paths:
       - "index.html"
       - "enhancements.js"
+      - "desktop-mode.js"
+      - "download.html"
+      - "version.json"
+      - "desktop/**"
       - "native-bridge.js"
       - "scripts/**"
       - "package.json"
