@@ -824,7 +824,7 @@ async function finishFirebaseLogin(user,f){
 }
 async function authSubmit(){
  const f=readAuth(),btn=document.getElementById('a-go'),reg=state.authMode==='reg';
- if(!f.email||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
+ if(!f.email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
  if(f.password.length<6)return authMsg('Пароль должен содержать минимум 6 символов.','err');
  if(reg&&(f.phone.length<10||f.phone.length>15))return authMsg('Введи полный номер телефона с кодом страны.','err');
  if(reg&&f.name.length<2)return authMsg('Обязательно укажи имя (минимум 2 символа).','err');
