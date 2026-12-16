@@ -434,7 +434,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 <button class="btn-primary" id="a-go" onclick="authSubmit()">Войти</button>
 <div class="seg" id="a-delivery-choice" style="margin-top:12px">
  <button type="button" class="seg-btn active" data-delivery="email" onclick="setAuthDelivery('email')">По почте</button>
- <button type="button" class="seg-btn" data-delivery="sms" onclick="setAuthDelivery('sms')">По SMS</button>
+ <button type="button" class="seg-btn" data-delivery="sms" onclick="setAuthDelivery('sms')">SMS недоступно</button>
 </div>
 <button class="btn-secondary" id="a-reset" onclick="resetEmailPassword()" style="display:block">Забыли пароль?</button>
 <div id="email-code-panel" style="display:none;margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface2)"><b>Подтверждение почты</b><p id="email-code-hint" style="font-size:13px;color:var(--text2)">Мы отправили шестизначный код на твою почту.</p><input id="a-email-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="letter-spacing:8px;text-align:center;font-size:22px"><button class="btn-primary" id="a-verify-code" onclick="verifyEmailCode()">Подтвердить код</button><button class="btn-secondary" id="a-cancel-code" onclick="cancelEmailCode()">Назад</button></div>
@@ -809,7 +809,7 @@ function setAuthDelivery(method){
  authDeliveryMethod=method==='sms'?'sms':'email';
  document.querySelectorAll('#a-delivery-choice [data-delivery]').forEach(el=>el.classList.toggle('active',el.dataset.delivery===authDeliveryMethod));
  if(authDeliveryMethod==='sms'){
-  authMsg('SMS временно не работает. Отправка SMS платная и пока не подключена. Выбери «По почте».','err');
+  authMsg('SMS недоступно. Используй подтверждение по электронной почте.','err');
   return;
  }
  authMsg('Код подтверждения будет отправлен на электронную почту.');
@@ -959,7 +959,7 @@ async function finishFirebaseLogin(user,f){
 }
 async function authSubmit(){
  const f=readAuth(),btn=document.getElementById('a-go'),reg=state.authMode==='reg',channel=authDeliveryMethod;
- if(channel==='sms'){authMsg('SMS временно не работает. Выбери подтверждение по почте.','err');return;}
+ if(channel==='sms'){authMsg('SMS недоступно. Выбери подтверждение по электронной почте.','err');return;}
  if(!f.email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
  if(f.password.length<6)return authMsg('Пароль должен содержать минимум 6 символов.','err');
  if(f.phone.length<10||f.phone.length>15)return authMsg('Введи полный номер телефона с кодом страны.','err');
