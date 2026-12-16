@@ -1,6 +1,6 @@
 {
   "name": "pigeon-mail",
-  "version": "1.14.8",
+  "version": "1.14.9",
   "private": true,
   "description": "Pigeon Mail Android application",
   "scripts": {
