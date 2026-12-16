@@ -693,7 +693,7 @@ function saveOutbox(){kvSet('outbox',state.outbox);}
 function cleanPhone(p){return String(p||'').replace(/\D/g,'');}
 function isAdminPhone(p){return ADMIN_PHONES.includes(cleanPhone(p));}
 function verifiedBadgeHtml(p){return isAdminPhone(p)?'<svg class="cf-verified-badge" viewBox="0 0 24 24" role="img" aria-label="Подтверждённый аккаунт"><path fill="#2787ff" d="M12 1.8l2.55 1.4 2.9-.18 1.42 2.53 2.53 1.42-.18 2.9L22.6 12l-1.38 2.55.18 2.9-2.53 1.42-1.42 2.53-2.9-.18L12 22.6l-2.55-1.38-2.9.18-1.42-2.53-2.53-1.42.18-2.9L1.4 12l1.38-2.55-.18-2.9 2.53-1.42 1.42-2.53 2.9.18z"/><path d="m7.2 12.2 3.1 3.1 6.7-6.7" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>':'';}
-const PEER_DEVICE_ID=(()=>{try{let id=localStorage.getItem('pigeon_mail_peer_device_v1');if(!id||!/^[a-z0-9]{8,12}$/.test(id)){id=Math.random().toString(36).slice(2,12).padEnd(8,'0');localStorage.setItem('pigeon_mail_peer_device_v1',id);}return id;}catch(e){return Math.random().toString(36).slice(2,12);}})();
+const PEER_DEVICE_ID=(()=>{try{let id=sessionStorage.getItem('pigeon_mail_peer_device_v1');if(!id||!/^[a-z0-9]{8,12}$/.test(id)){id=Math.random().toString(36).slice(2,12).padEnd(8,'0');sessionStorage.setItem('pigeon_mail_peer_device_v1',id);}return id;}catch(e){return Math.random().toString(36).slice(2,12);}})();
 function getPeerId(p){return 'cf-v12-'+cleanPhone(p);}
 function getLocalPeerId(p){return 'cf-v13-'+cleanPhone(p)+'-'+PEER_DEVICE_ID;}
 function peerToPhone(p){const id=String(p||'');const v13=id.match(/^cf-v13-(\d{10,15})-[a-z0-9]{8,12}$/i);if(v13)return v13[1];const v12=id.match(/^cf-v12-(\d{10,15})$/i);return v12?v12[1]:cleanPhone(id);}
@@ -1161,8 +1161,8 @@ state.peer.on('call',async call=>{if(state.call){try{call.close();}catch(e){}toa
 function updateNetBanner(){document.getElementById('net-banner').classList.toggle('active',!!(state.peer&&!state.peer.open&&state.peerEverOpen));}
 async function getPeerIdsForPhone(phone){
  const chat=state.chats[phone];let ids=[];
- if(chat){if(Array.isArray(chat.peerDevices))ids.push(...chat.peerDevices.filter(d=>d&&Number(d.expiresAt)>Date.now()).map(d=>d.peerId));if(!Array.isArray(chat.peerDevices)||!chat.peerDevices.length){if(chat.peerId)ids.unshift(chat.peerId);}}
- if(!ids.length){try{const rec=await dirFind(phone);if(rec){if(Array.isArray(rec.peerDevices))ids.push(...rec.peerDevices.filter(d=>d&&Number(d.expiresAt)>Date.now()).map(d=>d.peerId));if((!Array.isArray(rec.peerDevices)||!rec.peerDevices.length)&&rec.peerId)ids.unshift(rec.peerId);if(chat){chat.peerDevices=rec.peerDevices||[];chat.peerId=rec.peerId||'';if(rec.uid)chat.peerUid=rec.uid;if(rec.n)chat.name=rec.n;saveChat(chat);}}}catch(e){console.warn('Peer directory lookup:',e);}}
+ if(chat){if(Array.isArray(chat.peerDevices))ids.push(...chat.peerDevices.filter(d=>d&&Number(d.expiresAt)>Date.now()).sort((a,b)=>Number(b.expiresAt)-Number(a.expiresAt)).map(d=>d.peerId));if(!Array.isArray(chat.peerDevices)||!chat.peerDevices.length){if(chat.peerId)ids.unshift(chat.peerId);}}
+ if(!ids.length){try{const rec=await dirFind(phone);if(rec){if(Array.isArray(rec.peerDevices))ids.push(...rec.peerDevices.filter(d=>d&&Number(d.expiresAt)>Date.now()).sort((a,b)=>Number(b.expiresAt)-Number(a.expiresAt)).map(d=>d.peerId));if((!Array.isArray(rec.peerDevices)||!rec.peerDevices.length)&&rec.peerId)ids.unshift(rec.peerId);if(chat){chat.peerDevices=rec.peerDevices||[];chat.peerId=rec.peerId||'';if(rec.uid)chat.peerUid=rec.uid;if(rec.n)chat.name=rec.n;saveChat(chat);}}}catch(e){console.warn('Peer directory lookup:',e);}}
  if(!ids.length)ids.push(getPeerId(phone));
  return [...new Set(ids.filter(x=>typeof x==='string'&&x.length>0))];
 }
