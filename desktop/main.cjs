@@ -10,6 +10,7 @@ app.setAppUserModelId("com.pigeonmail.desktop");
 
 let mainWindow = null;
 let updateDownloaded = false;
+let updateCheckInterval = null;
 
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = false;
@@ -117,9 +118,10 @@ function createWindow() {
 
   win.webContents.on("did-finish-load", () => {
     if (app.isPackaged) {
-      setTimeout(() => {
-        autoUpdater.checkForUpdates().catch(error => console.warn("Update check skipped:", error));
-      }, 3500);
+      const checkUpdates = () => autoUpdater.checkForUpdates()
+        .catch(error => console.warn("Update check skipped:", error));
+      setTimeout(checkUpdates, 3500);
+      if (!updateCheckInterval) updateCheckInterval = setInterval(checkUpdates, 30 * 60 * 1000);
     }
   });
 
