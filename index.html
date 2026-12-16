@@ -473,8 +473,10 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 
 <div class="tab-content" id="tab-1">
 <div style="padding:12px">
-<div class="picker-label">Найди друзей по номеру телефона</div>
-<div class="phone-row"><select class="ctry country-select" id="c-cc"></select><input type="tel" id="c-phone" placeholder="Номер телефона" inputmode="numeric"></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px"><div class="picker-label" style="margin:0">Контакты</div><button class="btn-primary" style="width:auto;padding:10px 14px;white-space:nowrap" onclick="importPhoneContacts()">＋ Телефонная книга</button></div>
+<input id="phonebook-vcf" type="file" accept=".vcf,text/vcard" multiple hidden onchange="importVCardFile(this)">
+<div style="font-size:12px;color:var(--text2);margin-bottom:10px">Импортируй людей из телефонной книги или найди друга по номеру.</div>
+<div class="phone-row"><select class="ctry country-select" id="c-cc"></select><input type="tel" id="c-phone" placeholder="Номер телефона" inputmode="tel"></div>
 <button class="btn-primary" onclick="checkContact('c')">Проверить номер</button>
 <div id="c-result"></div>
 </div>
@@ -1286,23 +1288,49 @@ if(res.checking){box.innerHTML='<div class="verify checking"><div class="spinner
 if(res.ok){box.innerHTML='<div class="verify ok"><div class="avatar">'+escapeHtml((res.name||'?').charAt(0).toUpperCase())+'</div><div style="flex:1;min-width:0"><b>'+escapeHtml(res.name)+'</b><div class="v-sub">✅ Номер зарегистрирован'+(res.source==='p2p'?' · сейчас в сети':'')+'</div></div></div><button class="btn-primary" onclick="addVerified(\''+p+'\')">Добавить в контакты</button>';return;}
 box.innerHTML='<div class="verify bad"><div style="font-size:1.3rem">🚫</div><div style="flex:1"><b>Номер не найден</b><div class="v-sub">'+escapeHtml(res.reason||'')+'</div></div></div>';}
 async function importPhoneContacts(skipPrompt){
-if(!skipPrompt){const ok=await confirmDlg('Включить телефонную книгу?','Pigeon Mail попросит выбрать контакты. Мы покажем только людей, чей номер зарегистрирован в мессенджере.','Да, открыть');if(!ok)return;}
-if(!navigator.contacts||typeof navigator.contacts.select!=='function'){toast('Этот браузер не поддерживает телефонную книгу. Используй поиск по номеру или установи Pigeon Mail как приложение.','error',5500);return;}
+if(!skipPrompt){const ok=await confirmDlg('Открыть телефонную книгу?','Pigeon Mail попросит разрешение выбрать контакты. Имена и номера используются для поиска зарегистрированных пользователей.','Открыть');if(!ok)return;}
+if(!navigator.contacts||typeof navigator.contacts.select!=='function'){
+ const file=document.getElementById('phonebook-vcf');if(file){toast('Выбери экспорт контактов (.vcf) из телефонной книги.','info',4500);file.click();}else toast('Импорт контактов недоступен в этом браузере.','error');return;
+}
+try{const picked=await navigator.contacts.select(['name','tel'],{multiple:true});if(picked&&picked.length)await addImportedPhoneContacts(picked);}
+catch(e){if(e&&e.name!=='AbortError')toast('Не удалось открыть контакты: '+(e.message||'ошибка браузера'),'error',5000);}
+}
+async function addImportedPhoneContacts(entries){
+let added=0,checked=0;
+for(const entry of entries){
+ const tel=Array.isArray(entry.tel)?entry.tel[0]:(entry.tel||''),phone=normalizeContactPhone(tel);
+ if(phone.length<10||phone===cleanPhone(state.profile.phone))continue;
+ checked++;let rec=null;try{rec=await dirFind(phone);}catch(e){}
+ if(!rec||rec.pendingVerification)continue;
+ const supplied=Array.isArray(entry.name)?entry.name[0]:entry.name;
+ const contactName=rec.n||supplied||'Контакт';
+ if(!state.chats[phone])state.chats[phone]={id:phone,name:contactName,peerUid:rec.uid||'',unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};
+ else{if(rec.uid)state.chats[phone].peerUid=rec.uid;if(rec.n)state.chats[phone].name=rec.n;}
+ saveChat(state.chats[phone]);added++;
+}
+contactsSig='';renderContacts(true);renderChats(true);
+toast(added?'Добавлено контактов с аккаунтом Pigeon Mail: '+added:checked?'Среди выбранных номеров нет подтверждённых аккаунтов Pigeon Mail.':'Не найдено подходящих номеров.',added?'success':'info',5500);
+}
+async function importVCardFile(input){
+const files=Array.from(input.files||[]);if(!files.length)return;
 try{
- const picked=await navigator.contacts.select(['name','tel'],{multiple:true});if(!picked||!picked.length)return;let added=0;
- for(const entry of picked){
-  const tel=Array.isArray(entry.tel)?entry.tel[0]:(entry.tel||''),phone=normalizeContactPhone(tel);
-  if(phone.length<10||phone===cleanPhone(state.profile.phone))continue;
-  let rec=null;try{rec=await dirFind(phone);}catch(e){}
-  if(!rec||rec.pendingVerification)continue;
-  const contactName=rec.n||(Array.isArray(entry.name)?entry.name[0]:entry.name)||'Контакт';
-  if(!state.chats[phone])state.chats[phone]={id:phone,name:contactName,peerUid:rec.uid||'',unread:0,updatedAt:Date.now(),lastText:'Нет сообщений',lastTs:0,lastTime:''};else if(rec.uid)state.chats[phone].peerUid=rec.uid;
-  else if(rec.n)state.chats[phone].name=rec.n;
-  saveChat(state.chats[phone]);added++;
+ const entries=[];
+ for(const file of files){
+  const raw=await file.text(),cards=raw.split(/BEGIN:VCARD/i).slice(1);
+  for(const block of cards){
+   const part=block.split(/END:VCARD/i)[0],lines=part.replace(/\r?\n[ \t]/g,'').split(/\r?\n/);
+   let name='',tel='';
+   for(const line of lines){
+    if(/^FN(?:;[^:]*)?:(.*)$/i.test(line))name=line.replace(/^FN(?:;[^:]*)?:/i,'').trim();
+    else if(!tel&&/^TEL(?:;[^:]*)?:(.*)$/i.test(line))tel=line.replace(/^TEL(?:;[^:]*)?:/i,'').trim();
+    else if(!name&&/^N(?:;[^:]*)?:(.*)$/i.test(line)){const n=line.replace(/^N(?:;[^:]*)?:/i,'').split(';').filter(Boolean);name=n.reverse().join(' ').trim();}
+   }
+   if(tel)entries.push({name,tel});
+  }
  }
- contactsSig='';renderContacts();renderChats();
- toast(added?'Найдено друзей в Pigeon Mail: '+added:'Среди выбранных контактов нет подтверждённых аккаунтов Pigeon Mail.',added?'success':'info',5000);
-}catch(e){if(e&&e.name!=='AbortError')toast('Не удалось открыть контакты: '+(e.message||'ошибка браузера'),'error',5000);}
+ if(entries.length)await addImportedPhoneContacts(entries);else toast('В файле не найдены контакты с номерами телефонов.','error');
+}catch(e){toast('Не удалось прочитать файл контактов: '+(e.message||'ошибка'),'error',5000);}
+finally{input.value='';}
 }
 async function checkContact(p){
 const phone=normalizePhoneInput(document.getElementById(p+'-cc').value,document.getElementById(p+'-phone').value);
