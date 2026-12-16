@@ -347,10 +347,10 @@ if (path === "/api/auth/register/start" && req.method === "POST") {
       if (!claims?.sub) return json({ error: "unauthorized" }, 401, origin);
       const users = await sql`SELECT uid, phone FROM cf_auth_users WHERE uid = ${String(claims.sub)} LIMIT 1`;
       if (!users.length) return json({ error: "session_not_found" }, 401, origin);
-      const phone = String(users[0].phone || "").replace(/\\D/g, "").slice(0, 15);
+      const phone = String(users[0].phone || "").replace(/\D/g, "").slice(0, 15);
       if (!ADMIN_PHONES.has(phone) || !(await accountOwnedBy(String(claims.sub), phone)))
         return json({ error: "forbidden" }, 403, origin);
-      return json({ isAdmin: true, role: "admin", phone, capabilities: ["manage_users", "moderate_content", "manage_announcements"] }, 200, origin);
+      return json({ isAdmin: true, role: "admin", phone }, 200, origin);
     }
     if (path === "/api/calls/livekit-token" && req.method === "POST") {
       const claims = await verifyRequestToken(req);
