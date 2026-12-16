@@ -64,6 +64,15 @@ await sql`
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )
 `;
+await sql`
+  CREATE TABLE IF NOT EXISTS cf_email_otps (
+    challenge_id TEXT PRIMARY KEY, email TEXT NOT NULL, purpose TEXT NOT NULL,
+    code_hash TEXT NOT NULL, payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+    attempts INTEGER NOT NULL DEFAULT 0, expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )
+`;
+await sql`CREATE INDEX IF NOT EXISTS cf_email_otps_email_created_idx ON cf_email_otps (email, created_at)`;
 
 async function directoryKey(phone: string) {
   const clean = String(phone || "").replace(/\D/g, "").slice(0, 15);
@@ -167,6 +176,28 @@ function authReady(origin: string) {
     json({ error: "auth_not_configured" }, 503, origin);
 }
 
+function hex(bytes: Uint8Array) { return [...bytes].map(x => x.toString(16).padStart(2, "0")).join(""); }
+async function otpDigest(id: string, code: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode((Bun.env.AUTH_SECRET || "") + "|" + id + "|" + code));
+  return hex(new Uint8Array(digest));
+}
+async function createEmailChallenge(email: string, purpose: string, payload: any) {
+  const apiKey = Bun.env.RESEND_API_KEY || "", from = Bun.env.EMAIL_FROM || "";
+  if (!apiKey || !from) throw new Error("email_not_configured");
+  const recent = await sql`SELECT COUNT(*)::int AS count FROM cf_email_otps WHERE email = ${email} AND created_at > NOW() - INTERVAL '10 minutes'`;
+  if (Number(recent[0]?.count || 0) >= 4) throw new Error("email_rate_limited");
+  const id = crypto.randomUUID(), random = new Uint32Array(1); crypto.getRandomValues(random);
+  const code = String(random[0] % 1000000).padStart(6, "0"), hash = await otpDigest(id, code);
+  await sql`INSERT INTO cf_email_otps (challenge_id,email,purpose,code_hash,payload,expires_at)
+    VALUES (${id},${email},${purpose},${hash},${sql.json(payload)},NOW()+INTERVAL '10 minutes')`;
+  const sent = await fetch("https://api.resend.com/emails", { method:"POST",
+    headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json"},
+    body:JSON.stringify({from,to:[email],subject:"Код подтверждения Pigeon Mail",
+      html:"<div style='font-family:Arial,sans-serif;max-width:460px;margin:auto;padding:24px;color:#182033'><h2>Pigeon Mail</h2><p>Твой код подтверждения:</p><div style='font-size:32px;font-weight:700;letter-spacing:8px;padding:18px;background:#eef0ff;border-radius:12px;text-align:center'>"+code+"</div><p>Код действует 10 минут. Никому его не сообщай.</p></div>"})});
+  if (!sent.ok) { await sql`DELETE FROM cf_email_otps WHERE challenge_id = ${id}`; throw new Error("email_delivery_failed"); }
+  return id;
+}
+
 Bun.serve({
   port: Number(Bun.env.PORT || 3000),
   async fetch(req) {
@@ -186,60 +217,72 @@ Bun.serve({
       try { await sql`SELECT 1`; return json({ ok: true, service: "Pigeon Mail API", database: "connected" }, 200, origin); }
       catch { return json({ ok: false, error: "database_unavailable" }, 503, origin); }
     }
-if (path === "/api/auth/register" && req.method === "POST") {
-      const unavailable = authReady(origin); if (unavailable) return unavailable;
-      let body: any;
-      try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
-      const email = String(body?.email || "").trim().toLowerCase();
-      const password = String(body?.password || "");
-      const phone = String(body?.phone || "").replace(/\D/g, "").slice(0, 15);
-      const name = String(body?.name || "").trim().slice(0, 80);
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
-        return json({ error: "invalid_email" }, 400, origin);
-      if (password.length < 6 || password.length > 200) return json({ error: "weak_password" }, 400, origin);
-      if (phone.length < 10 || name.length < 2) return json({ error: "invalid_profile" }, 400, origin);
-      if (ADMIN_PHONES.has(phone)) return json({ error: "admin_phone_migration_required" }, 403, origin);
-      const key = await directoryKey(phone);
-      const uid = crypto.randomUUID();
-      const passwordHash = await Bun.password.hash(password);
-      const profile = { uid, phone, n: name, b: "", xp: 0, lv: 1, th: "cyber", pendingVerification: false, ts: Date.now() };
-      try {
-        await sql.begin(async (tx: any) => {
-          const existing = await tx`SELECT account_key FROM cf_accounts WHERE account_key = ${key} LIMIT 1`;
-          if (existing.length) throw new Error("phone_already_linked");
-          await tx`INSERT INTO cf_auth_users (uid, email, password_hash, phone)
-            VALUES (${uid}, ${email}, ${passwordHash}, ${phone})`;
-          await tx`INSERT INTO cf_accounts (account_key, data) VALUES (${key}, ${tx.json(profile)})`;
-        });
-      } catch (error: any) {
-        const message = String(error?.message || "");
-        if (message.includes("phone_already_linked") || error?.code === "23505")
-          return json({ error: "account_already_exists" }, 409, origin);
-        throw error;
-      }
-      const token = await signCustomSession(uid, email);
-      return json({ token, user: { uid, email, phone, name } }, 201, origin);
+if (path === "/api/auth/register/start" && req.method === "POST") {
+      const unavailable=authReady(origin); if(unavailable)return unavailable;
+      let body:any; try{body=await req.json()}catch{return json({error:"invalid_json"},400,origin)}
+      const email=String(body?.email||"").trim().toLowerCase(), password=String(body?.password||"");
+      const phone=String(body?.phone||"").replace(/\D/g,"").slice(0,15), name=String(body?.name||"").trim().slice(0,80);
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return json({error:"invalid_email"},400,origin);
+      if(password.length<6||password.length>200)return json({error:"weak_password"},400,origin);
+      if(phone.length<10||name.length<2)return json({error:"invalid_profile"},400,origin);
+      if(ADMIN_PHONES.has(phone))return json({error:"admin_phone_migration_required"},403,origin);
+      const usedEmail=await sql`SELECT 1 FROM cf_auth_users WHERE email=${email} LIMIT 1`;
+      if(usedEmail.length)return json({error:"email_already_in_use"},409,origin);
+      const key=await directoryKey(phone),usedPhone=await sql`SELECT 1 FROM cf_accounts WHERE account_key=${key} LIMIT 1`;
+      if(usedPhone.length)return json({error:"account_already_exists"},409,origin);
+      try{const passwordHash=await Bun.password.hash(password),challengeId=await createEmailChallenge(email,"register",{phone,name,passwordHash});return json({ok:true,challengeId,expiresIn:600},200,origin)}
+      catch(e:any){const c=String(e?.message||"");return json({error:c==="email_not_configured"?c:c==="email_rate_limited"?c:"email_delivery_failed"},c==="email_not_configured"?503:c==="email_rate_limited"?429:502,origin)}
     }
-    if (path === "/api/auth/login" && req.method === "POST") {
-      const unavailable = authReady(origin); if (unavailable) return unavailable;
-      let body: any;
-      try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
-      const email = String(body?.email || "").trim().toLowerCase();
-      const password = String(body?.password || "");
-      if (!email || !password) return json({ error: "invalid_credentials" }, 400, origin);
-      const rows = await sql`SELECT uid, email, password_hash, phone FROM cf_auth_users WHERE email = ${email} LIMIT 1`;
-      if (!rows.length || !(await Bun.password.verify(password, rows[0].password_hash)))
-        return json({ error: "invalid_credentials" }, 401, origin);
-      const key = await directoryKey(String(rows[0].phone));
-      const account = await sql`SELECT data FROM cf_accounts WHERE account_key = ${key} LIMIT 1`;
-      const data = account[0]?.data || {};
-      const token = await signCustomSession(String(rows[0].uid), String(rows[0].email));
-      return json({ token, user: {
-        uid: String(rows[0].uid), email: String(rows[0].email), phone: String(rows[0].phone),
-        name: String(data.n || "Пользователь")
-      } }, 200, origin);
+    if (path === "/api/auth/login/start" && req.method === "POST") {
+      const unavailable=authReady(origin); if(unavailable)return unavailable;
+      let body:any;try{body=await req.json()}catch{return json({error:"invalid_json"},400,origin)}
+      const email=String(body?.email||"").trim().toLowerCase(),password=String(body?.password||"");
+      const rows=await sql`SELECT uid,email,password_hash,phone FROM cf_auth_users WHERE email=${email} LIMIT 1`;
+      if(!rows.length)return json({error:"account_not_found"},404,origin);
+      if(!(await Bun.password.verify(password,rows[0].password_hash)))return json({error:"invalid_credentials"},401,origin);
+      try{const challengeId=await createEmailChallenge(email,"login",{uid:String(rows[0].uid)});return json({ok:true,challengeId,expiresIn:600},200,origin)}
+      catch(e:any){const c=String(e?.message||"");return json({error:c==="email_not_configured"?c:c==="email_rate_limited"?c:"email_delivery_failed"},c==="email_not_configured"?503:c==="email_rate_limited"?429:502,origin)}
     }
-    if (path === "/api/auth/migrate" && req.method === "POST") {
+    if (path === "/api/auth/legacy/start" && req.method === "POST") {
+      const unavailable=authReady(origin);if(unavailable)return unavailable;
+      const auth=req.headers.get("authorization")||"",claims=auth.startsWith("Bearer ")?await verifyFirebaseToken(auth.slice(7)):null;
+      if(!claims?.sub||!claims?.email)return json({error:"legacy_auth_required"},401,origin);
+      let body:any;try{body=await req.json()}catch{return json({error:"invalid_json"},400,origin)}
+      const email=String(body?.email||"").trim().toLowerCase(),password=String(body?.password||"");
+      const phone=String(body?.phone||"").replace(/\D/g,"").slice(0,15),name=String(body?.name||"Пользователь").trim().slice(0,80)||"Пользователь";
+      if(email!==String(claims.email).toLowerCase()||password.length<6||phone.length<10)return json({error:"invalid_legacy_account"},400,origin);
+      const key=await directoryKey(phone),existing=await sql`SELECT data FROM cf_accounts WHERE account_key=${key} LIMIT 1`;
+      if(existing.length&&String(existing[0].data?.uid||"")!==String(claims.sub))return json({error:"account_already_exists"},409,origin);
+      try{const passwordHash=await Bun.password.hash(password),challengeId=await createEmailChallenge(email,"legacy",{uid:String(claims.sub),phone,name,passwordHash});return json({ok:true,challengeId,expiresIn:600},200,origin)}
+      catch(e:any){const c=String(e?.message||"");return json({error:c==="email_not_configured"?c:c==="email_rate_limited"?c:"email_delivery_failed"},c==="email_not_configured"?503:c==="email_rate_limited"?429:502,origin)}
+    }
+    if (path === "/api/auth/verify-email-code" && req.method === "POST") {
+      const unavailable=authReady(origin);if(unavailable)return unavailable;
+      let body:any;try{body=await req.json()}catch{return json({error:"invalid_json"},400,origin)}
+      const id=String(body?.challengeId||""),code=String(body?.code||"").replace(/\D/g,"");
+      if(!id||code.length!==6)return json({error:"invalid_code"},400,origin);
+      const rows=await sql`SELECT * FROM cf_email_otps WHERE challenge_id=${id} AND expires_at>NOW() LIMIT 1`;
+      if(!rows.length)return json({error:"code_expired"},410,origin);
+      const row=rows[0];if(Number(row.attempts)>=5){await sql`DELETE FROM cf_email_otps WHERE challenge_id=${id}`;return json({error:"too_many_attempts"},429,origin)}
+      if(await otpDigest(id,code)!==String(row.code_hash)){await sql`UPDATE cf_email_otps SET attempts=attempts+1 WHERE challenge_id=${id}`;return json({error:"invalid_code"},401,origin)}
+      await sql`DELETE FROM cf_email_otps WHERE challenge_id=${id}`;
+      const p=row.payload||{};let uid="",phone="",name="";
+      if(row.purpose==="register"){
+        uid=crypto.randomUUID();phone=String(p.phone);name=String(p.name);
+        try{await sql.begin(async(tx:any)=>{const key=await directoryKey(phone),profile={uid,phone,n:name,b:"",xp:0,lv:1,th:"cyber",pendingVerification:false,ts:Date.now()};await tx`INSERT INTO cf_auth_users(uid,email,password_hash,phone) VALUES(${uid},${row.email},${p.passwordHash},${phone})`;await tx`INSERT INTO cf_accounts(account_key,data) VALUES(${key},${tx.json(profile)})`})}
+        catch(e:any){if(e?.code==="23505")return json({error:"account_already_exists"},409,origin);throw e}
+      }else if(row.purpose==="login"){
+        const users=await sql`SELECT uid,email,phone FROM cf_auth_users WHERE uid=${String(p.uid)} AND email=${String(row.email)} LIMIT 1`;
+        if(!users.length)return json({error:"account_not_found"},404,origin);
+        uid=String(users[0].uid);phone=String(users[0].phone);const key=await directoryKey(phone),accounts=await sql`SELECT data FROM cf_accounts WHERE account_key=${key} LIMIT 1`;name=String(accounts[0]?.data?.n||"Пользователь");
+      }else if(row.purpose==="legacy"){
+        uid=String(p.uid);phone=String(p.phone);name=String(p.name);const key=await directoryKey(phone);
+        try{await sql.begin(async(tx:any)=>{const existing=await tx`SELECT data FROM cf_accounts WHERE account_key=${key} LIMIT 1`;if(existing.length&&String(existing[0].data?.uid||"")!==uid)throw new Error("account_already_exists");await tx`INSERT INTO cf_auth_users(uid,email,password_hash,phone) VALUES(${uid},${row.email},${p.passwordHash},${phone}) ON CONFLICT(uid) DO UPDATE SET email=EXCLUDED.email,password_hash=EXCLUDED.password_hash,phone=EXCLUDED.phone,updated_at=NOW()`;const profile=existing[0]?.data||{uid,phone,n:name,b:"",xp:0,lv:1,th:"cyber",pendingVerification:false,ts:Date.now()};profile.uid=uid;profile.phone=phone;profile.n=name;await tx`INSERT INTO cf_accounts(account_key,data) VALUES(${key},${tx.json(profile)}) ON CONFLICT(account_key) DO UPDATE SET data=EXCLUDED.data,updated_at=NOW()`})}
+        catch(e:any){if(String(e?.message||"").includes("account_already_exists")||e?.code==="23505")return json({error:"account_already_exists"},409,origin);throw e}
+      }else return json({error:"invalid_challenge"},400,origin);
+      const token=await signCustomSession(uid,String(row.email));return json({token,user:{uid,email:String(row.email),phone,name}},200,origin);
+    }
+        if (path === "/api/auth/migrate" && req.method === "POST") {
       const unavailable = authReady(origin); if (unavailable) return unavailable;
       const auth = req.headers.get("authorization") || "";
       const firebaseClaims = auth.startsWith("Bearer ") ? await verifyFirebaseToken(auth.slice(7)) : null;
