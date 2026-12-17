@@ -3,10 +3,11 @@ const DATABASE_ID = "pigeon-mail-db";
 export default async ({ req, res, log, error }) => {
   const endpoint = (process.env.APPWRITE_FUNCTION_API_ENDPOINT || "").replace(/\/$/, "");
   const projectId = process.env.APPWRITE_FUNCTION_PROJECT_ID || "";
-  const apiKey = process.env.APPWRITE_FUNCTION_API_KEY || "";
+  // Appwrite injects the scoped, short-lived function API key into this header.
+  const apiKey = req.headers["x-appwrite-key"] || "";
 
   if (!endpoint || !projectId || !apiKey) {
-    error("Appwrite runtime credentials are not available.");
+    error("Appwrite runtime context is incomplete.");
     return res.json({ ok: false, error: "appwrite_runtime_not_configured" }, 503);
   }
 
@@ -28,9 +29,8 @@ export default async ({ req, res, log, error }) => {
     );
 
     if (!response.ok) {
-      const safeStatus = response.status;
-      error("Appwrite database health check failed with HTTP " + safeStatus);
-      return res.json({ ok: false, error: "database_check_failed", status: safeStatus }, 502);
+      error("Appwrite database health check failed with HTTP " + response.status);
+      return res.json({ ok: false, error: "database_check_failed", status: response.status }, 502);
     }
 
     const payload = await response.json();
@@ -44,7 +44,7 @@ export default async ({ req, res, log, error }) => {
       tableCount: tableIds.length,
       tables: tableIds
     });
-  } catch (e) {
+  } catch {
     error("Appwrite database health check failed.");
     return res.json({ ok: false, error: "database_unreachable" }, 502);
   }
