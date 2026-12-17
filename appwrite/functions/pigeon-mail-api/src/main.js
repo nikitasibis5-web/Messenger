@@ -168,7 +168,7 @@ export default async ({req,res,log,error}) => {
     }
 
     if(path==="/_selftest"&&req.method==="GET") {
-      const uid="selftest-"+crypto.randomUUID(), email=uid+"@example.invalid";
+      const uid=crypto.randomUUID(), email="selftest-"+uid+"@example.invalid";
       const phone="7996"+String(crypto.getRandomValues(new Uint32Array(1))[0]).padStart(10,"0").slice(0,10);
       const accountKey="cf12:"+(await digest("selftest|"+uid)).slice(0,40);
       const ids={
