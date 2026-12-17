@@ -58,7 +58,7 @@ async function getUserByEmail(db,email) {
 async function saveAccount(db,phone,data) {
   const key=await directoryKey(phone), id=await rowId(key);
   const rows=await listRows(db,TABLE.accounts,[Query.equal("account_key",key)],1);
-  const payload={account_key:key,data:JSON.stringify(data),updated_at:nowISO()};
+  const payload={account_key:key,uid:String(data.uid||""),data:JSON.stringify(data),updated_at:nowISO()};
   if(rows.length) return updateRow(db,TABLE.accounts,rows[0].$id,payload);
   return createRow(db,TABLE.accounts,id,{...payload,created_at:nowISO()});
 }
@@ -310,9 +310,8 @@ export default async ({req,res,log,error}) => {
       const b=await bodyJson(req),recipientUid=String(b.recipientUid||""),message=b.message;
       if(!recipientUid||recipientUid.length>128||!message||typeof message!=="object"||typeof message.msgId!=="string"||message.msgId.length>100||typeof message.kind!=="string"||!["text","image","audio","video","sticker","location","poll"].includes(message.kind))return response(res,json({error:"invalid_message"},400,origin));
       if(Buffer.byteLength(JSON.stringify(message))>2500000)return response(res,json({error:"message_too_large"},413,origin));
-      const target=await listRows(db,TABLE.accounts,[Query.equal("data","")],1).catch(()=>[]);
-      const allAccounts=await listRows(db,TABLE.accounts,[Query.limit(5000)],5000);
-      if(!allAccounts.some(r=>String(parseJSON(r.data).uid||"")===recipientUid))return response(res,json({error:"recipient_not_found"},404,origin));
+      const target=await listRows(db,TABLE.accounts,[Query.equal("uid",recipientUid)],1);
+      if(!target.length)return response(res,json({error:"recipient_not_found"},404,origin));
       const senderPhone=cleanPhone(b.senderPhone);if(senderPhone.length<10)return response(res,json({error:"sender_phone_required"},400,origin));
       if(!(await accountOwnedBy(db,String(claims.sub),senderPhone)))return response(res,json({error:"sender_account_mismatch"},403,origin));
       const record={...message,senderPhone,senderName:String(b.senderName||"Пользователь").slice(0,80),senderUid:String(claims.sub)};
@@ -366,9 +365,8 @@ export default async ({req,res,log,error}) => {
       const existingData=account?parseJSON(account.data):null;
       if(ADMIN_PHONES.has(phone)&&(!account||String(existingData.uid||"")!==String(claims.sub)))return response(res,json({error:"admin_phone_reserved"},403,origin));
       if(account&&existingData.uid&&existingData.uid!==claims.sub)return response(res,json({error:"phone_already_linked"},409,origin));
-      const sameUid=await listRows(db,TABLE.accounts,[Query.equal("data","")],1).catch(()=>[]);
-      const others=await listRows(db,TABLE.accounts,[Query.limit(5000)],5000);
-      if(others.some(r=>r.account_key!==key&&String(parseJSON(r.data).uid||"")===String(claims.sub)))return response(res,json({error:"uid_already_linked"},409,origin));
+      const others=await listRows(db,TABLE.accounts,[Query.equal("uid",String(claims.sub))],2);
+      if(others.some(r=>r.account_key!==key))return response(res,json({error:"uid_already_linked"},409,origin));
       await saveAccount(db,phone,b.data);
       return response(res,json({ok:true,key},200,origin));
     }
