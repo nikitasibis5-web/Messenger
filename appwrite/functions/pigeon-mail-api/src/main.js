@@ -32,7 +32,7 @@ async function directoryKey(phone) {
 async function rowId(value) { return (await digest(String(value))).slice(0,36); }
 
 function makeDb(req) {
-  const key=req.headers["x-appwrite-key"] || req.headers["X-Appwrite-Key"] || "";
+  const key=process.env.APPWRITE_FUNCTION_API_KEY || "";
   if(!key || !PROJECT_ID || !ENDPOINT) throw new Error("appwrite_runtime_not_configured");
   const client=new Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID).setKey(key);
   return new TablesDB(client);
