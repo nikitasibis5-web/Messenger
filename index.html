@@ -487,9 +487,10 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 #boot-screen:before{
  content:"";position:absolute;inset:-30px;z-index:0;pointer-events:none;
  background:
-  linear-gradient(145deg,rgba(3,12,42,.72),rgba(8,39,105,.53) 46%,rgba(47,9,104,.72)),
-  url("./icon.jpg?v=1.14.2") center/cover no-repeat;
- filter:blur(25px) saturate(1.55);transform:scale(1.12);opacity:.9;
+  radial-gradient(ellipse at 18% 20%,rgba(65,153,255,.34),transparent 38%),
+  radial-gradient(ellipse at 82% 74%,rgba(135,65,255,.34),transparent 42%),
+  linear-gradient(145deg,#06143c 0%,#0b2f75 48%,#28106e 100%);
+ opacity:1;
 }
 #boot-screen:after{
  content:"";display:block!important;position:absolute;inset:0;z-index:1;pointer-events:none;
@@ -503,21 +504,22 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 #boot-screen .boot-cloud{opacity:.26!important;filter:drop-shadow(0 12px 20px #07154455)!important}
 #boot-screen .boot-wind{display:none!important}
 #boot-screen .mail-flight,#boot-screen .pigeon-flight{display:none!important}
-#boot-screen .boot-brand{
- position:relative;z-index:4;color:#fff;font-size:19px;font-weight:800;
- letter-spacing:.35px;text-shadow:0 3px 18px #02092b;
+#boot-screen .boot-flight-brand{
+ position:absolute;left:50%;top:23%;z-index:4;display:flex;align-items:center;gap:13px;
+ width:max-content;max-width:90vw;white-space:nowrap;
+ animation:pmBrandFlight 13s ease-in-out infinite;
+ filter:drop-shadow(0 5px 16px #02082d99);
 }
-#boot-screen .boot-hero-art{
- position:relative;z-index:4;display:grid;place-items:center;
- width:clamp(148px,43vw,206px);aspect-ratio:1;
- margin:2px auto 1px;padding:0;border-radius:31%;
- background:linear-gradient(145deg,#ffffff44,#ffffff08);
- border:1px solid #ffffff70;
- box-shadow:0 20px 58px #02082d99,0 0 0 9px #ffffff0c,0 0 48px #5aa8ff55;
- animation:pmHeroFloat 4.8s ease-in-out infinite;
+#boot-screen .boot-flight-brand img{
+ display:block;width:clamp(58px,16vw,82px);height:clamp(58px,16vw,82px);
+ object-fit:cover;border-radius:24%;border:1px solid #ffffff88;
+ box-shadow:0 9px 28px #02082d88;
 }
-#boot-screen .boot-hero-art img{
- display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit;
+#boot-screen .boot-flight-brand b{color:#fff;font-size:clamp(20px,5.5vw,27px);font-weight:850;letter-spacing:.3px;text-shadow:0 3px 18px #02092b}
+@keyframes pmBrandFlight{
+ 0%{transform:translate(-50%,-50%) translateX(-115vw) rotate(-3deg)}
+ 12%,88%{transform:translate(-50%,-50%) translateX(0) rotate(0)}
+ 100%{transform:translate(-50%,-50%) translateX(115vw) rotate(3deg)}
 }
 #boot-screen .boot-spinner{
  position:relative;z-index:4;width:21px;height:21px;border-width:2px;
@@ -555,11 +557,11 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 @keyframes pmProgressGleam{from{left:-45%}to{left:110%}}
 @media(max-height:650px){
  #boot-screen{gap:7px}
- #boot-screen .boot-hero-art{width:clamp(122px,34vw,158px)}
+ #boot-screen .boot-flight-brand{top:19%}
  #boot-screen .boot-detail{min-height:28px}
 }
 @media(prefers-reduced-motion:reduce){
- #boot-screen .boot-hero-art,#boot-screen .boot-progress span:after{animation:none!important}
+ #boot-screen .boot-flight-brand,#boot-screen .boot-progress span:after{animation:none!important}
  #boot-screen .boot-progress span{transition:none}
 }
 
@@ -608,8 +610,10 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
   </g>
  </g>
 </svg>
-  <div class="boot-brand"><b>Pigeon Mail</b></div>
-  <div class="boot-hero-art"><img src="./icon.jpg?v=1.14.2" alt="Логотип Pigeon Mail"></div>
+  <div class="boot-flight-brand" aria-label="Pigeon Mail">
+   <img src="./icon.jpg?v=1.14.2" alt="">
+   <b>Pigeon Mail</b>
+  </div>
   <div class="boot-spinner" aria-hidden="true"></div>
   <div class="boot-stage" id="boot-stage">Запускаем Pigeon Mail</div>
   <small id="boot-detail">Подготавливаем интерфейс и проверяем сохранённую сессию.</small>
@@ -981,7 +985,6 @@ function setBootProgress(title,detail,step,total=10,mode='loading'){
 }
 let bootFinalSequenceStarted=false;
 function hideBootScreen(){
- if(cloudStartupPending)return;
  const el=document.getElementById('boot-screen');if(!el||bootFinalSequenceStarted)return;
  bootFinalSequenceStarted=true;
  el.classList.remove('pm-shake');el.classList.add('boot-exit');
@@ -1129,7 +1132,7 @@ async function authApi(path,body,token){
  const timeoutMs=/^\/api\/auth\/(?:register|login|legacy)\/start$/.test(path)?25000:18000;
  const response=await fetchT(API_URL+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,cache:'no-store'},timeoutMs);
  const payload=await response.json().catch(()=>({}));
- if(!response.ok){const e=new Error(payload.error==='account_already_exists'?'Этот номер уже зарегистрирован. Войди в существующий аккаунт.':payload.error==='email_already_in_use'?'Эта почта уже зарегистрирована. Переключись на «Вход».':payload.error==='account_not_found'?'Аккаунт с такой почтой не найден.':payload.error==='invalid_credentials'?'Неверная почта или пароль.':payload.error==='weak_password'?'Пароль должен содержать минимум 6 символов.':payload.error==='account_link_conflict'?'Не удалось безопасно связать старый аккаунт. Обратись к администратору.':payload.error==='sms_not_configured'?'SMS пока не подключены: добавь ключ SenderKit в Railway.':payload.error==='sms_provider_not_configured'?'В SenderKit ещё не подключён SMS-оператор. Открой Channels и настрой SMS.':payload.error==='sms_rate_limited'?'Слишком много запросов SMS-кода. Подожди 10 минут.':payload.error==='email_not_configured'?'Отправка кодов по почте пока не настроена.':payload.error==='email_rate_limited'?'Слишком много запросов кода. Подожди 10 минут.':payload.error||('Ошибка сервера '+response.status));e.status=response.status;e.code=payload.error;throw e;}
+ if(!response.ok){const e=new Error(payload.error==='account_already_exists'?'Этот номер уже зарегистрирован. Войди в существующий аккаунт.':payload.error==='email_already_in_use'?'Эта почта уже зарегистрирована. Переключись на «Вход».':payload.error==='account_not_found'?'Аккаунт с такой почтой не найден.':payload.error==='invalid_credentials'?'Неверная почта или пароль.':payload.error==='weak_password'?'Пароль должен содержать минимум 6 символов.':payload.error==='account_link_conflict'?'Не удалось безопасно связать старый аккаунт. Обратись к администратору.':payload.error==='sms_not_configured'?'SMS пока не подключены: добавь ключ SenderKit в Railway.':payload.error==='sms_provider_not_configured'?'В SenderKit ещё не подключён SMS-оператор. Открой Channels и настрой SMS.':payload.error==='sms_rate_limited'?'Слишком много запросов SMS-кода. Подожди 10 минут.':payload.error==='email_not_configured'?'Числовой код не отправлен: почтовый сервис ещё не настроен.': 'email_delivery_failed'?'Не удалось отправить письмо с кодом: почтовый сервис не настроен или отклонил отправку.':payload.error==='email_rate_limited'?'Слишком много запросов кода. Подожди 10 минут.':payload.error||('Ошибка сервера '+response.status));e.status=response.status;e.code=payload.error;throw e;}
  return payload;
 }
 async function restoreCustomSession(){
@@ -1149,7 +1152,7 @@ async function registerWithFirebase(f){
   await credential.user.sendEmailVerification();
  }catch(e){await auth.signOut().catch(()=>{});throw e;}
  await auth.signOut().catch(()=>{});
- authMsg('Firebase отправил письмо со ссылкой подтверждения на '+f.email+'. Открой письмо, перейди по ссылке и затем войди в Pigeon Mail.','ok');
+ authMsg('Числовой код не отправлен: серверная отправка писем пока не настроена. Вместо кода Firebase отправил письмо со ссылкой на '+f.email+'. Открой ссылку, затем вернись и войди.','ok');
 }
 let pendingEmailChallenge=null;
 function showEmailCode(challengeId,email,mode,name,channel){
@@ -1350,17 +1353,17 @@ async function logout(){const ok=await confirmDlg('Выйти?','Данные о
 
 let schedInterval=null,reconnectInterval=null,newsPollInterval=null,messagePollInterval=null,messageSyncBusy=false,cloudSyncInterval=null,cloudSyncBusy=false,cloudSyncDebounce=null,peerPresenceInterval=null;
 async function initApp(){
-cloudStartupPending=true;setBootProgress('Готовим рабочее пространство','Создаём системные разделы и готовим интерфейс мессенджера.',7,10);showContactsBootWait();
+cloudStartupPending=true;setBootProgress('Готовим рабочее пространство','Создаём системные разделы и готовим интерфейс мессенджера.',7,10);
 document.getElementById('auth-screen').classList.remove('active');document.getElementById('app-screen').classList.add('active');
 await ensureSystemChats();
 setBootProgress('Синхронизируем аккаунт и контакты','Сверяем переписки, контакты и профиль с облачным хранилищем.',7,10);
-const cloudReady=await syncCloudState();
+const cloudReady=await Promise.race([syncCloudState(),new Promise(resolve=>setTimeout(()=>resolve(false),3000))]);
 setBootProgress('Применяем последнюю включённую тему','Восстанавливаем сохранённую тему «'+(state.profile.theme||'cyber')+'» и параметры оформления.',8,10);
 applyTheme(state.profile.theme||'cyber');applySettings();
 setBootProgress('Загружаем входящие сообщения','Получаем новые сообщения с сервера и сохраняем их в локальную базу.',9,10);
-const inboxReady=await syncInbox();
+const inboxReady=await Promise.race([syncInbox(),new Promise(resolve=>setTimeout(()=>resolve(false),3000))]);
 setBootProgress('Загружаем новости и строим интерфейс','Обновляем новости, чаты, контакты, настройки и список диалогов.',10,10);
-await loadNews(true);
+await Promise.race([loadNews(true),new Promise(resolve=>setTimeout(resolve,2500))]);
 updateQuestUI();renderStories();renderChats(true);renderContacts(true);updateSettingsAvatar();updateSchedPreview();updateStorageInfo();updateAcctStatus();initRecButton();fillCountries();
 connectPeer();if(!messagePollInterval)messagePollInterval=setInterval(()=>{syncInbox();flushOutbox();},2500);
 if(!cloudSyncInterval)cloudSyncInterval=setInterval(async()=>{if(cloudStartupPending){setBootProgress('Повторяем синхронизацию облака','Проверяем доступность облака и обновляем список контактов.',7,10);const cloudOk=await syncCloudState();setBootProgress('Проверяем входящие сообщения','Догружаем сообщения, которые могли прийти во время запуска.',9,10);const inboxOk=await syncInbox();if(cloudOk&&inboxOk){chatSig='';contactsSig='';renderChats(true);renderContacts(true);renderStories();cloudStartupPending=false;const retry=document.getElementById('boot-sync-retry');if(retry)retry.remove();setBootProgress('Всё готово','Чаты и контакты успешно синхронизированы.',10,10,'done');hideBootScreen();}}else{await syncCloudState();}},3000);
@@ -1369,8 +1372,9 @@ if(state.account)syncAccount(false);
 if(!schedInterval)schedInterval=setInterval(sendScheduledDue,5000);if(!newsPollInterval)newsPollInterval=setInterval(()=>loadNews(true),15000);
 if(!reconnectInterval)reconnectInterval=setInterval(()=>{if(state.peer&&state.peer.disconnected&&!state.peer.destroyed){try{state.peer.reconnect();}catch(e){}}},8000);
 sendScheduledDue();
-if(cloudReady&&inboxReady){cloudStartupPending=false;const retry=document.getElementById('boot-sync-retry');if(retry)retry.remove();setBootProgress('Всё готово','Тема, новости, чаты и контакты загружены.',10,10,'done');hideBootScreen();}
-else{cloudStartupPending=true;setBootProgress('Ожидаем завершения синхронизации',!cloudReady?'Не удалось получить облачные данные. Приложение повторит попытку автоматически.':'Чаты загружены, но входящие сообщения ещё не получены.',cloudReady?9:7,10,'waiting');showContactsBootWait();}
+if(cloudReady&&inboxReady){cloudStartupPending=false;const retry=document.getElementById('boot-sync-retry');if(retry)retry.remove();setBootProgress('Всё готово','Тема, новости, чаты и контакты загружены.',10,10,'done');}
+else{cloudStartupPending=true;setBootProgress('Приложение готово','Облачная синхронизация продолжится в фоне.',10,10,'waiting');toast('Pigeon Mail открыт. Облачная синхронизация продолжается в фоне.','info',5000);}
+hideBootScreen();
 }
 async function ensureSystemChats(){const me=cleanPhone(state.profile.phone),now=Date.now();
 if(!state.chats[AI_ID]){const c={id:AI_ID,name:'Pigeon Mail AI',isAI:true,unread:1,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
