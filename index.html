@@ -1274,16 +1274,13 @@ async function authSubmit(){
    try{legacyName=legacyName||localStorage.getItem('pigeon_pending_name_'+user.uid)||'';}catch(_){}
    legacyName=legacyName||state.profile.name||'Пользователь';
    const token=await user.getIdToken(true);
-   try{
-    authMsg(channel==='sms'?'Отправляем SMS-код для переноса старого аккаунта…':'Отправляем код для переноса старого аккаунта…');
-    authMsg('Переносим подтверждённый Firebase-аккаунт…');
-    const migration=await authApi('/api/auth/migrate',{email:f.email,password:f.password,phone,name:legacyName},token);
-    saveCustomSession(migration);
-    await finishFirebaseLogin(user,f);
-    await cfAuth.signOut().catch(()=>{});
-    return;
-  }
- }catch(e){
+   authMsg('Переносим подтверждённый Firebase-аккаунт…');
+   const migration=await authApi('/api/auth/migrate',{email:f.email,password:f.password,phone,name:legacyName},token);
+   saveCustomSession(migration);
+   await finishFirebaseLogin(user,f);
+   await cfAuth.signOut().catch(()=>{});
+   return;
+  }catch(e){
   const msg=e.code==='auth/operation-not-allowed'?'В Firebase не включён способ «Email/Password». Включи его в Authentication → Sign-in method.':
    e.code==='auth/unauthorized-domain'?'Адрес сайта не разрешён в Firebase. Добавь nikitasibis5-web.github.io в Authentication → Settings → Authorized domains.':
    e.code==='auth/email-already-in-use'?'Эта почта уже зарегистрирована. Переключись на «Вход».':
