@@ -1280,6 +1280,7 @@ async function authSubmit(){
    await finishFirebaseLogin(user,f);
    await cfAuth.signOut().catch(()=>{});
    return;
+   }
   }catch(e){
   const msg=e.code==='auth/operation-not-allowed'?'В Firebase не включён способ «Email/Password». Включи его в Authentication → Sign-in method.':
    e.code==='auth/unauthorized-domain'?'Адрес сайта не разрешён в Firebase. Добавь nikitasibis5-web.github.io в Authentication → Settings → Authorized domains.':
