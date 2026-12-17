@@ -157,6 +157,9 @@ export default async ({req,res,log,error}) => {
   const origin=req.headers.origin||"";
   if(origin&&!ALLOWED_ORIGINS.has(origin))return response(res,json({error:"origin_not_allowed"},403,origin));
   if(req.method==="OPTIONS")return response(res,json({},204,origin));
+  const proxySecret=process.env.PROXY_SECRET||"";
+  if(!proxySecret||req.headers["x-pigeon-proxy-secret"]!==proxySecret)
+    return response(res,json({error:"proxy_forbidden"},403,origin));
   const path=(req.path||"/").replace(/\/+$/,"")||"/";
   let db;
   try { db=makeDb(req); } catch(e) { error("Appwrite function runtime context is incomplete."); return response(res,json({error:"appwrite_runtime_not_configured"},503,origin)); }
