@@ -684,7 +684,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 <h1>Pigeon Mail</h1><p>Один аккаунт — любой браузер</p>
 <div class="seg"><button class="seg-btn active" id="seg-login" onclick="setAuthMode('login')">Вход</button><button class="seg-btn" id="seg-reg" onclick="setAuthMode('reg')">Регистрация</button></div>
 <div id="email-fields"><input type="email" id="a-email" placeholder="Электронная почта" autocomplete="email"><input type="password" id="a-password" placeholder="Пароль (не менее 6 символов)" autocomplete="current-password"></div>
-<div class="phone-row" id="a-phone-row" style="display:flex"><select class="ctry country-select" id="a-cc" aria-label="Код страны"></select><input type="tel" id="a-phone" placeholder="Можно ввести номер целиком, например +7 999 123-45-67" inputmode="tel" autocomplete="tel" maxlength="20" aria-label="Номер телефона"></div>
+<div class="phone-row" id="a-phone-row" style="display:flex"><select class="ctry country-select" id="a-cc" aria-label="Код страны"></select><input type="tel" id="a-phone" placeholder="Номер телефона" inputmode="tel" autocomplete="tel" maxlength="20" aria-label="Номер телефона" required></div>
 <input type="text" id="a-name" placeholder="Ваше имя (обязательно)" maxlength="20" autocomplete="name" required style="display:block;margin-bottom:12px">
 <button class="btn-primary" id="a-go" onclick="authSubmit()">Войти</button>
 <div class="seg" id="a-delivery-choice" style="margin-top:12px">
@@ -1241,8 +1241,8 @@ async function authSubmit(){
  if(channel==='sms'){authMsg('SMS недоступно. Выбери подтверждение по электронной почте.','err');return;}
  if(!f.email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
  if(f.password.length<6)return authMsg('Пароль должен содержать минимум 6 символов.','err');
- if(reg&& (f.phone.length<10||f.phone.length>15))return authMsg('Введи полный номер телефона с кодом страны.','err');
- if(reg&&f.name.length<2)return authMsg('Обязательно укажи имя (минимум 2 символа).','err');
+ if(f.phone.length<10||f.phone.length>15)return authMsg('Введи полный номер телефона с кодом страны.','err');
+ if(f.name.length<2)return authMsg('Обязательно укажи имя (минимум 2 символа).','err');
  btn.disabled=true;
  try{
   if(reg){
@@ -1260,7 +1260,7 @@ async function authSubmit(){
   }else{
    try{
     authMsg(channel==='sms'?'Проверяем аккаунт для SMS-входа…':'Проверяем аккаунт…');
-    const startResult=await authApi('/api/auth/login/start',{email:f.email,password:f.password,phone:f.phone,channel});
+    const startResult=await authApi('/api/auth/login/start',{email:f.email,password:f.password,phone:f.phone,name:f.name,channel});
     showEmailCode(startResult.challengeId,f.email,'login',f.name,channel);
     return;
    }catch(loginError){
