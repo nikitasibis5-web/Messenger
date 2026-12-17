@@ -1364,6 +1364,7 @@ async function logout(){const ok=await confirmDlg('Выйти?','Данные о
 
 let schedInterval=null,reconnectInterval=null,newsPollInterval=null,messagePollInterval=null,messageSyncBusy=false,cloudSyncInterval=null,cloudSyncBusy=false,cloudSyncDebounce=null,peerPresenceInterval=null;
 async function initApp(){
+bootFinalSequenceStarted=false;
 cloudStartupPending=true;setBootProgress('Готовим рабочее пространство','Создаём системные разделы и готовим интерфейс мессенджера.',7,10);
 document.getElementById('auth-screen').classList.remove('active');document.getElementById('app-screen').classList.add('active');
 await ensureSystemChats();
@@ -1377,7 +1378,7 @@ setBootProgress('Загружаем новости и строим интерф�
 await Promise.race([loadNews(true),new Promise(resolve=>setTimeout(resolve,2500))]);
 updateQuestUI();renderStories();renderChats(true);renderContacts(true);updateSettingsAvatar();updateSchedPreview();updateStorageInfo();updateAcctStatus();initRecButton();fillCountries();
 connectPeer();if(!messagePollInterval)messagePollInterval=setInterval(()=>{syncInbox();flushOutbox();},2500);
-if(!cloudSyncInterval)cloudSyncInterval=setInterval(async()=>{if(cloudStartupPending){setBootProgress('Повторяем синхронизацию облака','Проверяем доступность облака и обновляем список контактов.',7,10);const cloudOk=await syncCloudState();setBootProgress('Проверяем входящие сообщения','Догружаем сообщения, которые могли прийти во время запуска.',9,10);const inboxOk=await syncInbox();if(cloudOk&&inboxOk){chatSig='';contactsSig='';renderChats(true);renderContacts(true);renderStories();cloudStartupPending=false;const retry=document.getElementById('boot-sync-retry');if(retry)retry.remove();setBootProgress('Всё готово','Чаты и контакты успешно синхронизированы.',10,10,'done');hideBootScreen();}}else{await syncCloudState();}},3000);
+if(!cloudSyncInterval)cloudSyncInterval=setInterval(async()=>{if(cloudStartupPending){const cloudOk=await syncCloudState();const inboxOk=await syncInbox();if(cloudOk&&inboxOk){chatSig='';contactsSig='';renderChats(true);renderContacts(true);renderStories();cloudStartupPending=false;const retry=document.getElementById('boot-sync-retry');if(retry)retry.remove();toast('Облачная синхронизация завершена.','success',2500);}}else{await syncCloudState();}},15000);
 addXP(0);setTimeout(moveInk,60);setTimeout(moveInk,400);
 if(state.account)syncAccount(false);
 if(!schedInterval)schedInterval=setInterval(sendScheduledDue,5000);if(!newsPollInterval)newsPollInterval=setInterval(()=>loadNews(true),15000);
