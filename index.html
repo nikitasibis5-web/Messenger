@@ -507,7 +507,8 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 #boot-screen .boot-flight-brand{
  position:absolute;left:50%;top:23%;z-index:4;display:flex;align-items:center;gap:13px;
  width:max-content;max-width:90vw;white-space:nowrap;
- animation:pmBrandFlight 13s ease-in-out infinite;
+ animation:pmBrandFlight 17s linear infinite;
+ will-change:transform;
  filter:drop-shadow(0 5px 16px #02082d99);
 }
 #boot-screen .boot-flight-brand img{
@@ -517,9 +518,19 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 }
 #boot-screen .boot-flight-brand b{color:#fff;font-size:clamp(20px,5.5vw,27px);font-weight:850;letter-spacing:.3px;text-shadow:0 3px 18px #02092b}
 @keyframes pmBrandFlight{
- 0%{transform:translate(-50%,-50%) translateX(-115vw) rotate(-3deg)}
- 12%,88%{transform:translate(-50%,-50%) translateX(0) rotate(0)}
- 100%{transform:translate(-50%,-50%) translateX(115vw) rotate(3deg)}
+ 0%{transform:translate3d(-50%,-50%,0) translate3d(-120vw,9px,0) rotate(-2deg)}
+ 25%{transform:translate3d(-50%,-50%,0) translate3d(-60vw,-5px,0) rotate(-1deg)}
+ 50%{transform:translate3d(-50%,-50%,0) translate3d(0,0,0) rotate(0)}
+ 75%{transform:translate3d(-50%,-50%,0) translate3d(60vw,-5px,0) rotate(1deg)}
+ 100%{transform:translate3d(-50%,-50%,0) translate3d(120vw,9px,0) rotate(2deg)}
+}
+#boot-screen .boot-flight-brand img{
+ animation:pmBrandIconFloat 2.6s ease-in-out infinite;
+ transform-origin:50% 55%;
+}
+@keyframes pmBrandIconFloat{
+ 0%,100%{transform:translateY(0) rotate(-1deg)}
+ 50%{transform:translateY(-5px) rotate(1deg)}
 }
 #boot-screen .boot-spinner{
  position:relative;z-index:4;width:21px;height:21px;border-width:2px;
@@ -561,7 +572,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
  #boot-screen .boot-detail{min-height:28px}
 }
 @media(prefers-reduced-motion:reduce){
- #boot-screen .boot-flight-brand,#boot-screen .boot-progress span:after{animation:none!important}
+ #boot-screen .boot-flight-brand,#boot-screen .boot-flight-brand img,#boot-screen .boot-progress span:after{animation:none!important}
  #boot-screen .boot-progress span{transition:none}
 }
 
