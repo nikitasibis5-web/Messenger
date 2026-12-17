@@ -475,6 +475,94 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 @keyframes pmBirdApproachWait{0%{opacity:0;transform:translate(-8vw,10vh) scale(.7) rotate(4deg)}38%{opacity:1;transform:translate(65vw,9vh) scale(.98) rotate(0)}52%,100%{opacity:1;transform:translate(65vw,8vh) scale(.98) rotate(-2deg)}}
 @keyframes pmBeakCatch{0%,46%{opacity:0;transform:translate(-7px,8px) scale(.7)}54%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:1;transform:translate(0,0) scale(1)}}
 @keyframes pmLetterDropPickup{0%{transform:translate(-50%,-50%) scale(1.04);opacity:1}42%{transform:translate(-50%,-50%) scale(1.12);opacity:1}54%{transform:translate(-15vw,-5vh) scale(.35);opacity:.3}61%{transform:translate(-15vw,-5vh) scale(.2);opacity:0}100%{transform:translate(100vw,-50vh) scale(.1);opacity:0}}
+
+/* Pigeon Mail startup — avatar-matched blue/violet artwork, centered and calm. */
+#boot-screen{
+ background:
+  radial-gradient(ellipse at 50% 37%,rgba(94,171,255,.27),transparent 37%),
+  linear-gradient(145deg,#06143c 0%,#0b2f75 34%,#28106e 70%,#090d35 100%)!important;
+ color:#fff!important;overflow:hidden;gap:11px;
+ transition:opacity .26s ease,transform .26s ease;
+}
+#boot-screen:before{
+ content:"";position:absolute;inset:-30px;z-index:0;pointer-events:none;
+ background:
+  linear-gradient(145deg,rgba(3,12,42,.72),rgba(8,39,105,.53) 46%,rgba(47,9,104,.72)),
+  url("./icon.jpg?v=1.14.2") center/cover no-repeat;
+ filter:blur(25px) saturate(1.55);transform:scale(1.12);opacity:.9;
+}
+#boot-screen:after{
+ content:"";display:block!important;position:absolute;inset:0;z-index:1;pointer-events:none;
+ background:
+  radial-gradient(circle at 50% 41%,rgba(116,192,255,.2),transparent 32%),
+  radial-gradient(ellipse at 12% 82%,rgba(30,161,255,.25),transparent 40%),
+  radial-gradient(ellipse at 88% 17%,rgba(151,77,255,.24),transparent 43%),
+  linear-gradient(180deg,rgba(4,12,48,.08),rgba(5,8,37,.42));
+}
+#boot-screen .boot-sky{z-index:2!important;opacity:.22}
+#boot-screen .boot-cloud{opacity:.26!important;filter:drop-shadow(0 12px 20px #07154455)!important}
+#boot-screen .boot-wind{display:none!important}
+#boot-screen .mail-flight,#boot-screen .pigeon-flight{display:none!important}
+#boot-screen .boot-brand{
+ position:relative;z-index:4;color:#fff;font-size:19px;font-weight:800;
+ letter-spacing:.35px;text-shadow:0 3px 18px #02092b;
+}
+#boot-screen .boot-hero-art{
+ position:relative;z-index:4;display:grid;place-items:center;
+ width:clamp(148px,43vw,206px);aspect-ratio:1;
+ margin:2px auto 1px;padding:0;border-radius:31%;
+ background:linear-gradient(145deg,#ffffff44,#ffffff08);
+ border:1px solid #ffffff70;
+ box-shadow:0 20px 58px #02082d99,0 0 0 9px #ffffff0c,0 0 48px #5aa8ff55;
+ animation:pmHeroFloat 4.8s ease-in-out infinite;
+}
+#boot-screen .boot-hero-art img{
+ display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit;
+}
+#boot-screen .boot-spinner{
+ position:relative;z-index:4;width:21px;height:21px;border-width:2px;
+ border-color:#ffffff45;border-top-color:#fff;filter:drop-shadow(0 2px 9px #1724a8aa);
+}
+#boot-screen .boot-stage{
+ position:relative;z-index:4;font-size:clamp(20px,5vw,26px);font-weight:850;
+ color:#fff;text-shadow:0 3px 18px #02082d;
+}
+#boot-screen #boot-detail{
+ position:relative;z-index:4;max-width:360px;min-height:36px;
+ color:#eaf2ff;font-size:13px;line-height:1.45;text-shadow:0 2px 9px #030b36;
+}
+#boot-screen .boot-step-meta{position:relative;z-index:4;color:#dceaff;font-size:11px;text-shadow:0 2px 9px #030b36}
+#boot-screen .boot-progress{
+ position:relative;z-index:4;width:min(360px,82vw);height:9px;
+ border:1px solid #ffffff55;border-radius:99px;overflow:hidden;
+ background:#07164488;box-shadow:0 4px 18px #02082d88,inset 0 1px 3px #0008;
+}
+#boot-screen .boot-progress span{
+ display:block;position:relative;width:0;height:100%;border-radius:inherit;
+ background:linear-gradient(90deg,#58a9ff 0%,#8a70ff 55%,#e9f6ff 100%);
+ box-shadow:0 0 16px #76c5ff99;
+ transition:width .48s cubic-bezier(.22,1,.36,1);
+}
+#boot-screen .boot-progress span:after{
+ content:"";position:absolute;inset:0;width:42%;left:-45%;
+ background:linear-gradient(90deg,transparent,#ffffffbb,transparent);
+ animation:pmProgressGleam 1.45s ease-in-out infinite;
+}
+#boot-screen[data-mode="waiting"] .boot-progress span:after{animation-duration:1s}
+#boot-screen.boot-exit{opacity:0;transform:scale(1.012);pointer-events:none}
+#boot-screen.pm-shake{animation:none!important}
+@keyframes pmHeroFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes pmProgressGleam{from{left:-45%}to{left:110%}}
+@media(max-height:650px){
+ #boot-screen{gap:7px}
+ #boot-screen .boot-hero-art{width:clamp(122px,34vw,158px)}
+ #boot-screen .boot-detail{min-height:28px}
+}
+@media(prefers-reduced-motion:reduce){
+ #boot-screen .boot-hero-art,#boot-screen .boot-progress span:after{animation:none!important}
+ #boot-screen .boot-progress span{transition:none}
+}
+
 </style>
 </head>
 <body data-theme="cyber">
@@ -520,7 +608,8 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
   </g>
  </g>
 </svg>
-  <div class="boot-brand"><img src="./icon.jpg" alt=""><b>Pigeon Mail</b></div>
+  <div class="boot-brand"><b>Pigeon Mail</b></div>
+  <div class="boot-hero-art"><img src="./icon.jpg?v=1.14.2" alt="Логотип Pigeon Mail"></div>
   <div class="boot-spinner" aria-hidden="true"></div>
   <div class="boot-stage" id="boot-stage">Запускаем Pigeon Mail</div>
   <small id="boot-detail">Подготавливаем интерфейс и проверяем сохранённую сессию.</small>
@@ -881,20 +970,23 @@ let cloudStartupPending=false,cloudStartupRetryBusy=false;
 function setBootProgress(title,detail,step,total=10,mode='loading'){
  const el=document.getElementById('boot-screen');if(!el)return;
  const app=document.getElementById('app-screen');
- if(!app||!app.classList.contains('active')){
-  title='Загружаем поле входа';
-  detail='Подготавливаем форму авторизации. Чаты и остальные данные откроются после входа.';
-  step=1;total=1;
- }
  el.hidden=false;el.dataset.mode=mode;
  const heading=document.getElementById('boot-stage'),copy=document.getElementById('boot-detail'),fill=document.getElementById('boot-progress-fill'),meta=document.getElementById('boot-step-meta'),bar=el.querySelector('.boot-progress');
  if(heading&&title)heading.textContent=title;if(copy&&detail)copy.textContent=detail;
  const count=Math.max(1,Number(total)||10),current=Math.max(1,Math.min(count,Number(step)||1));
  el.dataset.mailStage=(app&&app.classList.contains('active'))?'approach':'early';
- if(fill)fill.style.width=Math.round(current/count*100)+'%';if(meta)meta.textContent='Этап '+current+' из '+count;if(bar)bar.setAttribute('aria-valuenow',String(current));
+ if(fill)fill.style.width=(current/count*100).toFixed(2)+'%';
+ if(meta)meta.textContent='Этап '+current+' из '+count;
+ if(bar){bar.setAttribute('aria-valuenow',String(current));bar.setAttribute('aria-valuemax',String(count));}
 }
 let bootFinalSequenceStarted=false;
-function hideBootScreen(){if(cloudStartupPending)return;const el=document.getElementById('boot-screen');if(!el)return;if(bootFinalSequenceStarted)return;bootFinalSequenceStarted=true;setBootProgress('Почти готово — голубь несёт письмо','Голубь подхватывает конверт и летит к вам.',10,10,'done');el.dataset.mailStage='final';el.classList.remove('pm-shake');setTimeout(()=>{el.classList.add('pm-shake');},3200);setTimeout(()=>{el.classList.remove('pm-shake');el.hidden=true;},5000);}
+function hideBootScreen(){
+ if(cloudStartupPending)return;
+ const el=document.getElementById('boot-screen');if(!el||bootFinalSequenceStarted)return;
+ bootFinalSequenceStarted=true;
+ el.classList.remove('pm-shake');el.classList.add('boot-exit');
+ setTimeout(()=>{el.hidden=true;el.classList.remove('boot-exit');},260);
+}
 function showContactsBootWait(){const el=document.getElementById('boot-screen');if(!el)return;el.hidden=false;let b=document.getElementById('boot-sync-retry');if(!b){b=document.createElement('button');b.id='boot-sync-retry';b.type='button';b.textContent='Повторить сейчас';b.style.cssText='margin-top:12px;padding:12px 18px;border:1px solid var(--border);border-radius:12px;background:var(--primary);color:#fff;font-weight:700;cursor:pointer';b.onclick=retryStartupCloudSync;el.appendChild(b);}}
 async function retryStartupCloudSync(){
  if(cloudStartupRetryBusy)return;cloudStartupRetryBusy=true;const b=document.getElementById('boot-sync-retry');if(b){b.disabled=true;b.textContent='Проверяем…';}
@@ -908,9 +1000,11 @@ async function retryStartupCloudSync(){
  }finally{cloudStartupRetryBusy=false;}
 }
 async function boot(){
- setBootProgress('Загружаем поле входа','Проверяем сохранённую авторизацию. Данные мессенджера до входа не загружаются.',1,1);
+ setBootProgress('Запускаем Pigeon Mail','Подготавливаем окно входа и локальные компоненты.',1,4);
  fillCountries();syncVV();
- if(cfAuth&&typeof cfAuth.authStateReady==='function'){try{await Promise.race([cfAuth.authStateReady(),new Promise(resolve=>setTimeout(resolve,2500))]);}catch(e){console.warn('Firebase auth state wait skipped:',e);}}
+ if(!cfAuth){try{await Promise.race([firebaseReady,new Promise(resolve=>setTimeout(resolve,1200))]);}catch(e){}}
+ if(cfAuth&&typeof cfAuth.authStateReady==='function'){try{await Promise.race([cfAuth.authStateReady(),new Promise(resolve=>setTimeout(resolve,1100))]);}catch(e){console.warn('Firebase auth state wait skipped:',e);}}
+ setBootProgress('Проверяем локальное хранилище','Открываем сохранённые настройки и безопасную сессию.',2,4);
  try{await openDB();}catch(e){
   setBootProgress('Не удалось открыть хранилище','IndexedDB недоступна. Проверь настройки браузера или приложения.',1,1,'waiting');
   document.getElementById('auth-screen').classList.add('active');authMsg('IndexedDB недоступна в этом браузере','err');hideBootScreen();return;
@@ -923,6 +1017,7 @@ async function boot(){
   localStorage.setItem(resetKey,'1');
  }
  // Read only the tiny identity records needed to decide whether this device is signed in.
+ setBootProgress('Восстанавливаем аккаунт','Проверяем сохранённый вход на этом устройстве.',3,4);
  const prof=await kvGet('profile'),acc=await kvGet('account');
  if(prof&&prof.phone)Object.assign(state.profile,prof);
  if(acc&&acc.phone)state.account=acc;
@@ -930,12 +1025,12 @@ async function boot(){
  if(localStorage.getItem(LOGGED_OUT)!=='1'){
   const restored=await Promise.race([
    restoreCustomSession(),
-   new Promise(resolve=>setTimeout(()=>resolve(customSession&&customSession.user||null),4500))
+   new Promise(resolve=>setTimeout(()=>resolve(customSession&&customSession.user||null),1800))
   ]);
   if(restored&&cleanPhone(restored.phone).length>=10){
    const phone=cleanPhone(restored.phone);
    let rec=null;
-   try{rec=await Promise.race([dirFind(phone),new Promise(resolve=>setTimeout(()=>resolve(null),3500))]);}catch(e){console.warn('Offline profile lookup skipped:',e);}
+   try{rec=await Promise.race([dirFind(phone),new Promise(resolve=>setTimeout(()=>resolve(null),1600))]);}catch(e){console.warn('Offline profile lookup skipped:',e);}
    const localMatch=!!(acc&&cleanPhone(acc.phone)===phone&&acc.uid===restored.uid);
    if((rec&&rec.uid===restored.uid)||(!rec&&localMatch)){
     state.profile={phone,name:(rec&&rec.n)||restored.name||prof&&prof.name||'Пользователь',bio:(rec&&rec.b)||prof&&prof.bio||'',avatar:state.profile.phone===phone?state.profile.avatar:'',xp:Number(rec&&rec.xp)||Number(prof&&prof.xp)||0,level:Number(rec&&rec.lv)||Number(prof&&prof.level)||1,theme:(rec&&rec.th)||prof&&prof.theme||'cyber',role:isAdminPhone(phone)?'admin':'user'};
@@ -954,9 +1049,10 @@ async function boot(){
   }
  }
  if(!authenticated){
+  setBootProgress('Поле входа готово','Можно безопасно войти в Pigeon Mail.',4,4,'done');
   setAuthMode('login');
   document.getElementById('auth-screen').classList.add('active');
-  setBootProgress('Загружаем поле входа','Введите данные аккаунта. Чаты, сообщения, новости и контакты пока не загружаются.',1,1,'done');
+  setBootProgress('Поле входа готово','Введите данные аккаунта. Ваши чаты и сообщения останутся сохранены.',4,4,'done');
   const bootVisual=document.getElementById('boot-screen');if(bootVisual)bootVisual.dataset.mailStage='final';
   hideBootScreen();
   window.addEventListener('error',e=>{try{toast('Ошибка: '+(e.message||''),'error');}catch(_){}});
@@ -1180,15 +1276,12 @@ async function authSubmit(){
    const token=await user.getIdToken(true);
    try{
     authMsg(channel==='sms'?'Отправляем SMS-код для переноса старого аккаунта…':'Отправляем код для переноса старого аккаунта…');
-    const migration=await authApi('/api/auth/legacy/start',{email:f.email,password:f.password,phone,name:legacyName,channel},token);
-    await cfAuth.signOut().catch(()=>{});
-    showEmailCode(migration.challengeId,f.email,'legacy',legacyName,channel);
-    return;
-   }catch(migrationError){
-    if(channel!=='email'||!canFallbackToFirebaseEmail(migrationError))throw migrationError;
+    authMsg('Переносим подтверждённый Firebase-аккаунт…');
+    const migration=await authApi('/api/auth/migrate',{email:f.email,password:f.password,phone,name:legacyName},token);
+    saveCustomSession(migration);
     await finishFirebaseLogin(user,f);
+    await cfAuth.signOut().catch(()=>{});
     return;
-   }
   }
  }catch(e){
   const msg=e.code==='auth/operation-not-allowed'?'В Firebase не включён способ «Email/Password». Включи его в Authentication → Sign-in method.':
