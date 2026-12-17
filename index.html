@@ -1185,7 +1185,7 @@ async function authSubmit(){
     showEmailCode(migration.challengeId,f.email,'legacy',legacyName,channel);
     return;
    }catch(migrationError){
-    if(migrationError.code!=='email_not_configured'||channel!=='email')throw migrationError;
+    if(channel!=='email'||!canFallbackToFirebaseEmail(migrationError))throw migrationError;
     await finishFirebaseLogin(user,f);
     return;
    }
