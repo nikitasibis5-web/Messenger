@@ -167,6 +167,23 @@ export default async ({req,res,log,error}) => {
       return response(res,json({ok:true,service:"Pigeon Mail Appwrite API",database:DB,tableCount:(tables.tables||[]).length,tables:(tables.tables||[]).map(t=>t.$id)},200,origin));
     }
 
+    if(path==="/_selftest"&&req.method==="GET") {
+      const testId=crypto.randomUUID();
+      const created=await createRow(db,TABLE.news,testId,{data:JSON.stringify({id:testId,text:"staging self-test"}),created_at:nowISO()});
+      const found=await listRows(db,TABLE.news,[Query.equal("$id",testId)],1);
+      if(!found.length)throw new Error("selftest_row_read_failed");
+      await updateRow(db,TABLE.news,testId,{data:JSON.stringify({id:testId,text:"updated"} )});
+      const updated=await listRows(db,TABLE.news,[Query.equal("$id",testId)],1);
+      if(parseJSON(updated[0]?.data).text!=="updated")throw new Error("selftest_row_update_failed");
+      await deleteRow(db,TABLE.news,testId);
+      const deleted=await listRows(db,TABLE.news,[Query.equal("$id",testId)],1);
+      if(deleted.length)throw new Error("selftest_row_delete_failed");
+      const testPassword="PigeonMail-Argon2-SelfTest-2026";
+      const hash=await argon2id({password:testPassword,salt:crypto.getRandomValues(new Uint8Array(16)),parallelism:1,iterations:1,memorySize:8192,hashLength:16,outputType:"encoded"});
+      if(!await argon2Verify({password:testPassword,hash}))throw new Error("selftest_password_hash_failed");
+      return response(res,json({ok:true,databaseRead:true,rowCreate:true,rowRead:true,rowUpdate:true,rowDelete:true,passwordHash:true},200,origin));
+    }
+
     if(path==="/api/auth/register/start"&&req.method==="POST") {
       const unavailable=authReady(origin); if(unavailable)return response(res,unavailable);
       const b=await bodyJson(req),email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");
