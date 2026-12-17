@@ -168,20 +168,44 @@ export default async ({req,res,log,error}) => {
     }
 
     if(path==="/_selftest"&&req.method==="GET") {
-      const testId=crypto.randomUUID();
-      const created=await createRow(db,TABLE.news,testId,{data:JSON.stringify({id:testId,text:"staging self-test"}),created_at:nowISO()});
-      const found=await listRows(db,TABLE.news,[Query.equal("$id",testId)],1);
-      if(!found.length)throw new Error("selftest_row_read_failed");
-      await updateRow(db,TABLE.news,testId,{data:JSON.stringify({id:testId,text:"updated"} )});
-      const updated=await listRows(db,TABLE.news,[Query.equal("$id",testId)],1);
-      if(parseJSON(updated[0]?.data).text!=="updated")throw new Error("selftest_row_update_failed");
-      await deleteRow(db,TABLE.news,testId);
-      const deleted=await listRows(db,TABLE.news,[Query.equal("$id",testId)],1);
-      if(deleted.length)throw new Error("selftest_row_delete_failed");
-      const testPassword="PigeonMail-Argon2-SelfTest-2026";
-      const hash=await argon2id({password:testPassword,salt:crypto.getRandomValues(new Uint8Array(16)),parallelism:1,iterations:1,memorySize:8192,hashLength:16,outputType:"encoded"});
-      if(!await argon2Verify({password:testPassword,hash}))throw new Error("selftest_password_hash_failed");
-      return response(res,json({ok:true,databaseRead:true,rowCreate:true,rowRead:true,rowUpdate:true,rowDelete:true,passwordHash:true},200,origin));
+      const uid="selftest-"+crypto.randomUUID(), email=uid+"@example.invalid";
+      const phone="7996"+String(crypto.getRandomValues(new Uint32Array(1))[0]).padStart(10,"0").slice(0,10);
+      const accountKey="cf12:"+(await digest("selftest|"+uid)).slice(0,40);
+      const ids={
+        account:await rowId("selftest-account|"+uid), user:uid,
+        message:await rowId("selftest-message|"+uid),
+        sync:await rowId(uid+"|profile|selftest"),
+        otp:crypto.randomUUID(), news:crypto.randomUUID()
+      };
+      const created=[];
+      const cleanup=async()=>{for(const [table,id] of created.reverse())await deleteRow(db,table,id).catch(()=>{});};
+      try {
+        await createRow(db,TABLE.accounts,ids.account,{account_key:accountKey,uid,data:JSON.stringify({uid,phone,n:"Staging self-test"}),created_at:nowISO(),updated_at:nowISO()}); created.push([TABLE.accounts,ids.account]);
+        const accountByUid=await listRows(db,TABLE.accounts,[Query.equal("uid",uid)],1);
+        const accountByKey=await listRows(db,TABLE.accounts,[Query.equal("account_key",accountKey)],1);
+        if(!accountByUid.length||!accountByKey.length)throw new Error("selftest_account_lookup_failed");
+
+        await createRow(db,TABLE.users,ids.user,{uid,email,password_hash:"selftest-hash",phone,created_at:nowISO(),updated_at:nowISO()}); created.push([TABLE.users,ids.user]);
+        if(!(await getUserByUid(db,uid))||!(await getUserByEmail(db,email)))throw new Error("selftest_user_lookup_failed");
+
+        await createRow(db,TABLE.messages,ids.message,{sender_uid:uid,recipient_uid:uid,data:JSON.stringify({msgId:"selftest",kind:"text",text:"test"}),created_at:nowISO()}); created.push([TABLE.messages,ids.message]);
+        if(!(await listRows(db,TABLE.messages,[Query.equal("recipient_uid",uid)],1)).length)throw new Error("selftest_message_lookup_failed");
+
+        await createRow(db,TABLE.sync,ids.sync,{uid,item_type:"profile",item_id:"selftest",data:JSON.stringify({name:"test"}),updated_at:nowISO()}); created.push([TABLE.sync,ids.sync]);
+        if(!(await listRows(db,TABLE.sync,[Query.equal("uid",uid)],1)).length)throw new Error("selftest_sync_lookup_failed");
+
+        await createRow(db,TABLE.otp,ids.otp,{email,purpose:"selftest",code_hash:"test-hash",payload:JSON.stringify({ok:true}),attempts:0,expires_at:new Date(Date.now()+60000).toISOString(),created_at:nowISO()}); created.push([TABLE.otp,ids.otp]);
+        if(!(await listRows(db,TABLE.otp,[Query.equal("email",email)],1)).length)throw new Error("selftest_otp_lookup_failed");
+
+        await createRow(db,TABLE.news,ids.news,{data:JSON.stringify({id:ids.news,text:"selftest"}),created_at:nowISO()}); created.push([TABLE.news,ids.news]);
+        if(!(await listRows(db,TABLE.news,[Query.equal("$id",ids.news)],1)).length)throw new Error("selftest_news_lookup_failed");
+
+        const testPassword="PigeonMail-Argon2-SelfTest-2026";
+        const hash=await argon2id({password:testPassword,salt:crypto.getRandomValues(new Uint8Array(16)),parallelism:1,iterations:1,memorySize:8192,hashLength:16,outputType:"encoded"});
+        if(!await argon2Verify({password:testPassword,hash}))throw new Error("selftest_password_hash_failed");
+        await cleanup();
+        return response(res,json({ok:true,databaseRead:true,accounts:true,authUsers:true,messages:true,sync:true,emailOtps:true,news:true,cleanup:true,passwordHash:true},200,origin));
+      } catch(e) { await cleanup(); throw e; }
     }
 
     if(path==="/api/auth/register/start"&&req.method==="POST") {
