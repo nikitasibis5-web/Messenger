@@ -1,5 +1,5 @@
 import { Client, TablesDB, Query, ID } from "node-appwrite";
-import argon2 from "argon2";
+import { argon2id, argon2Verify } from "hash-wasm";
 import nodemailer from "nodemailer";
 import { AccessToken } from "livekit-server-sdk";
 
@@ -177,7 +177,7 @@ export default async ({req,res,log,error}) => {
       if(await getUserByEmail(db,email))return response(res,json({error:"email_already_in_use"},409,origin));
       const key=await directoryKey(phone);
       if((await listRows(db,TABLE.accounts,[Query.equal("account_key",key)],1)).length)return response(res,json({error:"account_already_exists"},409,origin));
-      const passwordHash=await argon2.hash(password,{type:argon2.argon2id});
+      const passwordHash=await argon2id({password,salt:crypto.getRandomValues(new Uint8Array(16)),parallelism:1,iterations:3,memorySize:65536,hashLength:32,outputType:"encoded"});
       const challengeId=await createChallenge(db,email,"register",{phone,name,passwordHash});
       return response(res,json({ok:true,challengeId,expiresIn:600},200,origin));
     }
@@ -188,7 +188,7 @@ export default async ({req,res,log,error}) => {
       if(phone.length<10||phone.length>15)return response(res,json({error:"invalid_profile"},400,origin));
       const user=await getUserByEmail(db,email);
       if(!user)return response(res,json({error:"account_not_found"},404,origin));
-      if(!(await argon2.verify(user.password_hash,password))||cleanPhone(user.phone)!==phone)return response(res,json({error:"invalid_credentials"},401,origin));
+      if(!(await argon2Verify({password,hash:user.password_hash}))||cleanPhone(user.phone)!==phone)return response(res,json({error:"invalid_credentials"},401,origin));
       const challengeId=await createChallenge(db,email,"login",{uid:String(user.uid)});
       return response(res,json({ok:true,challengeId,expiresIn:600},200,origin));
     }
@@ -202,7 +202,7 @@ export default async ({req,res,log,error}) => {
       if(email!==String(firebase.email).toLowerCase()||password.length<6||password.length>200||phone.length<10)return response(res,json({error:"invalid_migration_data"},400,origin));
       const key=await directoryKey(phone),existingRows=await listRows(db,TABLE.accounts,[Query.equal("account_key",key)],1);
       if(existingRows.length&&String(parseJSON(existingRows[0].data).uid||"")!==String(firebase.sub))return response(res,json({error:"account_already_exists"},409,origin));
-      const passwordHash=await argon2.hash(password,{type:argon2.argon2id});
+      const passwordHash=await argon2id({password,salt:crypto.getRandomValues(new Uint8Array(16)),parallelism:1,iterations:3,memorySize:65536,hashLength:32,outputType:"encoded"});
       if(path==="/api/auth/legacy/start") {
         const challengeId=await createChallenge(db,email,"legacy",{uid:String(firebase.sub),phone,name,passwordHash});
         return response(res,json({ok:true,challengeId,expiresIn:600},200,origin));
