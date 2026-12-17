@@ -5,8 +5,8 @@
   "type": "module",
   "dependencies": {
     "node-appwrite": "^20.3.0",
-    "argon2": "^0.44.0",
     "livekit-server-sdk": "^2.15.0",
-    "nodemailer": "^7.0.3"
+    "nodemailer": "^7.0.3",
+    "hash-wasm": "^4.12.0"
   }
 }
