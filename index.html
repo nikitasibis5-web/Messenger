@@ -1578,9 +1578,22 @@ if(p==='m')closeModal('modal-new-chat');
 switchTab(0);openChat(v.phone);connectToPeer(v.phone);toast(v.uid?'Контакт добавлен':'Контакт добавлен. Попроси друга войти в актуальную версию Pigeon Mail для синхронизации сообщений.','success',5000);}
 
 let chatCloseTimer=null,callConnectTimer=null,callDisconnectTimer=null;
+async function syncPigeonAppsCatalog(){
+ await ensureMessages(APPS_AI_ID);
+ const response=await fetch('https://cyberforce-ai.nikitasibis5.workers.dev/api/apps?refresh='+Date.now(),{cache:'no-store'});
+ if(!response.ok)throw new Error('Не удалось загрузить каталог приложений.');
+ const data=await response.json(),apps=Array.isArray(data.apps)?data.apps:[];
+ const list=state.msgCache[APPS_AI_ID],known=new Set(list.filter(m=>m.kind==='miniapp').map(m=>String(m.content)));
+ for(const app of apps){if(!app?.id||known.has(String(app.id)))continue;
+  const card={id:'app_'+String(app.id),chatId:APPS_AI_ID,kind:'miniapp',content:String(app.id),text:String(app.name||'Мини-приложение'),out:false,ts:Number(app.createdAt)||Date.now(),time:getTime(Number(app.createdAt)||Date.now()),reactions:{},status:'read',commentsCount:0};
+  list.push(card);saveMsg(card);touchLast(state.chats[APPS_AI_ID],card);
+ }
+ list.sort((a,b)=>msgTs(a)-msgTs(b));saveChat(state.chats[APPS_AI_ID]);
+ if(state.activeChat===APPS_AI_ID)renderMessages();
+}
 async function openChat(id){const c=state.chats[id];if(!c)return;saveDraft();clearTimeout(chatCloseTimer);const w=document.getElementById('chat-window');w.classList.remove('closing');state.activeChat=id;c.unread=0;saveChat(c);renderChats();exitSelectMode();closeMsgSearch();syncVV();w.classList.add('active');
 document.getElementById('chat-name').innerHTML=escapeHtml(getChatName(id))+verifiedBadgeHtml(id);const av=document.getElementById('chat-avatar');av.innerHTML=c.avatar?'<img src="'+c.avatar+'">':(c.isAppsAI?'🧩':getChatName(id).charAt(0).toUpperCase());av.className='avatar'+(c.isAI?' ai':c.isFav?' fav':c.isGroup?' group':c.isChannel?' channel':'');
-await ensureMessages(id);renderMessages();updateChatStatus();updatePinned();loadDraft();updateComposerVisibility();updateCallButtons();
+await ensureMessages(id);if(id===APPS_AI_ID){try{await syncPigeonAppsCatalog();}catch(e){console.warn('Pigeon Apps catalog sync:',e);}}renderMessages();updateChatStatus();updatePinned();loadDraft();updateComposerVisibility();updateCallButtons();
 if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){connectToPeer(id);const inc=(state.msgCache[id]||[]).filter(m=>!m.out).slice(-100).map(m=>m.id);if(inc.length)sendToPeer(id,{type:'read',ids:inc});}
 setTimeout(()=>{if(document.getElementById('input-area').style.display!=='none')document.getElementById('msg-input').focus();scrollBottom();},150);}
 function closeChat(){saveDraft();clearTimeout(state.draftTimer);clearCompose();closeEmojiPanel();const w=document.getElementById('chat-window');state.activeChat=null;w.classList.add('closing');clearTimeout(chatCloseTimer);chatCloseTimer=setTimeout(()=>{w.classList.remove('active','closing');renderChats();},280);}
@@ -1693,22 +1706,33 @@ function isPigeonAppRequest(text){const s=String(text||'').trim();return /(?:с�
 async function askAI(text,chatId=AI_ID){
 if(state.activeChat===chatId)showTyping();
 if(chatId===AI_ID&&isPigeonAppRequest(text)){
+ let aiProgress=null,catalogProgress=null;
+ const updateProgress=async info=>{
+  const label='🛠 '+(info?.detail||'Обработка приложения…');
+  for(const [id,msg] of [[AI_ID,aiProgress],[APPS_AI_ID,catalogProgress]])if(msg){msg.text=label;msg.progress=info?.percent||0;saveMsg(msg);touchLast(state.chats[id],msg);saveChat(state.chats[id]);if(state.activeChat===id){const el=document.querySelector('[data-id="'+msg.id+'"]');if(el){const textEl=el.querySelector('.bubble > div');if(textEl)textEl.innerHTML=formatText(label);else renderMessages();}else renderMessages();}}
+ };
  try{
-  const result=await window.PigeonMiniApps.createFromChat(String(text||''));
-  await ensureMessages(chatId);
-  const reply={id:uid(),chatId,kind:'text',content:'',text:result.message,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};
-  state.msgCache[chatId].push(reply);saveMsg(reply);touchLast(state.chats[chatId],reply);saveChat(state.chats[chatId]);
-  if(state.activeChat===chatId)appendMessage(reply);
+  await ensureMessages(AI_ID);await ensureMessages(APPS_AI_ID);
+  const ts=Date.now();
+  aiProgress={id:'app_progress_'+uid(),chatId:AI_ID,kind:'text',content:'',text:'🛠 ИИ готовит приложение…',out:false,ts,time:getTime(ts),reactions:{},status:'read',commentsCount:0};
+  catalogProgress={id:'app_catalog_progress_'+uid(),chatId:APPS_AI_ID,kind:'text',content:'',text:'🛠 Получен запрос на новое приложение. Ожидаю этапы создания и проверки…',out:false,ts:ts+1,time:getTime(ts+1),reactions:{},status:'read',commentsCount:0};
+  state.msgCache[AI_ID].push(aiProgress);saveMsg(aiProgress);touchLast(state.chats[AI_ID],aiProgress);saveChat(state.chats[AI_ID]);
+  state.msgCache[APPS_AI_ID].push(catalogProgress);saveMsg(catalogProgress);touchLast(state.chats[APPS_AI_ID],catalogProgress);saveChat(state.chats[APPS_AI_ID]);
+  if(state.activeChat===AI_ID||state.activeChat===APPS_AI_ID)renderMessages();
+  const result=await window.PigeonMiniApps.createFromChat(String(text||''),updateProgress);
   if(result.app){
-   await ensureMessages(APPS_AI_ID);
-   const catalog=state.chats[APPS_AI_ID];
-   if(catalog){const card={id:uid(),chatId:APPS_AI_ID,kind:'miniapp',content:result.app.id,text:result.app.name,out:false,ts:Date.now()+1,time:getTime(),reactions:{},status:'read',commentsCount:0};state.msgCache[APPS_AI_ID].push(card);saveMsg(card);touchLast(catalog,card);saveChat(catalog);if(state.activeChat===APPS_AI_ID)appendMessage(card);}
+   catalogProgress.kind='miniapp';catalogProgress.content=String(result.app.id);catalogProgress.text=String(result.app.name||'Мини-приложение');delete catalogProgress.progress;
+   saveMsg(catalogProgress);touchLast(state.chats[APPS_AI_ID],catalogProgress);saveChat(state.chats[APPS_AI_ID]);
+  }else{
+   catalogProgress.text=result.message;saveMsg(catalogProgress);touchLast(state.chats[APPS_AI_ID],catalogProgress);saveChat(state.chats[APPS_AI_ID]);
   }
-  if(state.activeChat===chatId)scrollBottom();
+  aiProgress.text=result.message;delete aiProgress.progress;saveMsg(aiProgress);touchLast(state.chats[AI_ID],aiProgress);saveChat(state.chats[AI_ID]);
+  if(state.activeChat===AI_ID||state.activeChat===APPS_AI_ID)renderMessages();
  }catch(e){
-  await ensureMessages(chatId);
-  const reply={id:uid(),chatId,kind:'text',content:'',text:'Не получилось выполнить задачу: '+String(e.message||e),out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0,isError:true};
-  state.msgCache[chatId].push(reply);saveMsg(reply);touchLast(state.chats[chatId],reply);saveChat(state.chats[chatId]);if(state.activeChat===chatId){appendMessage(reply);scrollBottom();}
+  const msg='Не получилось выполнить задачу: '+String(e.message||e);
+  if(aiProgress){aiProgress.text='❌ '+msg;saveMsg(aiProgress);touchLast(state.chats[AI_ID],aiProgress);saveChat(state.chats[AI_ID]);}
+  if(catalogProgress){catalogProgress.text='❌ '+msg+'\\nПубликация не выполнена.';saveMsg(catalogProgress);touchLast(state.chats[APPS_AI_ID],catalogProgress);saveChat(state.chats[APPS_AI_ID]);}
+  if(state.activeChat===AI_ID||state.activeChat===APPS_AI_ID)renderMessages();
  }finally{hideTyping();renderChats();}
  return;
 }
