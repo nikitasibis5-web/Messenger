@@ -1260,7 +1260,7 @@ async function syncCloudState(){
  }catch(e){console.warn('Pigeon Mail cloud sync:',e);return false;}
  finally{cloudSyncBusy=false;}
 }
-function publishPeerPresence(){
+async function publishPeerPresence(){
  if(!state.peerId||!state.profile.phone||!getAuthUser())return false;
  const now=Date.now(),phone=cleanPhone(state.profile.phone),current=await dirFind(phone).catch(()=>null);
  const devices=Array.isArray(current&&current.peerDevices)?current.peerDevices.filter(d=>d&&d.deviceId!==PEER_DEVICE_ID&&Number(d.expiresAt)>now):[];
