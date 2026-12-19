@@ -4,7 +4,7 @@ const API='https://cyberforce-ai.nikitasibis5.workers.dev/api/apps';
 const $=s=>document.querySelector(s);
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let draft='',opened=null;
-async function token(){const u=typeof getAuthUser==='function'?getAuthUser():null;if(!u)throw Error('Сначала войди в Pigeon Mail.');return u.getIdToken(true);}
+async function token(){const u=typeof getAuthUser==='function'?getAuthUser():null;if(!u)throw Error('Сначала войди в Pigeon Mail.');return u.getIdToken();}
 async function api(path,opts={}){const t=await token(),r=await fetch(API+path,{...opts,headers:{'Content-Type':'application/json','Authorization':'Bearer '+t,...opts.headers},cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Ошибка сервера.');return d;}
 function note(s,bad=false){const n=$('#pm-app-status');if(n){n.textContent=s;n.style.color=bad?'var(--danger)':'var(--text2)';}}
 function panel(){if($('#pm-apps-modal'))return;const m=document.createElement('section');m.id='pm-apps-modal';m.style.cssText='position:fixed;inset:0;z-index:1400;background:var(--bg);color:var(--text);display:none;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));gap:10px;overflow:auto';
@@ -42,7 +42,7 @@ async function createFromChat(input,onProgress=()=>{}){
  const jobId='job_'+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
  notify('Этап 3/4 · ИИ проводит проверку безопасности. Публикация заблокирована до результата…',30,'ai_review');
  let finished=false;
- const poll=setInterval(async()=>{if(finished)return;try{const p=await api('/progress/'+jobId);if(p.progress)notify(p.progress.detail,p.progress.percent,p.progress.stage);}catch(_){}},900);
+ const poll=setInterval(async()=>{if(finished)return;try{const p=await api('/progress/'+jobId);if(p.progress)notify(p.progress.detail,p.progress.percent,p.progress.stage);}catch(_){}},1200);
  let d;
  try{d=await api('/publish',{method:'POST',body:JSON.stringify({name,description,html,jobId})});}
  finally{finished=true;clearInterval(poll);}
