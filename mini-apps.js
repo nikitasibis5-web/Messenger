@@ -29,13 +29,13 @@ async function createFromChat(input,onProgress=()=>{}){
  const notify=(detail,percent,stage)=>{try{onProgress({detail,percent,stage});}catch(_){}};
  const text=String(input||'').trim();
  if(!text)throw Error('Напиши, какое приложение создать, или отправь HTML-код.');
- const isHtml=/^\\s*(?:<!doctype\\s+html|<html[\\s>])/i.test(text);
+ const isHtml=/^\s*(?:<!doctype\s+html|<html[\s>])/i.test(text);
  let html=text,name='Новое приложение',description=text;
  if(!isHtml){
   notify('Этап 1/4 · ИИ создаёт HTML-код приложения…',8,'generating');
   const d=await api('/generate',{method:'POST',body:JSON.stringify({prompt:text,currentHtml:''})});
   html=d.html;
-  name=text.replace(/^(создай|сделай|разработай|напиши|сгенерируй)\\s+/i,'').slice(0,60)||name;
+  name=text.replace(/^(создай|сделай|разработай|напиши|сгенерируй)\s+/i,'').slice(0,60)||name;
  }else notify('Получен HTML-код. Подготавливаю обязательную проверку…',12,'preparing');
  if(!html||html.length>90000)throw Error('Код пустой или превышает 90 КБ.');
  notify('Этап 2/4 · Проверяю структуру и опасные возможности кода…',20,'static_scan');
@@ -49,7 +49,7 @@ async function createFromChat(input,onProgress=()=>{}){
  if(!d.published){
   notify('Проверка завершена: приложение не опубликовано.',100,'rejected');
   const reasons=[...(d.review?.reasons||[]),...(d.findings||[])].slice(0,8);
-  return {message:'⛔ Приложение не опубликовано: проверка безопасности не пройдена или требует дополнительной проверки.\\n'+(d.review?.summary||d.message||d.error||'')+(reasons.length?'\\n'+reasons.map(x=>'• '+x).join('\\n'):'')+'\\nИсправь код и отправь его снова.'};
+  return {message:'⛔ Приложение не опубликовано: проверка безопасности не пройдена или требует дополнительной проверки.\n'+(d.review?.summary||d.message||d.error||'')+(reasons.length?'\n'+reasons.map(x=>'• '+x).join('\n'):'')+'\nИсправь код и отправь его снова.'};
  }
  notify('Этап 4/4 · Проверка пройдена. Приложение опубликовано в Pigeon Apps.',100,'approved');
  return {app:d.app,message:'✅ Приложение «'+d.app.name+'» создано, проверено ИИ и опубликовано в Pigeon Apps. Открой Pigeon Apps — там уже есть карточка приложения. Проверка исходного кода не является абсолютной гарантией безопасности.'};
