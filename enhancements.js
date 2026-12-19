@@ -458,6 +458,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 (() => {
  'use strict';
  const $=(s,r=document)=>r.querySelector(s);
+ const safe=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  const AI_URL='https://cyberforce-ai.nikitasib5.workers.dev/api/ai/chat';
  async function askCreatorAI(message,mode){
   const user=typeof getAuthUser==='function'?getAuthUser():null;
@@ -479,7 +480,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const render=()=>{
    const box=$('#pm-ai-theme-saved');if(!box)return;
    const list=Array.isArray(state.settings.aiThemes)?state.settings.aiThemes:[];
-   box.innerHTML=list.map((t,i)=>'<button type="button" data-pm-theme="'+i+'" style="padding:10px;border:1px solid var(--border);border-radius:10px;background:linear-gradient(135deg,'+t.surface+','+t.primary+');color:white;text-align:left"><b>'+esc(t.name||'Моя тема')+'</b><small style="display:block">Выбрать тему</small></button>').join('');
+   box.innerHTML=list.map((t,i)=>'<button type="button" data-pm-theme="'+i+'" style="padding:10px;border:1px solid var(--border);border-radius:10px;background:linear-gradient(135deg,'+t.surface+','+t.primary+');color:white;text-align:left"><b>'+safe(t.name||'Моя тема')+'</b><small style="display:block">Выбрать тему</small></button>').join('');
    box.querySelectorAll('[data-pm-theme]').forEach(b=>b.onclick=()=>{
     const t=list[Number(b.dataset.pmTheme)];if(!t)return;
     state.settings.customTheme={bg:t.bg,surface:t.surface,surface2:t.surface2||t.surface,text:t.text,text2:t.text2,primary:t.primary,accent:t.accent||t.primary,wallpaper:''};
