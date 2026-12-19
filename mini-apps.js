@@ -17,6 +17,7 @@ function panel(){
  $('#pm-app-refresh').onclick=loadApps;
  $('#pm-app-back').onclick=()=>{$('#pm-app-runtime').style.display='none';$('#pm-app-frame').srcdoc='';};
  $('#pm-app-runtime-code').onclick=()=>{if(opened?.html){$('#pm-app-code').value=opened.html;$('#pm-app-code').style.display='block';$('#pm-app-runtime').style.display='none';note('Исходный код загружен ниже.');}};
+ loadApps();
 }
 function previewHTML(html){const policy="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'";return '<meta http-equiv="Content-Security-Policy" content="'+policy+'">'+html;}
 function previewDraft(){const h=$('#pm-app-code').value;if(!h.trim())return note('Сначала создай или добавь HTML.',true);opened={name:$('#pm-app-name').value||'Предпросмотр',html:h};$('#pm-app-runtime-title').textContent=opened.name;$('#pm-app-frame').srcdoc=previewHTML(h);$('#pm-app-runtime').style.display='flex';}
