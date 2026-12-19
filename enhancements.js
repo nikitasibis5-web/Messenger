@@ -459,7 +459,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  'use strict';
  const $=(s,r=document)=>r.querySelector(s);
  const safe=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
- const AI_URL='https://cyberforce-ai.nikitasib5.workers.dev/api/ai/chat';
+ const AI_URL='https://cyberforce-ai.nikitasibis5.workers.dev/api/ai/chat';
  async function askCreatorAI(message,mode){
   const user=typeof getAuthUser==='function'?getAuthUser():null;
   if(!user)throw new Error('Сначала войди в Pigeon Mail.');
