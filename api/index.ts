@@ -438,7 +438,13 @@ if (path === "/api/auth/register/start" && req.method === "POST") {
         WHERE uid = ${String(claims.sub)} AND item_type = 'chat' AND item_id = ${channelId} LIMIT 1`;
       const channel = channels[0]?.data || {};
       const admins = Array.isArray(channel.admins) ? channel.admins.map((p: any) => String(p || "").replace(/\D/g, "")) : [];
-      if (!channel.isChannel || !admins.includes(senderPhone)) return json({ error: "channel_admin_required" }, 403, origin);
+      const members = Array.isArray(channel.members) ? channel.members.map((p: any) => String(p || "").replace(/\D/g, "")) : [];
+      const senderIsAdmin = admins.includes(senderPhone);
+      const senderIsMember = members.includes(senderPhone) || senderIsAdmin;
+      const recipientIsMember = members.includes(recipientPhone) || admins.includes(recipientPhone);
+      const selfReport = senderPhone === recipientPhone && senderIsMember;
+      if (!channel.isChannel || !channel.commentsAI?.enabled || (!senderIsAdmin && !selfReport) || !recipientIsMember)
+        return json({ error: "channel_or_report_not_authorized" }, 403, origin);
       const recipients = await sql`SELECT data FROM cf_accounts WHERE data->>'phone' = ${recipientPhone} LIMIT 1`;
       const recipientUid = String(recipients[0]?.data?.uid || "");
       if (!recipientUid || recipientUid === String(claims.sub)) return json({ error: "recipient_not_found" }, 404, origin);
