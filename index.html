@@ -1222,31 +1222,45 @@ async function syncCloudState(){
   if(!response.ok)throw new Error('cloud_read_'+response.status);
   const remotePayload=await response.json(),remote=Array.isArray(remotePayload.items)?remotePayload.items:[];
   const remoteMap=new Map(remote.map(x=>[String(x.type)+':'+String(x.id),x]));
-  const chats=await dbAll('chats'),messages=await dbAll('messages'),stories=await dbAll('stories');
-  const local=[{type:'profile',id:'main',data:state.profile},...chats.map(x=>({type:'chat',id:String(x.id),data:x})),...messages.map(x=>({type:'message',id:String(x.id),data:x})),...stories.map(x=>({type:'story',id:String(x.id),data:x}))];
+  const chats=await dbAll('chats'),messages=await dbAll('messages'),stories=await dbAll('stories'),tombstones=await kvGet('syncTombstones')||{};
+  const local=[{type:'profile',id:'main',data:state.profile},...chats.map(x=>({type:'chat',id:String(x.id),data:x})),...messages.map(x=>({type:'message',id:String(x.id),data:x})),...stories.map(x=>({type:'story',id:String(x.id),data:x})),...Object.values(tombstones).map(x=>({type:x.type,id:String(x.id),data:x.data}))];
   const localKeys=new Set(local.map(x=>x.type+':'+x.id)),push=[];let changed=false;
+  const applyDelete=async(type,id,value)=>{
+   if(type==='chat'){delete state.chats[id];delete state.msgCache[id];await dbDel('chats',id);}
+   else if(type==='message'){await dbDel('messages',id);for(const a of Object.values(state.msgCache)){const n=a.findIndex(m=>String(m.id)===String(id));if(n>=0)a.splice(n,1);}}
+   else if(type==='story'){state.stories=state.stories.filter(x=>String(x.id)!==String(id));await dbDel('stories',id);}
+   tombstones[type+':'+String(id)]={type,id:String(id),data:value};await kvSet('syncTombstones',tombstones);
+  };
   for(const item of local){
-   const data=item.data,stamp=Number(data._cfUpdatedAt||data.updatedAt||data.lastTs||data.ts)||0;
-   const key=item.type+':'+item.id,other=remoteMap.get(key),remoteStamp=other?Number(other.data&&(other.data._cfUpdatedAt||other.data.updatedAt||other.data.lastTs||other.data.ts))||0:0;
-   if(!other){data._cfUpdatedAt=stamp||Date.now();push.push(item);}
-   else if(stamp>remoteStamp)push.push(item);
+   const data=item.data,stamp=Number(data._cfUpdatedAt||data.updatedAt||data.lastTs||data.ts)||0,key=item.type+':'+item.id,other=remoteMap.get(key),remoteStamp=other?Number(other.data&&(other.data._cfUpdatedAt||other.data.updatedAt||other.data.lastTs||other.data.ts))||0:0;
+   if(!other){push.push(item);}
+   else if(stamp>remoteStamp){push.push(item);}
    else if(remoteStamp>stamp){
     const value=other.data||{};
-    if(item.type==='profile'){Object.assign(state.profile,value);await kvSet('profile',state.profile);applyTheme(state.profile.theme||'cyber');updateSettingsAvatar();}
+    if(value._deleted){await applyDelete(item.type,item.id,value);}
+    else if(item.type==='profile'){Object.assign(state.profile,value);await kvSet('profile',state.profile);applyTheme(state.profile.theme||'cyber');updateSettingsAvatar();}
     else if(item.type==='chat'){state.chats[item.id]=value;await dbPut('chats',value);}
     else if(item.type==='message'){await dbPut('messages',value);if(state.msgCache[value.chatId]){const a=state.msgCache[value.chatId],n=a.findIndex(m=>String(m.id)===String(value.id));if(n<0)a.push(value);else a[n]=value;a.sort((a,b)=>msgTs(a)-msgTs(b));}}
     else if(item.type==='story'){const n=state.stories.findIndex(x=>String(x.id)===String(value.id));if(n<0)state.stories.push(value);else state.stories[n]=value;await dbPut('stories',value);}
     changed=true;
    }
   }
-  for(const item of remote){const key=String(item.type)+':'+String(item.id);if(localKeys.has(key))continue;const value=item.data||{};if(item.type==='chat'){state.chats[item.id]=value;await dbPut('chats',value);changed=true;}else if(item.type==='message'){await dbPut('messages',value);if(state.msgCache[value.chatId])state.msgCache[value.chatId].push(value);changed=true;}else if(item.type==='story'){state.stories.push(value);await dbPut('stories',value);changed=true;}else if(item.type==='profile'){Object.assign(state.profile,value);await kvSet('profile',state.profile);applyTheme(state.profile.theme||'cyber');updateSettingsAvatar();changed=true;}}
+  for(const item of remote){
+   const key=String(item.type)+':'+String(item.id);if(localKeys.has(key))continue;
+   const value=item.data||{};
+   if(value._deleted){await applyDelete(item.type,String(item.id),value);changed=true;continue;}
+   if(item.type==='chat'){state.chats[item.id]=value;await dbPut('chats',value);changed=true;}
+   else if(item.type==='message'){await dbPut('messages',value);if(state.msgCache[value.chatId])state.msgCache[value.chatId].push(value);changed=true;}
+   else if(item.type==='story'){state.stories.push(value);await dbPut('stories',value);changed=true;}
+   else if(item.type==='profile'){Object.assign(state.profile,value);await kvSet('profile',state.profile);applyTheme(state.profile.theme||'cyber');updateSettingsAvatar();changed=true;}
+  }
   if(push.length){for(let i=0;i<push.length;i+=20){const wr=await fetchT(API_URL+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({items:push.slice(i,i+20)})},20000);if(!wr.ok)throw new Error('cloud_write_'+wr.status);}}
   if(changed){if(state.activeChat){state.msgCache[state.activeChat]=await dbByIndex('messages','chatId',state.activeChat);state.msgCache[state.activeChat].sort((a,b)=>msgTs(a)-msgTs(b));renderMessages();}renderChats();renderContacts();renderStories();}
   return true;
  }catch(e){console.warn('Pigeon Mail cloud sync:',e);return false;}
  finally{cloudSyncBusy=false;}
 }
-async function publishPeerPresence(){
+function publishPeerPresence(){
  if(!state.peerId||!state.profile.phone||!getAuthUser())return false;
  const now=Date.now(),phone=cleanPhone(state.profile.phone),current=await dirFind(phone).catch(()=>null);
  const devices=Array.isArray(current&&current.peerDevices)?current.peerDevices.filter(d=>d&&d.deviceId!==PEER_DEVICE_ID&&Number(d.expiresAt)>now):[];
@@ -2022,12 +2036,27 @@ document.getElementById('chat-info-content').innerHTML=html;openSheet('chat-info
 function toggleMute(){const c=state.chats[state.activeChat];if(!c)return;c.muted=!c.muted;saveChat(c);renderChats();closeSheet('chat-info-sheet');toast(c.muted?'Звук выключен':'Звук включён','success');}
 function toggleBlock(){const c=state.chats[state.activeChat];if(!c)return;const i=state.blocked.indexOf(c.id);if(i>=0)state.blocked.splice(i,1);else state.blocked.push(c.id);saveBlocked();renderContacts();renderChats();updateComposerVisibility();closeSheet('chat-info-sheet');toast(i>=0?'Пользователь разблокирован':'Пользователь заблокирован','success');}
 function shareContact(){const c=state.chats[state.activeChat];if(!c)return;const txt='Контакт: '+c.name+' (+'+c.id+') — Pigeon Mail';if(navigator.share)navigator.share({title:c.name,text:txt}).catch(()=>{});else copyText(txt);}
-async function clearHistory(){const ok=await confirmDlg('Очистить историю?','Все сообщения этого чата будут удалены на этом устройстве.','Очистить',true);if(!ok)return;
-const c=state.chats[state.activeChat],a=state.msgCache[c.id]||[];for(const m of a)await dbDel('messages',m.id);state.msgCache[c.id]=[];c.pinnedId=null;recomputeLast(c);renderMessages();updatePinned();renderChats();closeSheet('chat-info-sheet');toast('История очищена','success');}
+async function clearHistory(){
+ const c=state.chats[state.activeChat];if(!c)return;
+ const ok=await confirmDlg('Очистить историю?','Все сообщения и комментарии этого чата будут удалены на синхронизированных устройствах.','Очистить',true);if(!ok)return;
+ const a=await dbByIndex('messages','chatId',c.id),tombstones=await kvGet('syncTombstones')||{},now=Date.now();
+ for(const m of a){tombstones['message:'+String(m.id)]={type:'message',id:String(m.id),data:{_deleted:true,_cfUpdatedAt:now+1,chatId:c.id}};await dbDel('messages',m.id);}
+ await kvSet('syncTombstones',tombstones);
+ const comments=await dbAll('comments');for(const cm of comments)if(cm.chatId===c.id)await dbDel('comments',cm.id);
+ state.msgCache[c.id]=[];state.outbox=state.outbox.filter(x=>x.chatId!==c.id);saveOutbox();c.pinnedId=null;recomputeLast(c);saveChat(c);scheduleCloudSync(100);
+ renderMessages();updatePinned();renderChats();closeSheet('chat-info-sheet');toast('История очищена на всех устройствах','success');
+}
 async function leaveChat(){const c=state.chats[state.activeChat],ok=await confirmDlg('Покинуть '+(c.isGroup?'группу':'канал')+'?','Чат исчезнет из вашего списка.','Покинуть',true);if(!ok)return;await deleteChat(c.id,true);}
-async function deleteChat(id,skip){if(!skip){const ok=await confirmDlg('Удалить чат?','Чат и вся история будут удалены на этом устройстве.','Удалить',true);if(!ok)return;}
-const a=state.msgCache[id]||await dbByIndex('messages','chatId',id);for(const m of a)await dbDel('messages',m.id);
-delete state.msgCache[id];delete state.chats[id];await dbDel('chats',id);closeSheet('chat-sheet');closeSheet('chat-info-sheet');if(state.activeChat===id)closeChat();renderChats();renderContacts();toast('Чат удалён','success');}
+async function deleteChat(id,skip){
+ const c=state.chats[id];if(!c)return;
+ if(!skip){const ok=await confirmDlg('Удалить чат?','Чат, история и его настройки будут удалены на синхронизированных устройствах.','Удалить',true);if(!ok)return;}
+ const a=await dbByIndex('messages','chatId',id),tombstones=await kvGet('syncTombstones')||{},now=Date.now();
+ for(const m of a){tombstones['message:'+String(m.id)]={type:'message',id:String(m.id),data:{_deleted:true,_cfUpdatedAt:now+1,chatId:id}};await dbDel('messages',m.id);}
+ tombstones['chat:'+String(id)]={type:'chat',id:String(id),data:{_deleted:true,_cfUpdatedAt:now+2}};await kvSet('syncTombstones',tombstones);
+ const comments=await dbAll('comments');for(const cm of comments)if(cm.chatId===id)await dbDel('comments',cm.id);
+ state.outbox=state.outbox.filter(x=>x.chatId!==id);saveOutbox();delete state.msgCache[id];delete state.chats[id];await dbDel('chats',id);
+ closeSheet('chat-sheet');closeSheet('chat-info-sheet');if(state.activeChat===id)closeChat();scheduleCloudSync(100);renderChats();renderContacts();toast('Чат и его настройки удалены','success');
+}
 function openChatSheet(id){const c=state.chats[id];if(!c)return;let html='';
 html+='<div class="action-item" onclick="togglePinChat(\''+id+'\')">'+(c.pinned?'📌 Открепить':'📌 Закрепить')+'</div>';
 html+='<div class="action-item" onclick="toggleMuteChat(\''+id+'\')">'+(c.muted?'🔔 Включить звук':'🔇 Выключить звук')+'</div>';
