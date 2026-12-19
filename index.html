@@ -1703,7 +1703,7 @@ setTimeout(()=>finish(getAuthUser()),6000);
 });
 }
 function classifyPigeonBuildRequest(text){const v=String(text||'').trim().toLowerCase();if(/^\s*(?:<!doctype\s+html|<html[\s>])/i.test(v))return 'app';const action=/(?:создай|сделай|разработай|напиши|сгенерируй|построй|собери|исправь|измени|добавь|опубликуй|закинь|положи|мне нужен|мне нужна|хочу)/i.test(v);if(!action)return '';const app=/(?:приложени|веб.?приложени|мини.?приложени|сайт|pigeon\s*apps|бота|бот)/i.test(v);const game=/(?:игр[ауы]|игровой проект|game)/i.test(v);if(app)return 'app';if(game)return 'game';return '';}
-function isPigeonAppRequest(text){return !!classifyPigeonBuildRequest(text);}
+function isPigeonAppRequest(text){return ['app','game'].includes(classifyPigeonBuildRequest(text));}
 async function askAI(text,chatId=AI_ID){
 if(state.activeChat===chatId)showTyping();
 if(chatId===AI_ID&&isPigeonAppRequest(text)){
