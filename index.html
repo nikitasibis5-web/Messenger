@@ -1607,7 +1607,7 @@ bar.classList.remove('active');area.style.display='flex';}
 function renderMessages(){const box=document.getElementById('messages');box.innerHTML='';const arr=state.msgCache[state.activeChat]||[];if(!arr.length){box.innerHTML='<div class="empty-state"><div class="big">✨</div><b>Начни разговор</b>Отправь первое сообщение, стикер или видеокружок</div>';return;}arr.forEach(m=>appendMessage(m));scrollBottom();}
 function formatText(t){let s=escapeHtml(t);s=s.replace(/```([\s\S]+?)```/g,'<pre class="code-block">$1</pre>');s=s.replace(/`([^`]+)`/g,'<code>$1</code>');s=s.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');s=s.replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>');s=s.replace(/~~([^~]+)~~/g,'<s>$1</s>');s=s.replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');return s.replace(/\n/g,'<br>');}
 function voiceBars(id){let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))>>>0;let out='';for(let i=0;i<26;i++){h=(h*1103515245+12345)>>>0;out+='<div class="voice-bar" style="height:'+(20+(h%80))+'%"></div>';}return out;}
-function appendMessage(m){const box=document.getElementById('messages'),em=box.querySelector('.empty-state');if(em)em.remove();const ts=msgTs(m),lw=box.querySelector('.msg-wrapper:last-of-type'),lt=lw?Number(lw.dataset.ts):0;
+function appendMessage(m){const c=state.chats[state.activeChat],box=document.getElementById('messages'),em=box.querySelector('.empty-state');if(em)em.remove();const ts=msgTs(m),lw=box.querySelector('.msg-wrapper:last-of-type'),lt=lw?Number(lw.dataset.ts):0;
 if(!lt||new Date(lt).toDateString()!==new Date(ts).toDateString()){const dd=document.createElement('div');dd.className='date-divider';dd.innerText=dayLabel(ts);box.appendChild(dd);}
 const row=document.createElement('div');row.className='msg-wrapper '+(m.out?'out':'in');row.dataset.id=m.id;row.dataset.ts=ts;let html='';
 if(m.forwarded)html+='<div style="font-size:.7rem;opacity:.7;font-style:italic">Переслано</div>';
@@ -1623,7 +1623,7 @@ else if(m.kind==='poll'){const total=m.poll.options.reduce((s,o)=>s+o.votes,0);h
 if(m.transcript)html+='<div class="transcript"><b>📝 Расшифровка</b>'+escapeHtml(m.transcript)+'</div>';
 let rh='';if(m.reactions&&Object.keys(m.reactions).length)rh='<div class="reactions-display">'+Object.keys(m.reactions).map(r=>'<span class="reaction-tag" onclick="event.stopPropagation();addReaction(\''+m.id+'\',\''+r+'\')">'+r+' '+(m.reactions[r]>1?m.reactions[r]:'')+'</span>').join('')+'</div>';
 if(c&&c.isGroup&&m.isAIReply)html='<div style="font-size:11px;font-weight:800;color:var(--primary);margin-bottom:5px">🤖 '+escapeHtml(m.author||'Пигеон')+'</div>'+html;
-const bc=(m.kind==='video'||m.kind==='sticker')?'bubble circle-bubble':'bubble',st=m.out?'<span class="msg-status">'+(TICKS[m.status||'queued']||TICKS.queued)+'</span>':'',c=state.chats[state.activeChat];
+const bc=(m.kind==='video'||m.kind==='sticker')?'bubble circle-bubble':'bubble',st=m.out?'<span class="msg-status">'+(TICKS[m.status||'queued']||TICKS.queued)+'</span>':'';
 let cb='';if(c&&c.isChannel&&c.commentsEnabled)cb='<button class="comment-btn" onclick="openComments(\''+m.id+'\')"><svg><use href="#i-comment"/></svg>Комментировать<span id="cc-'+m.id+'">'+(m.commentsCount?' · '+m.commentsCount:'')+'</span></button>';
 row.innerHTML='<div class="msg-col"><div class="'+bc+'">'+html+rh+'<div class="msg-meta">'+(m.edited?'(изм.) ':'')+(m.invisible?'👁 ':'')+m.time+st+'</div></div>'+cb+'</div>';
 box.appendChild(row);attachBubbleHandlers(row.querySelector('.bubble'),m);
