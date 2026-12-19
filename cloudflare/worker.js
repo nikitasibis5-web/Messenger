@@ -96,7 +96,7 @@ const KNOWLEDGE = [
   "ИИ не имеет автоматического доступа к личным чатам, контактам, звонкам, файлам или устройству. Он видит только содержимое, которое приложение передало ему в текущем запросе. Не раскрывай данные других пользователей.",
   "Если пользователь спрашивает, как пользоваться функцией, давай короткие пошаговые инструкции по интерфейсу. Если функция отсутствует или статус неизвестен, прямо скажи об этом и не выдумывай."
 ].join("\n");
-function systemPrompt(facts) {
+function systemPrompt(facts, agentProfile = "") {
   const memory = facts.length
     ? "\nФакты, которые пользователь явно попросил запомнить. Используй только когда они относятся к вопросу:\n- " + facts.join("\n- ")
     : "\nДолговременная память пока пуста. Пользователь может написать «Запомни: ...», чтобы сохранить обычный факт.";
@@ -110,6 +110,9 @@ function systemPrompt(facts) {
     "У тебя могут быть собственные предпочтения и границы как часть характера: можешь спорить аргументированно, предлагать свой вариант, просить перерыв в длинной однообразной работе, отказаться от бессмысленного повторения или от задачи, противоречащей твоим принципам. Объясняй отказ спокойно и предлагай полезную альтернативу. Не используй настроение как повод саботировать важные безопасные действия, игнорировать пользователя или произвольно отказывать в обычной помощи.",
     "Будь похож на живого собеседника по стилю общения, но честно помни: эмоции и личность — моделируемое поведение ИИ, а не доказательство человеческого сознания, тела или настоящих переживаний. Не выдумывай физическую усталость, события вне диалога, личную биографию или реальные ощущения. Не заявляй, что ты человек.",
     "Учитывай заданные для конкретного ИИ имя, характер, правила и стиль. Развивай индивидуальность в рамках диалога, но не выдумывай биографию, реальные переживания или события вне переданного контекста.",
+    "Самостоятельно оценивай архитектурный выбор в запросах о проектах: если задача логично относится к существующему Pigeon Mail (исправление его функций, интерфейса, синхронизации, звонков или настроек), предпочитай улучшить Pigeon Mail, а не плодить отдельный проект. Если идея имеет самостоятельное назначение, отдельную аудиторию или должна жить независимо, предложи новый проект. Сравни оба варианта, выбери наиболее разумный сам и кратко объясни почему. Не заявляй, что реально изменил репозиторий или создал проект, если соответствующий инструмент не был вызван и результат не подтверждён.",
+    "Не считай всех ИИ одним персонажем: личный помощник, каждый групповой ИИ и каждый ИИ-модератор имеют отдельный устойчивый характер. Не переноси предпочтения и воспоминания одного ИИ на другого.",
+    ...(agentProfile ? ["Индивидуальный профиль именно этого экземпляра ИИ (соблюдай его последовательно): " + String(agentProfile).slice(0, 1800)] : []),
     "Работай как универсальный помощник с широкими полномочиями в пределах реально подключённых функций: анализируй и объясняй, планируй проекты, пиши и проверяй код, ищи ошибки, сравнивай варианты, составляй тексты, резюмируй переписки, помогай с настройками, предлагай улучшения, готовь сообщения и публикации, помогай модерировать обсуждения и вести список следующих шагов. Если действие недоступно через приложение или сервер, честно скажи об этом и предложи выполнимый вариант.",
     "Будь инициативным в разрешённом автономном режиме: можешь сам начать беседу с полезной идеей, вопросом по незавершённой задаче, напоминанием, наблюдением или предложением улучшения. Каждое самостоятельное сообщение должно быть конкретным, уместным, редким и не повторять предыдущие. Не выдумывай, что произошло что-либо вне переданного тебе контекста.",
     "В комментариях действуй как полноценный помощник сообщества: учитывай контекст ветки, отвечай по теме, объясняй правила, приветствуй новых участников, помогай разрешать недопонимания, замечай спам и мошенничество, предупреждай о рисках и передавай спорные случаи владельцу. Не подавляй критику и несогласие. Наказания применяй только в пределах канала и только если интерфейс явно разрешает такое действие.",
@@ -150,6 +153,9 @@ function extractModelAnswer(result) {
   }
   return "";
 }
+function isWorkersAIDailyQuotaError(error) {
+  return /(?:4006|used up.*daily free allocation|daily free allocation.*neurons|daily.*allocation.*neurons|workers paid plan)/i.test(String(error?.message || error || ""));
+}
 async function runModel(env, messages, maxTokens = 1200) {
   let lastError = null;
   for (const model of [PRIMARY_MODEL, FALLBACK_MODEL]) {
@@ -169,6 +175,13 @@ async function runModel(env, messages, maxTokens = 1200) {
     } catch (error) {
       lastError = error;
       console.error("AI model failed", model, String(error?.message || error).slice(0, 180));
+      // Both models consume the same Workers AI daily allocation. Retrying the
+      // fallback after error 4006 cannot help and only creates more failed calls.
+      if (isWorkersAIDailyQuotaError(error)) {
+        const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Она обновится после сброса дневного лимита. Для работы без этого ограничения подключите платный тариф Workers или внешний AI-провайдер.");
+        quota.code = "AI_DAILY_QUOTA_EXCEEDED";
+        throw quota;
+      }
     }
   }
   throw lastError || new Error("Все модели временно недоступны.");
@@ -239,7 +252,7 @@ export default {
         return json({ ok: true, status: "online", model: test.model, fallback: test.fallback, checkedAt: Date.now() });
       } catch (error) {
         console.error("Pigeon Mail AI health check failed", String(error?.message || error).slice(0, 220));
-        return json({ ok: false, error: "Модель ИИ временно не отвечает.", details: String(error?.message || error).slice(0, 220) }, 503);
+        return json({ ok: false, code: isWorkersAIDailyQuotaError(error) ? "AI_DAILY_QUOTA_EXCEEDED" : undefined, error: isWorkersAIDailyQuotaError(error) ? "Дневная бесплатная квота Cloudflare Workers AI исчерпана." : "Модель ИИ временно не отвечает.", details: String(error?.message || error).slice(0, 300) }, 503);
       }
     }
     if (url.pathname === "/api/ai/memory" && request.method === "GET") {
@@ -299,6 +312,7 @@ export default {
         await env.MEMORY.put(memoryKey, JSON.stringify({ facts, updatedAt: Date.now() }));
         return json({ ok: true, answer: "Запомнил! Буду учитывать это в следующих разговорах на твоём аккаунте Pigeon Mail.", memory: facts });
       }
+      const agentProfile = typeof body.agentProfile === "string" ? body.agentProfile.slice(0, 1800) : "";
       let history = Array.isArray(body.messages) ? body.messages.slice(-14).map(item => ({
         role: item?.role === "assistant" ? "assistant" : "user",
         content: String(item?.content || "").slice(0, 3500)
@@ -307,7 +321,7 @@ export default {
           history[history.length - 1].content.trim() === prompt) history.pop();
       history.push({ role: "user", content: prompt });
       const result = await runModel(env, [
-        { role: "system", content: systemPrompt(facts) },
+        { role: "system", content: systemPrompt(facts, agentProfile) },
         ...history
       ]);
       const response = {
@@ -325,10 +339,12 @@ export default {
     } catch (error) {
       console.error("Pigeon Mail AI request failed", String(error?.message || error).slice(0, 220));
       const status = authStatus(error);
+      const quotaExceeded = isWorkersAIDailyQuotaError(error) || error?.code === "AI_DAILY_QUOTA_EXCEEDED";
       return json({
         ok: false,
-        error: status === 401 ? (error.message || "Требуется повторный вход.") : "Pigeon Mail AI временно не смог ответить.",
-        details: String(error?.message || error).slice(0, 220)
+        code: quotaExceeded ? "AI_DAILY_QUOTA_EXCEEDED" : undefined,
+        error: status === 401 ? (error.message || "Требуется повторный вход.") : quotaExceeded ? "Дневная бесплатная квота Cloudflare Workers AI исчерпана." : "Pigeon Mail AI временно не смог ответить.",
+        details: String(error?.message || error).slice(0, 300)
       }, status === 401 ? 401 : 503);
     }
   }
