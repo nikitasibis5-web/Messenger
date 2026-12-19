@@ -1965,56 +1965,77 @@ const history=await ensureMessages(id);
 if(!history.length)askAI('Начни настройку: поприветствуй администратора и задай первый вопрос об имени ИИ. Задавай только один вопрос за раз. Предыдущие настройки канала: '+JSON.stringify(channel.commentsAI||{}),id);
 }
 async function finishCommentAISetup(){
-const setup=state.chats[state.activeChat];
-if(!setup||!setup.isCommentAISetup)return;
-if(setup._finishingCommentAI)return;
-setup._finishingCommentAI=true;
-const btn=document.getElementById('btn-comment-ai-finish');
-if(btn){btn.disabled=true;btn.textContent='Сохраняю…';}
-try{
-const channel=state.chats[setup.setupChannelId];
-if(!channel||!channel.isChannel)throw Error('Исходный канал не найден. Настройка не сохранена.');
-const me=cleanPhone(state.profile.phone);
-if(!(channel.admins||[]).includes(me))throw Error('Только администратор канала может сохранить настройки.');
-const history=await ensureMessages(setup.id);
-if(!history.some(m=>m.out&&String(m.text||'').trim()))throw Error('Сначала обсуди с ИИ имя и режим работы.');
-const user=await waitForAIUser();
-if(!user)throw Error('Нужно войти в аккаунт.');
-const token=await user.getIdToken();
-const conversation=history.slice(-30).map(m=>({role:m.out?'user':'assistant',content:String(m.text||'').slice(0,1800)}));
-const promptText='Проанализируй весь диалог администратора с тобой о настройке ИИ комментариев. Пойми свободные ответы, пожелания, имя, правила и выбранный режим. Верни только JSON без Markdown: {"name":"имя до 30 символов","mode":"chat|moderation|both","rules":"краткие дополнительные правила"}. chat означает общение, moderation означает только модерацию, both означает оба режима. Если режим выбран явно, сохрани именно его. Если не выбран, используй both. Не придумывай имя, если оно уже названо; иначе Пигеон.';
-const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
-let response,data={};
-try{
-response=await fetch('https://cyberforce-ai.nikitasibis5.workers.dev/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},cache:'no-store',signal:controller.signal,body:JSON.stringify({message:promptText,messages:conversation,requestId:'comment_ai_setup_finish_'+uid()})});
-const raw=await response.text();try{data=raw?JSON.parse(raw):{};}catch(_){throw Error('Сервер ИИ вернул некорректный ответ.');}
-}finally{clearTimeout(timer);}
-if(!response.ok||typeof data.answer!=='string'||!data.answer.trim())throw Error(data.details||data.error||('ИИ не смог подготовить настройки ('+response.status+').'));
-const match=data.answer.match(/\{[\s\S]*\}/);
-if(!match)throw Error('ИИ не вернул настройки в нужном формате. Попробуй завершить ещё раз.');
-const config=JSON.parse(match[0]);
-const mode=['chat','moderation','both'].includes(config.mode)?config.mode:'both';
-const name=String(config.name||'Пигеон').trim().slice(0,30)||'Пигеон';
-channel.commentsAI={enabled:true,name,mode,rules:String(config.rules||'').trim().slice(0,1200)};saveChat(channel);
-const confirmation={id:uid(),chatId:setup.id,kind:'text',content:'',text:'Окей, начинаю работу! Настройки сохранены, теперь я работаю в комментариях канала «'+(channel.name||'канал')+'».',out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};
-history.push(confirmation);saveMsg(confirmation);touchLast(setup,confirmation);saveChat(setup);
-if(state.activeChat===setup.id){appendMessage(confirmation);scrollBottom();}
-await new Promise(resolve=>setTimeout(resolve,1100));
-const setupMessages=await ensureMessages(setup.id);
-for(const message of setupMessages)await dbDel('messages',message.id);
-await dbDel('chats',setup.id);
-delete state.msgCache[setup.id];delete state.chats[setup.id];
-state.activeChat=null;
-if(btn){btn.style.display='none';btn.disabled=false;btn.textContent='Завершить ✓';}
-document.getElementById('chat-window').classList.remove('active','closing');
-scheduleCloudSync(200);
-renderChats(true);
-toast('ИИ «'+name+'» добавлен в комментарии канала. Режим: '+(mode==='chat'?'общение':mode==='moderation'?'модерация':'общение и модерация')+'.','success',5000);
-}catch(e){
-setup._finishingCommentAI=false;
-if(btn){btn.disabled=false;btn.textContent='Завершить ✓';}
-toast('Не удалось завершить настройку: '+(e.message||e),'error',6000);
-}
+ const setup=state.chats[state.activeChat];
+ if(!setup||!setup.isCommentAISetup){toast('Открой чат настройки ИИ комментариев.','error');return false;}
+ if(setup._finishingCommentAI)return false;
+ setup._finishingCommentAI=true;
+ const btn=document.getElementById('btn-comment-ai-finish');
+ if(btn){btn.disabled=true;btn.textContent='Сохраняю…';}
+ const reset=()=>{
+  setup._finishingCommentAI=false;
+  if(btn){btn.disabled=false;btn.textContent='Завершить ✓';}
+ };
+ try{
+  const channel=state.chats[setup.setupChannelId];
+  if(!channel||!channel.isChannel)throw new Error('Канал, для которого настраивается ИИ, не найден.');
+  const me=cleanPhone(state.profile.phone);
+  if(!(channel.admins||[]).map(cleanPhone).includes(me))throw new Error('Сохранить настройки может только администратор канала.');
+
+  const history=await ensureMessages(setup.id);
+  const userTexts=history.filter(m=>m&&m.out&&m.kind==='text').map(m=>String(m.text||'').trim()).filter(Boolean);
+  const allText=userTexts.join('\n');
+  const previous=channel.commentsAI&&channel.commentsAI.enabled?channel.commentsAI:{};
+  let name=String(previous.name||'').trim();
+  const nameMatch=allText.match(/(?:зови(?:те)? меня|назови(?:те)? его|имя(?: ии)?(?: будет|:)?|пусть его зовут|название(?: ии)?(?: будет|:)?)[\s:«"']{0,8}([^\n.!?,;«»"']{2,32})/i);
+  if(nameMatch)name=nameMatch[1].trim().replace(/[«»"']/g,'').slice(0,30);
+  if(!name)name='Пигеон';
+
+  const lower=allText.toLowerCase();
+  let mode=previous.mode||'both';
+  if(/только\s+(?:общени|отвечать|разговор)|без\s+модерац|не\s+модерир/i.test(lower))mode='chat';
+  else if(/только\s+модерац|без\s+общени|не\s+отвечай/i.test(lower))mode='moderation';
+  else if(/общени[ея].{0,35}модерац|модерац.{0,35}общени|оба\s+режим/i.test(lower))mode='both';
+  if(!['chat','moderation','both'].includes(mode))mode='both';
+
+  const rules=userTexts.filter(t=>!/^(?:завершить|готово|закончить|сохранить настройки)[.!?…\s]*$/i.test(t)).slice(-12).join('\n').slice(0,1200);
+  channel.commentsAI={enabled:true,name,mode,rules:rules||String(previous.rules||'')};
+  channel._cfUpdatedAt=Date.now();
+  await dbPut('chats',channel);
+  scheduleCloudSync(200);
+
+  const confirmation={id:uid(),chatId:setup.id,kind:'text',content:'',text:'Окей, начинаю работу! ИИ «'+name+'» подключён к комментариям канала «'+(channel.name||'канал')+'».',out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};
+  history.push(confirmation);
+  await dbPut('messages',confirmation);
+  touchLast(setup,confirmation);
+  await dbPut('chats',setup);
+
+  if(state.activeChat===setup.id){
+   appendMessage(confirmation);
+   scrollBottom();
+  }
+  toast('ИИ «'+name+'» включён. Режим: '+(mode==='chat'?'общение':mode==='moderation'?'модерация':'общение и модерация')+'.','success',4500);
+
+  await new Promise(resolve=>setTimeout(resolve,900));
+  const messages=await ensureMessages(setup.id);
+  await Promise.all(messages.map(m=>dbDel('messages',m.id)));
+  await dbDel('chats',setup.id);
+  delete state.msgCache[setup.id];
+  delete state.chats[setup.id];
+  if(state.activeChat===setup.id){
+   state.activeChat=null;
+   const win=document.getElementById('chat-window');
+   if(win)win.classList.remove('active','closing');
+  }
+  if(btn){btn.style.display='none';btn.disabled=false;btn.textContent='Завершить ✓';}
+  scheduleCloudSync(200);
+  renderChats(true);
+  return true;
+ }catch(error){
+  console.error('Comment AI setup completion failed:',error);
+  reset();
+  toast('Не удалось сохранить настройки: '+String(error&&error.message||error),'error',6000);
+  return false;
+ }
 }
 window.finishCommentAISetup=finishCommentAISetup;
 async function requestCommentAI(c,comment){const user=await waitForAIUser();if(!user)throw Error('Нужно войти в аккаунт.');const mode=c.commentsAI.mode,name=c.commentsAI.name||'Пигеон',rules=String(c.commentsAI.rules||'');const promptText='Ты — '+name+', ИИ-помощник комментариев канала «'+c.name+'». Не создавай приложения, игры или код. Режим: '+mode+'. Дополнительные правила администратора: '+(rules||'нет')+'. Строго учитывай эти правила, если они не противоречат безопасности и правилам платформы. Проверь комментарий на спам, угрозы, травлю, оскорбления, фишинг, мошенничество и опасные ссылки. Верни только JSON: {"allow":true/false,"reason":"краткая причина","reply":"короткий полезный ответ или пустая строка"}. В режиме chat всегда allow=true и дай дружелюбный ответ. В режиме moderation reply пустой. В режиме both проверь и при allow дай короткий ответ только если он действительно нужен. Комментарий: '+comment.slice(0,1800);const token=await user.getIdToken();const r=await fetch('https://cyberforce-ai.nikitasibis5.workers.dev/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},cache:'no-store',body:JSON.stringify({message:promptText,messages:[],requestId:'comment_ai_'+uid()})});const d=await r.json().catch(()=>({}));if(!r.ok||!d.answer)throw Error(d.error||'ИИ комментариев временно недоступен.');const match=d.answer.match(/\{[\s\S]*\}/);if(!match)throw Error('ИИ вернул непонятный результат проверки.');return JSON.parse(match[0]);}
