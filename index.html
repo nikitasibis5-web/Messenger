@@ -1476,7 +1476,7 @@ state.animateChats=false;
 list.dataset.renderSignature=sig;chatSig=sig;
 }catch(error){chatSig='';delete list.dataset.renderSignature;console.error('Pigeon Mail chat list rendering failed:',error);}
 }
-function getContactIds(){return Object.keys(state.chats).filter(id=>{const c=state.chats[id];return c&&id!==AI_ID&&id!==FAV_ID&&!c.isGroup&&!c.isChannel&&id!==cleanPhone(state.profile.phone);});}
+function getContactIds(){return Object.keys(state.chats).filter(id=>{const c=state.chats[id];return c&&id!==AI_ID&&id!==FAV_ID&&!c.isAI&&!c.isCommentAISetup&&!c.isGroup&&!c.isChannel&&id!==cleanPhone(state.profile.phone);});}
 function contactsSignature(){let s='';for(const id of getContactIds()){const c=state.chats[id];s+=id+':'+(c.name||'')+':'+(c.avatar?1:0)+':'+(state.blocked.includes(id)?1:0)+';';}return s;}
 function renderContacts(force){
 const list=document.getElementById('contacts-list');if(!list)return;
@@ -1597,7 +1597,7 @@ await ensureMessages(id);if(id===APPS_AI_ID){try{await syncPigeonAppsCatalog();}
 if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){connectToPeer(id);const inc=(state.msgCache[id]||[]).filter(m=>!m.out).slice(-100).map(m=>m.id);if(inc.length)sendToPeer(id,{type:'read',ids:inc});}
 setTimeout(()=>{if(document.getElementById('input-area').style.display!=='none')document.getElementById('msg-input').focus();scrollBottom();},150);}
 function closeChat(){saveDraft();clearTimeout(state.draftTimer);clearCompose();closeEmojiPanel();const w=document.getElementById('chat-window');state.activeChat=null;w.classList.add('closing');clearTimeout(chatCloseTimer);chatCloseTimer=setTimeout(()=>{w.classList.remove('active','closing');renderChats();},280);}
-function updateCallButtons(){const c=state.chats[state.activeChat],a=document.getElementById('btn-call-audio'),v=document.getElementById('btn-call-video');if(!c){a.style.display='none';v.style.display='none';return;}const hide=!!(c.isFav||c.isChannel||c.isGroup);a.style.display=hide?'none':'flex';v.style.display=hide?'none':'flex';}
+function updateCallButtons(){const c=state.chats[state.activeChat],a=document.getElementById('btn-call-audio'),v=document.getElementById('btn-call-video');if(!c){a.style.display='none';v.style.display='none';return;}const hide=!!(c.isFav||c.isChannel||c.isGroup||c.isCommentAISetup);a.style.display=hide?'none':'flex';v.style.display=hide?'none':'flex';}
 function updateComposerVisibility(){const c=state.chats[state.activeChat],area=document.getElementById('input-area'),bar=document.getElementById('channel-bar');if(!c){area.style.display='flex';bar.classList.remove('active');return;}
 const me=cleanPhone(state.profile.phone);
 if(c.isChannel){area.style.display='none';bar.classList.add('active');const owner=(c.admins||[]).includes(me);
