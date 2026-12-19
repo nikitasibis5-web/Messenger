@@ -1157,45 +1157,6 @@ async function registerWithFirebase(f){
  try{localStorage.setItem('pigeon_pending_name_'+credential.user.uid,f.name);}catch(_){}
  await finishFirebaseLogin(credential.user,f);
 }
-let pendingEmailChallenge=null;
-function showEmailCode(challengeId,email,mode,name,channel){
- const method=channel==='sms'?'sms':'email';
- pendingEmailChallenge={challengeId,email,mode,name,channel:method};
- document.getElementById('email-code-panel').style.display='block';
- document.getElementById('email-code-hint').textContent=(method==='sms'?'Код отправлен по SMS на номер аккаунта.':'Код отправлен на '+email+'.')+' Он действует 10 минут.';
- document.getElementById('a-email-code').value='';
- document.getElementById('a-email-code').focus();
- document.getElementById('a-go').style.display='none';
- document.getElementById('a-reset').style.display='none';
- document.getElementById('a-delivery-choice').style.display='none';
- authMsg(method==='sms'?'Проверь SMS-сообщения.':'Проверь почту и папку «Спам».');
-}
-function cancelEmailCode(){pendingEmailChallenge=null;document.getElementById('email-code-panel').style.display='none';document.getElementById('a-go').style.display='block';document.getElementById('a-reset').style.display='block';document.getElementById('a-delivery-choice').style.display='flex';document.getElementById('a-email-code').value='';}
-async function verifyEmailCode(){
- const btn=document.getElementById('a-verify-code'),code=document.getElementById('a-email-code').value.trim();
- if(!pendingEmailChallenge)return;
- if(!/^\d{6}$/.test(code))return authMsg('Введи шестизначный код из '+(pendingEmailChallenge.channel==='sms'?'SMS.':'письма.'),'err');
- btn.disabled=true;
- try{
-  const path=pendingEmailChallenge.channel==='sms'?'/api/auth/verify-phone-code':'/api/auth/verify-email-code';
-  const result=await authApi(path,{challengeId:pendingEmailChallenge.challengeId,code});
-  const user=result.user;saveCustomSession(result);
-  let rec=null;try{rec=await dirFind(user.phone);}catch(e){console.warn('Directory lookup postponed:',e);}
-  if(rec&&rec.uid&&rec.uid!==user.uid)throw new Error('Профиль привязан к другому аккаунту. Данные не изменены.');
-  const isNew=pendingEmailChallenge.mode==='register';
-  if(!isNew&&pendingEmailChallenge.mode==='legacy'&&pendingEmailChallenge.name&&rec&&String(pendingEmailChallenge.name).trim().toLocaleLowerCase()!==String(rec.n||user.name||'').trim().toLocaleLowerCase())throw new Error('Имя не совпадает с именем аккаунта. Проверь написание.');
-  const profileName=(rec&&rec.n)||user.name||'Пользователь';
-  if(isNew||!rec){await dirPut(user.phone,{uid:user.uid,n:profileName,b:'',xp:0,lv:1,th:'cyber',pendingVerification:false,ts:Date.now()});}
-  const samePhone=state.profile.phone===user.phone;
-  state.profile={phone:user.phone,name:profileName,bio:rec?.b||(samePhone?state.profile.bio:''),avatar:samePhone?state.profile.avatar:'',xp:Number(rec?.xp)||(samePhone?state.profile.xp:0)||0,level:Number(rec?.lv)||1,theme:rec?.th||(samePhone?state.profile.theme:'cyber'),role:isAdminPhone(user.phone)?'admin':'user'};
-  state.account={phone:user.phone,email:user.email,uid:user.uid,dirId:dirKey(user.phone),synced:true};
-  saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);pendingEmailChallenge=null;
-  document.getElementById('email-code-panel').style.display='none';
-  document.getElementById('a-delivery-choice').style.display='flex';
-  await initApp();toast((isNew?'Добро пожаловать в Pigeon Mail, ':'С возвращением, ')+state.profile.name+'!','success');
- }catch(e){authMsg(e.message||'Не удалось подтвердить код.','err');}
- finally{btn.disabled=false;}
-}
 async function finishFirebaseLogin(user,f){
  await user.reload();
  user=cfAuth.currentUser||user;
@@ -1217,7 +1178,7 @@ async function finishFirebaseLogin(user,f){
  state.profile={phone,name:profileName,bio:rec?.b||(samePhone?state.profile.bio:''),avatar:samePhone?state.profile.avatar:'',xp:Number(rec?.xp)||(samePhone?state.profile.xp:0)||0,level:Number(rec?.lv)||1,theme:rec?.th||(samePhone?state.profile.theme:'cyber'),role:isAdminPhone(phone)?'admin':'user'};
  state.account={phone,email:user.email,uid:user.uid,dirId:dirKey(phone),synced:directorySynced};
  saveProfile();saveAccount();localStorage.removeItem(LOGGED_OUT);
- document.getElementById('email-code-panel').style.display='none';
+
  await initApp();
  toast((rec?'С возвращением, ':'Добро пожаловать в Pigeon Mail, ')+profileName+'!','success');
  if(!directorySynced)toast('Вход через Firebase выполнен. Синхронизация профиля с сервером пока отложена.','info',5000);
