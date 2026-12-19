@@ -1520,6 +1520,16 @@ function setMsgStatus(chatId,msgId,status){const a=state.msgCache[chatId],m=a&&a
 function dispatchMessage(c,m){if(c.isAI){setMsgStatus(c.id,m.id,'sent');if(m.kind==='text')askAI(m.text);else if(m.transcript)askAI('[Пользователь отправил '+kindLabel(m.kind)+', расшифровка]: '+m.transcript);else askAI('[Пользователь отправил '+kindLabel(m.kind)+', но расшифровка недоступна. Ответь дружелюбно и попроси написать текстом, если нужно.]');return;}
 if(c.isFav){setMsgStatus(c.id,m.id,'read');return;}
 if(c.isGroup||c.isChannel){let any=false;(c.members||[]).forEach(mb=>{if(mb!==cleanPhone(state.profile.phone)){queueSend(mb,m);any=true;}});if(!any)setMsgStatus(c.id,m.id,'sent');}else queueSend(c.id,m);}
+window.getActiveMiniAppChat=()=>state.activeChat;
+window.sendMiniAppCard=async function(chatId,app){
+ const c=state.chats[chatId];if(!c||c.isAI||c.isFav)throw new Error('Сначала открой обычный чат или группу.');
+ if(c.isChannel)throw new Error('В каналы карточки приложений пока нельзя отправлять.');
+ await ensureMessages(c.id);
+ const m={id:uid(),chatId:c.id,kind:'miniapp',content:String(app.id),text:String(app.name||'Мини-приложение'),out:true,ts:Date.now(),time:getTime(),reactions:{},status:'queued',commentsCount:0};
+ state.msgCache[c.id].push(m);saveMsg(m);touchLast(c,m);saveChat(c);
+ if(state.activeChat===c.id){appendMessage(m);scrollBottom();}
+ dispatchMessage(c,m);renderChats();return true;
+};
 
 function switchTab(i){document.querySelectorAll('.tab').forEach((t,j)=>t.classList.toggle('active',j===i));document.querySelectorAll('.tab-content').forEach((c,j)=>c.classList.toggle('active',j===i));const t=document.querySelectorAll('.tab')[i];if(t)t.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});if(i===0)renderChats(true);else if(i===1)renderContacts(true);else if(i===3)checkAdminAccess();moveInk();}
 function moveInk(){const ink=document.getElementById('tab-ink'),t=document.querySelector('.tab.active');if(!ink||!t)return;ink.style.left=t.offsetLeft+'px';ink.style.width=t.offsetWidth+'px';}
