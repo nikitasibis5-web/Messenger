@@ -1521,6 +1521,7 @@ function dispatchMessage(c,m){if(c.isAI){setMsgStatus(c.id,m.id,'sent');if(m.kin
 if(c.isFav){setMsgStatus(c.id,m.id,'read');return;}
 if(c.isGroup||c.isChannel){let any=false;(c.members||[]).forEach(mb=>{if(mb!==cleanPhone(state.profile.phone)){queueSend(mb,m);any=true;}});if(!any)setMsgStatus(c.id,m.id,'sent');}else queueSend(c.id,m);}
 window.getActiveMiniAppChat=()=>state.activeChat;
+window.listMiniAppChats=()=>Object.values(state.chats).filter(c=>c&&!c.isAI&&!c.isFav&&!c.isChannel).map(c=>({id:c.id,name:c.name||c.id,isGroup:!!c.isGroup}));
 window.sendMiniAppCard=async function(chatId,app){
  const c=state.chats[chatId];if(!c||c.isAI||c.isFav)throw new Error('Сначала открой обычный чат или группу.');
  if(c.isChannel)throw new Error('В каналы карточки приложений пока нельзя отправлять.');
