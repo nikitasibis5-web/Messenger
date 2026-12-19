@@ -36,7 +36,7 @@ async function createFromChat(input,onProgress=()=>{}){
  let html=text,name='Новое приложение',description=text;
  if(!isHtml){
   notify('Этап 1/4 · ИИ создаёт HTML-код приложения…',8,'generating');
-  const d=await api('/generate',{method:'POST',body:JSON.stringify({prompt:text,currentHtml:''})});
+  const projectType=/(?:приложени|сайт|pigeon\\s*apps|бот)/i.test(text)?'ПРИЛОЖЕНИЕ':'ИГРА';const typedPrompt='ТИП ПРОЕКТА: '+projectType+'. Если это игра — создай именно интерактивную игру с игровым циклом, управлением, правилами и экраном победы/поражения; не подменяй её обычным приложением. Если это приложение — создай именно полезное приложение с интерфейсом и функциями. Запрос пользователя: '+text;const d=await api('/generate',{method:'POST',body:JSON.stringify({prompt:typedPrompt,currentHtml:''})});
   html=d.html;
   name=text.replace(/^(создай|сделай|разработай|напиши|сгенерируй)\s+/i,'').slice(0,60)||name;
  }else notify('Получен HTML-код. Подготавливаю обязательную проверку…',12,'preparing');
