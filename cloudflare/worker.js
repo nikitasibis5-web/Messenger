@@ -6,7 +6,7 @@ const CORS = {
 };
 const PROJECT_ID = "cybersengerr";
 const PRIMARY_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const FALLBACK_MODEL = "@cf/meta/llama-3.1-8b-fast-v2";
+const FALLBACK_MODEL = "@cf/qwen/qwen3.8-27b";
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" }
@@ -110,21 +110,45 @@ function systemPrompt(facts) {
     "\nПроверенная база знаний Pigeon Mail:\n" + KNOWLEDGE + memory
   ].join("\n");
 }
+function extractModelAnswer(result) {
+  const candidates = [
+    result?.response,
+    result?.choices?.[0]?.message?.content,
+    result?.choices?.[0]?.text,
+    result?.output_text,
+    result?.result?.response,
+    result?.result?.choices?.[0]?.message?.content,
+    result?.content
+  ];
+  for (const value of candidates) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+    if (Array.isArray(value)) {
+      const joined = value.map(part => typeof part === "string" ? part : String(part?.text || part?.content || "")).join("").trim();
+      if (joined) return joined;
+    }
+    if (value && typeof value === "object" && typeof (value.text || value.content) === "string") {
+      const text = String(value.text || value.content).trim();
+      if (text) return text;
+    }
+  }
+  return "";
+}
 async function runModel(env, messages, maxTokens = 1200) {
   let lastError = null;
   for (const model of [PRIMARY_MODEL, FALLBACK_MODEL]) {
     try {
-      const result = await env.AI.run(model, {
-        messages,
-        max_tokens: maxTokens,
-        temperature: 0.35,
-        top_p: 0.9
-      });
-      const answer = result?.response || result?.choices?.[0]?.message?.content || "";
-      if (typeof answer === "string" && answer.trim()) {
-        return { answer: answer.trim(), model, fallback: model !== PRIMARY_MODEL, usage: result.usage || null };
+      const options = { messages, max_tokens: maxTokens, temperature: 0.35, top_p: 0.9 };
+      if (model === FALLBACK_MODEL) {
+        options.max_completion_tokens = maxTokens;
+        options.reasoning_effort = "low";
       }
-      lastError = new Error("Модель вернула пустой ответ.");
+      const result = await env.AI.run(model, options);
+      const answer = extractModelAnswer(result);
+      if (answer) {
+        return { answer, model, fallback: model !== PRIMARY_MODEL, usage: result?.usage || result?.choices?.[0]?.usage || null };
+      }
+      lastError = new Error("Модель " + model + " вернула пустой ответ.");
+      console.warn("AI model returned no text", model, Object.keys(result || {}).join(",").slice(0, 120));
     } catch (error) {
       lastError = error;
       console.error("AI model failed", model, String(error?.message || error).slice(0, 180));
