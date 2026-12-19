@@ -36,9 +36,9 @@ async function createFromChat(input,onProgress=()=>{}){
  let html=text,name='Новое приложение',description=text;
  if(!isHtml){
   notify('Этап 1/4 · ИИ создаёт HTML-код приложения…',8,'generating');
-  const projectType=/(?:приложени|сайт|pigeon\\s*apps|бот)/i.test(text)?'ПРИЛОЖЕНИЕ':'ИГРА';const typedPrompt='ТИП ПРОЕКТА: '+projectType+'. Если это игра — создай именно интерактивную игру с игровым циклом, управлением, правилами и экраном победы/поражения; не подменяй её обычным приложением. Если это приложение — создай именно полезное приложение с интерфейсом и функциями. Запрос пользователя: '+text;const d=await api('/generate',{method:'POST',body:JSON.stringify({prompt:typedPrompt,currentHtml:''})});
+  const projectType=/(?:приложени|сайт|pigeon\s*apps|бот)/i.test(text)?'ПРИЛОЖЕНИЕ':'ИГРА';const typedPrompt=projectType==='ИГРА'?'СОЗДАЙ ИМЕННО ПОЛНОЦЕННУЮ БРАУЗЕРНУЮ ИГРУ, А НЕ ПРИЛОЖЕНИЕ И НЕ ПАНЕЛЬ УПРАВЛЕНИЯ. Нужны игровой экран, игровой цикл, управление с клавиатуры и телефона, цель/правила, очки и условия победы или поражения. Весь проект — автономный HTML/CSS/JavaScript, готовый к запуску в iframe. Запрос игрока: '+text:'СОЗДАЙ ИМЕННО ВЕБ-ПРИЛОЖЕНИЕ, А НЕ ИГРУ. Сделай полезный интерфейс и функциональность по запросу. Весь проект — автономный HTML/CSS/JavaScript. Запрос пользователя: '+text;const d=await api('/generate',{method:'POST',body:JSON.stringify({prompt:typedPrompt,currentHtml:''})});
   html=d.html;
-  name=text.replace(/^(создай|сделай|разработай|напиши|сгенерируй)\s+/i,'').slice(0,60)||name;
+  name=projectType==='ИГРА'?'Новая игра':(text.replace(/^(создай|сделай|разработай|напиши|сгенерируй)\s+/i,'').slice(0,60)||'Новое приложение');
  }else notify('Получен HTML-код. Подготавливаю обязательную проверку…',12,'preparing');
  if(!html||html.length>90000)throw Error('Код пустой или превышает 90 КБ.');
  notify('Этап 2/4 · Проверяю структуру и опасные возможности кода…',20,'static_scan');
