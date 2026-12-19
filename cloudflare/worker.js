@@ -156,8 +156,30 @@ function extractModelAnswer(result) {
 function isWorkersAIDailyQuotaError(error) {
   return /(?:4006|used up.*daily free allocation|daily free allocation.*neurons|daily.*allocation.*neurons|workers paid plan)/i.test(String(error?.message || error || ""));
 }
+async function runGeminiFallback(env, messages, maxTokens) {
+  if (!env.GEMINI_API_KEY) return null;
+  const system = messages.find(item => item.role === "system")?.content || "";
+  const contents = messages.filter(item => item.role !== "system").map(item => ({
+    role: item.role === "assistant" ? "model" : "user",
+    parts: [{ text: String(item.content || "").slice(0, 12000) }]
+  }));
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(env.GEMINI_API_KEY), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system.slice(0, 18000) }] },
+      contents,
+      generationConfig: { maxOutputTokens: maxTokens, temperature: 0.35, topP: 0.9 }
+    })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("Резервный Gemini API: " + String(payload?.error?.message || response.statusText || response.status).slice(0, 220));
+  const answer = (payload?.candidates?.[0]?.content?.parts || []).map(part => part?.text || "").join("").trim();
+  if (!answer) throw new Error("Резервная модель Gemini вернула пустой ответ.");
+  return { answer, model: "gemini-2.5-flash", fallback: true, provider: "Google Gemini", usage: payload?.usageMetadata || null };
+}
 async function runModel(env, messages, maxTokens = 1200) {
-  let lastError = null;
+  let lastError = null, quotaExceeded = false;
   for (const model of [PRIMARY_MODEL, FALLBACK_MODEL]) {
     try {
       const options = { messages, max_tokens: maxTokens, temperature: 0.35, top_p: 0.9 };
@@ -171,18 +193,25 @@ async function runModel(env, messages, maxTokens = 1200) {
         return { answer, model, fallback: model !== PRIMARY_MODEL, usage: result?.usage || result?.choices?.[0]?.usage || null };
       }
       lastError = new Error("Модель " + model + " вернула пустой ответ.");
-      console.warn("AI model returned no text", model, Object.keys(result || {}).join(",").slice(0, 120));
     } catch (error) {
       lastError = error;
       console.error("AI model failed", model, String(error?.message || error).slice(0, 180));
-      // Both models consume the same Workers AI daily allocation. Retrying the
-      // fallback after error 4006 cannot help and only creates more failed calls.
-      if (isWorkersAIDailyQuotaError(error)) {
-        const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Она обновится после сброса дневного лимита. Для работы без этого ограничения подключите платный тариф Workers или внешний AI-провайдер.");
-        quota.code = "AI_DAILY_QUOTA_EXCEEDED";
-        throw quota;
-      }
+      if (isWorkersAIDailyQuotaError(error)) { quotaExceeded = true; break; }
     }
+  }
+  if (quotaExceeded) {
+    try {
+      const external = await runGeminiFallback(env, messages, maxTokens);
+      if (external) return external;
+    } catch (error) {
+      console.error("Gemini fallback failed", String(error?.message || error).slice(0, 220));
+      const fallbackError = new Error("Квота Cloudflare Workers AI исчерпана, а резервный Gemini не сработал: " + String(error?.message || error).slice(0, 180));
+      fallbackError.code = "AI_DAILY_QUOTA_EXCEEDED";
+      throw fallbackError;
+    }
+    const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Для автоматического переключения нужен секрет GEMINI_API_KEY в настройках Worker; без него доступен только сброс дневной квоты или платный Workers AI.");
+    quota.code = "AI_DAILY_QUOTA_EXCEEDED";
+    throw quota;
   }
   throw lastError || new Error("Все модели временно недоступны.");
 }
@@ -241,7 +270,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/" || url.pathname === "/health") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-      return json({ ok: true, name: "Pigeon Mail AI", status: "online", primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL, memory: "Account UID scoped KV" });
+      return json({ ok: true, name: "Pigeon Mail AI", status: "online", primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL, externalFallbackConfigured: !!env.GEMINI_API_KEY, memory: "Account UID scoped KV" });
     }
     if (url.pathname === "/api/ai/status" && request.method === "GET") {
       try {
