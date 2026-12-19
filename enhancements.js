@@ -452,3 +452,96 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  const observer=new MutationObserver(rebuildLightning);
  observer.observe(document.documentElement,{childList:true,subtree:true});
 })();
+
+
+/* Pigeon Mail AI Creator: AI-generated selectable themes and a dedicated Studio coding bot. */
+(() => {
+ 'use strict';
+ const $=(s,r=document)=>r.querySelector(s);
+ const AI_URL='https://cyberforce-ai.nikitasib5.workers.dev/api/ai/chat';
+ async function askCreatorAI(message,mode){
+  const user=typeof getAuthUser==='function'?getAuthUser():null;
+  if(!user)throw new Error('Сначала войди в Pigeon Mail.');
+  const token=await user.getIdToken(true);
+  const response=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},cache:'no-store',body:JSON.stringify({message:String(message).slice(0,18000),messages:[],requestId:'creator_'+Date.now()+'_'+Math.random().toString(36).slice(2,9),mode:mode||'studio'})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.answer)throw new Error(data.details||data.error||'ИИ временно не отвечает.');
+  return data.answer;
+ }
+ function notify(message,type){if(typeof toast==='function')toast(message,type||'info');else alert(message);}
+ function addThemePicker(){
+  const modal=$('#modal-themes'),grid=$('#modal-themes .theme-grid');
+  if(!modal||!grid||$('#pm-ai-theme-maker'))return;
+  const panel=document.createElement('div');panel.id='pm-ai-theme-maker';
+  panel.style.cssText='margin-top:14px;padding:13px;border:1px solid var(--border);border-radius:14px;background:var(--surface2)';
+  panel.innerHTML='<b>✨ Создать тему с ИИ</b><div style="font-size:12px;color:var(--text2);margin:5px 0 9px">Опиши стиль — например: «Космос, фиолетовые панели и звёздный фон».</div><input id="pm-ai-theme-prompt" maxlength="300" placeholder="Опиши свою тему…" style="width:100%;padding:11px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text)"><button id="pm-ai-theme-generate" class="btn-primary" style="width:100%;margin-top:8px">✨ Сгенерировать тему</button><div id="pm-ai-theme-status" style="font-size:12px;margin-top:8px;color:var(--text2)"></div><div id="pm-ai-theme-saved" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px"></div>';
+  grid.parentNode.insertBefore(panel,grid.nextSibling);
+  const render=()=>{
+   const box=$('#pm-ai-theme-saved');if(!box)return;
+   const list=Array.isArray(state.settings.aiThemes)?state.settings.aiThemes:[];
+   box.innerHTML=list.map((t,i)=>'<button type="button" data-pm-theme="'+i+'" style="padding:10px;border:1px solid var(--border);border-radius:10px;background:linear-gradient(135deg,'+t.surface+','+t.primary+');color:white;text-align:left"><b>'+esc(t.name||'Моя тема')+'</b><small style="display:block">Выбрать тему</small></button>').join('');
+   box.querySelectorAll('[data-pm-theme]').forEach(b=>b.onclick=()=>{
+    const t=list[Number(b.dataset.pmTheme)];if(!t)return;
+    state.settings.customTheme={bg:t.bg,surface:t.surface,surface2:t.surface2||t.surface,text:t.text,text2:t.text2,primary:t.primary,accent:t.accent||t.primary,wallpaper:''};
+    saveSettings();applyTheme('custom');notify('Тема «'+t.name+'» применена','success');
+   });
+  };
+  render();
+  $('#pm-ai-theme-generate').onclick=async()=>{
+   const prompt=$('#pm-ai-theme-prompt').value.trim();if(!prompt)return notify('Сначала опиши тему.','error');
+   const btn=$('#pm-ai-theme-generate'),status=$('#pm-ai-theme-status');btn.disabled=true;btn.textContent='Создаю…';status.textContent='ИИ подбирает палитру и оформление.';
+   try{
+    const answer=await askCreatorAI('Создай уникальную цветовую тему для мессенджера Pigeon Mail по описанию: '+prompt+'. Верни ТОЛЬКО один JSON-объект без Markdown и пояснений с полями name (короткое русское название), bg, surface, surface2, text, text2, primary, accent. Все цвета строго в формате #RRGGBB. Сделай контрастный, читаемый интерфейс.','theme');
+    const match=answer.match(/\{[\s\S]*\}/);if(!match)throw new Error('ИИ не вернул палитру. Попробуй описать тему иначе.');
+    const theme=JSON.parse(match[0]);const keys=['bg','surface','surface2','text','text2','primary','accent'];
+    if(!keys.every(k=>/^#[0-9a-f]{6}$/i.test(String(theme[k]||''))))throw new Error('ИИ вернул некорректные цвета. Попробуй ещё раз.');
+    theme.name=String(theme.name||prompt).slice(0,40);
+    state.settings.aiThemes=Array.isArray(state.settings.aiThemes)?state.settings.aiThemes:[];
+    state.settings.aiThemes.unshift(theme);state.settings.aiThemes=state.settings.aiThemes.slice(0,20);
+    state.settings.customTheme={bg:theme.bg,surface:theme.surface,surface2:theme.surface2,text:theme.text,text2:theme.text2,primary:theme.primary,accent:theme.accent,wallpaper:''};
+    saveSettings();applyTheme('custom');render();status.textContent='Тема сохранена. Теперь её можно выбрать здесь в любое время.';
+    notify('ИИ создал и сохранил тему «'+theme.name+'»','success');
+   }catch(e){status.textContent=e.message||'Не удалось создать тему.';notify(status.textContent,'error');}
+   finally{btn.disabled=false;btn.textContent='✨ Сгенерировать тему';}
+  };
+ }
+ function addStudioBot(){
+  const modal=$('#cf-studio-modal');if(!modal||$('#pm-studio-bot'))return;
+  const panel=document.createElement('section');panel.id='pm-studio-bot';
+  panel.style.cssText='border:1px solid var(--border);border-radius:14px;padding:10px;background:var(--surface2);display:flex;flex-direction:column;gap:7px;max-height:34vh;overflow:auto';
+  panel.innerHTML='<div style="display:flex;align-items:center;gap:8px"><b>🤖 Pigeon Studio Bot</b><span class="cf-note">ИИ-разработчик приложений</span></div><div class="cf-note">Опиши приложение или попроси изменить текущий код. Бот подготовит HTML/CSS/JS и передаст его в редактор.</div><textarea id="pm-studio-bot-prompt" rows="2" placeholder="Например: сделай приложение заметок с поиском и сохранением…" style="width:100%;min-height:54px;resize:vertical;border:1px solid var(--border);border-radius:10px;padding:9px;background:var(--bg);color:var(--text)"></textarea><div style="display:flex;gap:7px"><button id="pm-studio-bot-send" class="primary" style="flex:1">Спросить ИИ</button><button id="pm-studio-bot-apply" style="flex:1" disabled>Вставить в редактор</button></div><div id="pm-studio-bot-status" class="cf-note" aria-live="polite"></div><pre id="pm-studio-bot-answer" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:110px;overflow:auto;margin:0;font:12px/1.45 system-ui"></pre>';
+  const preview=$('#cf-studio-preview');if(preview)preview.before(panel);else modal.appendChild(panel);
+  let latestCode='';
+  $('#pm-studio-bot-send').onclick=async()=>{
+   const prompt=$('#pm-studio-bot-prompt').value.trim();if(!prompt)return notify('Напиши, что нужно создать или исправить.','error');
+   const send=$('#pm-studio-bot-send'),status=$('#pm-studio-bot-status'),answerBox=$('#pm-studio-bot-answer');
+   send.disabled=true;send.textContent='ИИ работает…';status.textContent='Готовлю приложение. Это может занять некоторое время.';
+   try{
+    const current=$('#cf-studio-code')?.value||'';
+    const title=$('#cf-studio-title')?.value||'Моё приложение';
+    const request='Ты отдельный бот-разработчик Pigeon Mail Studio. Создавай полноценные мобильные мини-приложения одним самодостаточным HTML-файлом с CSS и JavaScript внутри. Учитывай экран телефона, доступность, обработку ошибок и сохранение данных через localStorage, если уместно. Если пользователь просит изменить существующий проект — сохрани уже работающие функции и внеси изменения. Верни краткое пояснение, затем полный код строго в одном HTML-блоке. Не используй внешние библиотеки без необходимости. Не заявляй, что код протестирован, если ты его не запускал.\\nНазвание: '+title+'\\nЗадача: '+prompt+'\\nТекущий код (если есть):\\n'+current.slice(0,16000);
+    const answer=await askCreatorAI(request,'studio');answerBox.textContent=answer;
+    const block=answer.match(/\x60\x60\x60(?:html)?\s*([\s\S]*?)\x60\x60\x60/i);
+    const raw=block?block[1].trim():((answer.trim().startsWith('<!doctype')||answer.trim().startsWith('<html')||answer.trim().startsWith('<'))?answer.trim():'');
+    latestCode=raw;
+    $('#pm-studio-bot-apply').disabled=!latestCode;
+    status.textContent=latestCode?'Код готов. Нажми «Вставить в редактор», чтобы загрузить его в Studio.':'Ответ готов, но полного HTML-кода в нём нет. Попроси бота выдать полный код.';
+   }catch(e){status.textContent=e.message||'Не удалось связаться с ИИ.';}
+   finally{send.disabled=false;send.textContent='Спросить ИИ';}
+  };
+  $('#pm-studio-bot-apply').onclick=()=>{
+   if(!latestCode)return;
+   const code=$('#cf-studio-code');if(!code)return;
+   if(latestCode.length>500000)return notify('Код больше лимита Studio (500 КБ).','error');
+   code.value=latestCode;
+   const frame=$('#cf-studio-preview');if(frame){frame.setAttribute('sandbox','allow-scripts');frame.srcdoc=latestCode;}
+   $('#pm-studio-bot-status').textContent='Код передан в редактор и загружен в изолированный предпросмотр. Проверь работу перед сохранением.';
+   $('#cf-studio-title').value=$('#cf-studio-title').value.trim()||'Приложение от ИИ';
+   $('#cf-studio-save')?.click();
+  };
+ }
+ function boot(){addThemePicker();addStudioBot();}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,900),{once:true});
+ else setTimeout(boot,900);
+ new MutationObserver(()=>{if($('#modal-themes')&&!$('#pm-ai-theme-maker'))addThemePicker();if($('#cf-studio-modal')&&!$('#pm-studio-bot'))addStudioBot();}).observe(document.documentElement,{childList:true,subtree:true});
+})();
