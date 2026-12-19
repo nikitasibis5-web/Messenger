@@ -1464,7 +1464,7 @@ const allRead=document.getElementById('mark-all-read'),tu=Object.values(state.ch
 if(!ids.length){list.innerHTML='<div class="empty-state"><div class="big">'+(state.filter==='archived'?'🗄':'💬')+'</div><b>'+(q?'Ничего не найдено':state.filter==='archived'?'Архив пуст':'Здесь пока пусто')+'</b>'+(q?'Попробуй другой запрос':'Проверь номер во вкладке «Контакты»')+'</div>';state.animateChats=false;}
 else{
 ids.forEach((id,idx)=>{const c=state.chats[id];let on=!!c.isAI;if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){const cn=getConnection(id);on=!!(cn&&cn.open);}
-let ac='avatar',at=getChatName(id).charAt(0).toUpperCase();if(c.isAI){ac+=' ai';at='AI';}if(c.isAppsCatalog){ac+=' ai';at='🧩';}if(c.isFav){ac+=' fav';at='★';}if(c.isGroup){ac+=' group';at='Г';}if(c.isChannel){ac+=' channel';at='К';}
+let ac='avatar',at=getChatName(id).charAt(0).toUpperCase();if(c.isAI){ac+=' ai';at='AI';}if(c.isAppsCatalog){at='🧩';}if(c.isFav){ac+=' fav';at='★';}if(c.isGroup){ac+=' group';at='Г';}if(c.isChannel){ac+=' channel';at='К';}
 const div=document.createElement('div');div.className='chat-item'+(state.animateChats?' enter':'');div.dataset.chatId=String(id);if(state.animateChats)div.style.animationDelay=Math.min(idx*35,220)+'ms';div.onclick=()=>openChat(id);
 let pt=null;const sp=()=>{pt=setTimeout(()=>openChatSheet(id),500);},ep=()=>clearTimeout(pt);
 div.addEventListener('touchstart',sp,{passive:true});div.addEventListener('touchend',ep);div.addEventListener('touchmove',ep);div.addEventListener('mousedown',sp);div.addEventListener('mouseup',ep);div.addEventListener('mouseleave',ep);
