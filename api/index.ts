@@ -420,6 +420,56 @@ if (path === "/api/auth/register/start" && req.method === "POST") {
       }
       return json({ ok: true, saved: body.items.length }, 200, origin);
     }
+    if (path === "/api/moderation/report" && req.method === "POST") {
+      const claims = await verifyRequestToken(req);
+      if (!claims?.sub) return json({ error: "unauthorized" }, 401, origin);
+      let body: any;
+      try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+      const senderPhone = String(body?.senderPhone || "").replace(/\D/g, "").slice(0, 15);
+      const recipientPhone = String(body?.recipientPhone || "").replace(/\D/g, "").slice(0, 15);
+      const channelId = String(body?.channelId || "").slice(0, 256);
+      const incident = body?.incident;
+      if (senderPhone.length < 10 || recipientPhone.length < 10 || !channelId ||
+          !incident || typeof incident !== "object" || Array.isArray(incident)) {
+        return json({ error: "invalid_report" }, 400, origin);
+      }
+      if (!(await accountOwnedBy(String(claims.sub), senderPhone))) return json({ error: "sender_account_mismatch" }, 403, origin);
+      const channels = await sql`SELECT data FROM cf_sync_items
+        WHERE uid = ${String(claims.sub)} AND item_type = 'chat' AND item_id = ${channelId} LIMIT 1`;
+      const channel = channels[0]?.data || {};
+      const admins = Array.isArray(channel.admins) ? channel.admins.map((p: any) => String(p || "").replace(/\D/g, "")) : [];
+      if (!channel.isChannel || !admins.includes(senderPhone)) return json({ error: "channel_admin_required" }, 403, origin);
+      const recipients = await sql`SELECT data FROM cf_accounts WHERE data->>'phone' = ${recipientPhone} LIMIT 1`;
+      const recipientUid = String(recipients[0]?.data?.uid || "");
+      if (!recipientUid || recipientUid === String(claims.sub)) return json({ error: "recipient_not_found" }, 404, origin);
+      const messages = Array.isArray(incident.messages) ? incident.messages.slice(0, 30).map((m: any) => ({
+        author: String(m?.author || "Участник").slice(0, 80),
+        text: String(m?.text || "").slice(0, 1000),
+        ts: Number(m?.ts) || Date.now()
+      })) : [];
+      const report = {
+        incidentId: String(incident.id || crypto.randomUUID()).slice(0, 100),
+        channelId,
+        channelName: String(channel.name || incident.channelName || "Канал").slice(0, 100),
+        severity: String(incident.severity || "low").slice(0, 20),
+        action: String(incident.action || "review").slice(0, 20),
+        reason: String(incident.reason || "Нарушение правил канала").slice(0, 500),
+        evidenceSummary: String(incident.evidenceSummary || "").slice(0, 1200),
+        messages,
+        createdAt: Number(incident.ts) || Date.now()
+      };
+      const msgId = "moderation_" + crypto.randomUUID();
+      const record = {
+        msgId, kind: "ai_report", report, senderPhone,
+        senderName: "ИИ-модератор · " + report.channelName,
+        senderUid: String(claims.sub), ts: Date.now(), time: new Date().toISOString()
+      };
+      const storageId = String(claims.sub) + ":" + recipientUid + ":" + msgId;
+      await sql`INSERT INTO cf_messages (id, sender_uid, recipient_uid, data)
+        VALUES (${storageId}, ${String(claims.sub)}, ${recipientUid}, ${sql.json(record)})
+        ON CONFLICT (id) DO NOTHING`;
+      return json({ ok: true, id: storageId }, 201, origin);
+    }
     if (path === "/api/messages" && req.method === "POST") {
       const claims = await verifyRequestToken(req);
       if (!claims) return json({ error: "unauthorized" }, 401, origin);
