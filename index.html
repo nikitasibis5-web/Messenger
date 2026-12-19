@@ -1624,7 +1624,7 @@ if(m.transcript)html+='<div class="transcript"><b>📝 Расшифровка</b
 let rh='';if(m.reactions&&Object.keys(m.reactions).length)rh='<div class="reactions-display">'+Object.keys(m.reactions).map(r=>'<span class="reaction-tag" onclick="event.stopPropagation();addReaction(\''+m.id+'\',\''+r+'\')">'+r+' '+(m.reactions[r]>1?m.reactions[r]:'')+'</span>').join('')+'</div>';
 if(c&&c.isGroup&&m.isAIReply)html='<div style="font-size:11px;font-weight:800;color:var(--primary);margin-bottom:5px">🤖 '+escapeHtml(m.author||'Пигеон')+'</div>'+html;
 const bc=(m.kind==='video'||m.kind==='sticker')?'bubble circle-bubble':'bubble',st=m.out?'<span class="msg-status">'+(TICKS[m.status||'queued']||TICKS.queued)+'</span>':'';
-let cb='';if(c&&c.isChannel&&c.commentsEnabled)cb='<button class="comment-btn" onclick="openComments(\''+m.id+'\')"><svg><use href="#i-comment"/></svg>Комментировать<span id="cc-'+m.id+'">'+(m.commentsCount?' · '+m.commentsCount:'')+'</span></button>';
+let cb='';if(c&&c.isChannel&&c.commentsEnabled)cb='<button class="comment-btn" onclick="openComments(\''+c.id+'\',\''+m.id+'\')"><svg><use href="#i-comment"/></svg>Комментировать<span id="cc-'+m.id+'">'+(m.commentsCount?' · '+m.commentsCount:'')+'</span></button>';
 row.innerHTML='<div class="msg-col"><div class="'+bc+'">'+html+rh+'<div class="msg-meta">'+(m.edited?'(изм.) ':'')+(m.invisible?'👁 ':'')+m.time+st+'</div></div>'+cb+'</div>';
 box.appendChild(row);attachBubbleHandlers(row.querySelector('.bubble'),m);
 if(m.kind==='audio'){const a=row.querySelector('audio'),btn=row.querySelector('.voice-play'),te=row.querySelector('.voice-time'),bars=row.querySelectorAll('.voice-bar'),gd=()=>(isFinite(a.duration)&&a.duration>0)?a.duration:(m.duration||0);
@@ -1846,7 +1846,7 @@ html+='<div class="action-item" onclick="enterSelectMode(\''+msgId+'\')"><svg><u
 html+='<div class="action-item" onclick="copyMessage(\''+msgId+'\')"><svg><use href="#i-copy"/></svg>Копировать</div>';
 html+='<div class="action-item" onclick="forwardMsg(\''+msgId+'\')"><svg><use href="#i-forward"/></svg>Переслать</div>';
 html+='<div class="action-item" onclick="pinMsg(\''+msgId+'\')"><svg><use href="#i-pin"/></svg>Закрепить</div>';
-if(c.isChannel)html+='<div class="action-item" onclick="closeActionSheet();openComments(\''+msgId+'\')"><svg><use href="#i-comment"/></svg>Комментарии</div>';
+if(c.isChannel)html+='<div class="action-item" onclick="closeActionSheet();openComments(state.activeChat,\''+msgId+'\')"><svg><use href="#i-comment"/></svg>Комментарии</div>';
 if(m.out&&m.kind==='text'&&(state.profile.level||1)>=14)html+='<div class="action-item" onclick="editMsg(\''+msgId+'\')"><svg><use href="#i-edit"/></svg>Изменить</div>';
 html+='<div class="action-item danger" onclick="deleteMsg(\''+msgId+'\',false)"><svg><use href="#i-trash"/></svg>Удалить у себя</div>';
 if(m.out)html+='<div class="action-item danger" onclick="deleteMsg(\''+msgId+'\',true)"><svg><use href="#i-trash2"/></svg>Удалить у всех</div>';
@@ -1901,16 +1901,12 @@ const token=await getAuthToken();if(!token)throw new Error('Сессия вхо�
 if(!r.ok)throw new Error('news_write_'+r.status);
 }catch(e){return toast('Не удалось опубликовать пост на сервере. Проверь интернет.','error',4200);}
 await ensureMessages(NEWS_ID);state.msgCache[NEWS_ID].push(m);saveMsg(m);touchLast(c,m);saveChat(c);appendMessage(m);scrollBottom();state.postPhoto='';closeModal('modal-post');renderChats();addXP(15);playSound('send');toast('Пост опубликован для всех пользователей','success');}
-async function openComments(postId){const c=state.chats[state.activeChat];if(!c)return;if(!c.commentsEnabled)return toast('Владелец отключил комментарии','error');
-const a=state.msgCache[c.id]||[],post=a.find(x=>x.id===postId);if(!post)return;state.activePost=postId;
-document.getElementById('cm-post').innerText=post.text||previewOf(post);document.getElementById('cm-input').value='';
-document.getElementById('cm-list').innerHTML='<div class="cm-empty">Загружаем…</div>';openSheet('comments-sheet');
-const cms=await dbByIndex('comments','postId',postId);cms.sort((x,y)=>x.ts-y.ts);renderComments(cms);setTimeout(()=>document.getElementById('cm-input').focus(),300);}
+async function openComments(chatId,postId){if(postId===undefined){postId=chatId;chatId=state.activeChat;}const c=state.chats[chatId];if(!c||!c.isChannel)return toast('Канал не найден','error');if(!c.commentsEnabled)return toast('Владелец отключил комментарии','error');try{await ensureMessages(c.id);}catch(e){console.error('Load channel posts for comments:',e);}const a=state.msgCache[c.id]||[],post=a.find(x=>String(x.id)===String(postId));if(!post)return toast('Пост не найден. Обнови канал и попробуй ещё раз.','error',4500);state.activePost=String(postId);state.activePostChatId=c.id;document.getElementById('cm-post').innerText=post.text||previewOf(post);document.getElementById('cm-input').value='';document.getElementById('cm-list').innerHTML='<div class="cm-empty">Загружаем…</div>';openSheet('comments-sheet');try{const cms=await dbByIndex('comments','postId',state.activePost);cms.sort((x,y)=>x.ts-y.ts);renderComments(cms);}catch(e){console.error('Load comments:',e);renderComments([]);toast('Не удалось загрузить комментарии','error');}setTimeout(()=>document.getElementById('cm-input').focus(),300);}
 function renderComments(cms){const list=document.getElementById('cm-list');if(!cms.length){list.innerHTML='<div class="cm-empty">💬 Пока нет комментариев.<br>Будь первым!</div>';return;}
 list.innerHTML=cms.map(cm=>'<div class="cm-item"><div class="avatar" style="background:'+(cm.mine?'var(--primary)':'var(--surface2)')+'">'+escapeHtml((cm.author||'?').charAt(0).toUpperCase())+'</div><div class="cm-body"><div class="cm-top"><b>'+escapeHtml(cm.author)+'</b><span>'+cm.time+'</span></div><div class="cm-txt">'+formatText(cm.text)+'</div></div></div>').join('');
 list.scrollTop=list.scrollHeight;}
 async function submitComment(){const inp=document.getElementById('cm-input'),text=inp.value.trim();if(!text||!state.activePost)return;
-const c=state.chats[state.activeChat];if(!c||!c.commentsEnabled)return toast('Комментарии отключены','error');
+const c=state.chats[state.activePostChatId||state.activeChat];if(!c||!c.isChannel||!c.commentsEnabled)return toast('Комментарии отключены','error');
 let aiResult=null;if(c.commentsAI&&c.commentsAI.enabled&&['moderation','both','chat'].includes(c.commentsAI.mode)){try{aiResult=await requestCommentAI(c,text);if(c.commentsAI.mode!=='chat'&&aiResult.allow===false)return toast('Комментарий отклонён ИИ-модератором: '+String(aiResult.reason||'нарушение правил').slice(0,140),'error',4500);}catch(e){if(c.commentsAI.mode!=='chat')return toast('ИИ-модерация недоступна — комментарий пока не отправлен. '+e.message,'error',5000);}}
 const cm={id:uid(),postId:state.activePost,chatId:c.id,author:state.profile.name,authorPhone:state.profile.phone,text,ts:Date.now(),time:getTime(),mine:true};
 await dbPut('comments',cm);if(aiResult&&aiResult.reply&&['chat','both'].includes(c.commentsAI.mode)){const bot={id:uid(),postId:state.activePost,chatId:c.id,author:c.commentsAI.name||'Пигеон',authorPhone:'pigeon-ai',text:String(aiResult.reply).slice(0,1000),ts:Date.now()+1,time:getTime(),mine:false,isAI:true};await dbPut('comments',bot);}inp.value='';inp.style.height='auto';
