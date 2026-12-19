@@ -12,7 +12,7 @@ m.innerHTML='<header style="display:flex;align-items:center;gap:10px"><button id
 document.body.appendChild(m);
 $('#pm-app-close').onclick=()=>m.style.display='none';$('#pm-app-refresh').onclick=loadApps;
 $('#pm-app-generate').onclick=generate;$('#pm-app-import').onclick=()=>$('#pm-app-file').click();
-$('#pm-app-file').onchange=async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;if(f.size>350000)return note('Файл больше 350 КБ.',true);$('#pm-app-code').value=await f.text();$('#pm-app-name').value=f.name.replace(/\.html?$/i,'');draft=$('#pm-app-code').value;note('Код загружен. Теперь нажми «Проверить и опубликовать».');};
+$('#pm-app-file').onchange=async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;if(f.size>90000)return note('Файл больше 90 КБ.',true);$('#pm-app-code').value=await f.text();$('#pm-app-name').value=f.name.replace(/\.html?$/i,'');draft=$('#pm-app-code').value;note('Код загружен. Теперь нажми «Проверить и опубликовать».');};
 $('#pm-app-preview').onclick=previewDraft;$('#pm-app-publish').onclick=publish;
 $('#pm-app-back').onclick=()=>{$('#pm-app-runtime').style.display='none';$('#pm-app-frame').srcdoc='';};
 $('#pm-app-runtime-code').onclick=()=>{if(opened?.html){$('#pm-app-code').value=opened.html;$('#pm-app-runtime').style.display='none';note('Исходный код загружен в редактор.');}};
