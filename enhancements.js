@@ -438,43 +438,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    finally{btn.disabled=false;btn.textContent='✨ Сгенерировать тему';}
   };
  }
- function addStudioBot(){
-  const modal=$('#cf-studio-modal');if(!modal||$('#pm-studio-bot'))return;
-  const panel=document.createElement('section');panel.id='pm-studio-bot';
-  panel.style.cssText='border:1px solid var(--border);border-radius:14px;padding:10px;background:var(--surface2);display:flex;flex-direction:column;gap:7px;max-height:34vh;overflow:auto';
-  panel.innerHTML='<div style="display:flex;align-items:center;gap:8px"><b>🤖 Pigeon Studio Bot</b><span class="cf-note">ИИ-разработчик приложений</span></div><div class="cf-note">Опиши приложение или попроси изменить текущий код. Бот подготовит HTML/CSS/JS и передаст его в редактор.</div><textarea id="pm-studio-bot-prompt" rows="2" placeholder="Например: сделай приложение заметок с поиском и сохранением…" style="width:100%;min-height:54px;resize:vertical;border:1px solid var(--border);border-radius:10px;padding:9px;background:var(--bg);color:var(--text)"></textarea><div style="display:flex;gap:7px"><button id="pm-studio-bot-send" class="primary" style="flex:1">Спросить ИИ</button><button id="pm-studio-bot-apply" style="flex:1" disabled>Вставить в редактор</button></div><div id="pm-studio-bot-status" class="cf-note" aria-live="polite"></div><pre id="pm-studio-bot-answer" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:110px;overflow:auto;margin:0;font:12px/1.45 system-ui"></pre>';
-  const preview=$('#cf-studio-preview');if(preview)preview.before(panel);else modal.appendChild(panel);
-  let latestCode='';
-  $('#pm-studio-bot-send').onclick=async()=>{
-   const prompt=$('#pm-studio-bot-prompt').value.trim();if(!prompt)return notify('Напиши, что нужно создать или исправить.','error');
-   const send=$('#pm-studio-bot-send'),status=$('#pm-studio-bot-status'),answerBox=$('#pm-studio-bot-answer');
-   send.disabled=true;send.textContent='ИИ работает…';status.textContent='Готовлю приложение. Это может занять некоторое время.';
-   try{
-    const current=$('#cf-studio-code')?.value||'';
-    const title=$('#cf-studio-title')?.value||'Моё приложение';
-    const request='Ты отдельный бот-разработчик Pigeon Mail Studio. Создавай полноценные мобильные мини-приложения одним самодостаточным HTML-файлом с CSS и JavaScript внутри. Учитывай экран телефона, доступность, обработку ошибок и сохранение данных через localStorage, если уместно. Если пользователь просит изменить существующий проект — сохрани уже работающие функции и внеси изменения. Верни краткое пояснение, затем полный код строго в одном HTML-блоке. Не используй внешние библиотеки без необходимости. Не заявляй, что код протестирован, если ты его не запускал.\\nНазвание: '+title+'\\nЗадача: '+prompt+'\\nТекущий код (если есть):\\n'+current.slice(0,16000);
-    const answer=await askCreatorAI(request,'studio');answerBox.textContent=answer;
-    const block=answer.match(/\x60\x60\x60(?:html)?\s*([\s\S]*?)\x60\x60\x60/i);
-    const raw=block?block[1].trim():((answer.trim().startsWith('<!doctype')||answer.trim().startsWith('<html')||answer.trim().startsWith('<'))?answer.trim():'');
-    latestCode=raw;
-    $('#pm-studio-bot-apply').disabled=!latestCode;
-    status.textContent=latestCode?'Код готов. Нажми «Вставить в редактор», чтобы загрузить его в Studio.':'Ответ готов, но полного HTML-кода в нём нет. Попроси бота выдать полный код.';
-   }catch(e){status.textContent=e.message||'Не удалось связаться с ИИ.';}
-   finally{send.disabled=false;send.textContent='Спросить ИИ';}
-  };
-  $('#pm-studio-bot-apply').onclick=()=>{
-   if(!latestCode)return;
-   const code=$('#cf-studio-code');if(!code)return;
-   if(latestCode.length>500000)return notify('Код больше лимита Studio (500 КБ).','error');
-   code.value=latestCode;
-   const frame=$('#cf-studio-preview');if(frame){frame.setAttribute('sandbox','allow-scripts');frame.srcdoc=latestCode;}
-   $('#pm-studio-bot-status').textContent='Код передан в редактор и загружен в изолированный предпросмотр. Проверь работу перед сохранением.';
-   $('#cf-studio-title').value=$('#cf-studio-title').value.trim()||'Приложение от ИИ';
-   $('#cf-studio-save')?.click();
-  };
- }
- function boot(){addThemePicker();addStudioBot();}
+ function boot(){addThemePicker();}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,900),{once:true});
  else setTimeout(boot,900);
- new MutationObserver(()=>{if($('#modal-themes')&&!$('#pm-ai-theme-maker'))addThemePicker();if($('#cf-studio-modal')&&!$('#pm-studio-bot'))addStudioBot();}).observe(document.documentElement,{childList:true,subtree:true});
+ new MutationObserver(()=>{if($('#modal-themes')&&!$('#pm-ai-theme-maker'))addThemePicker();}).observe(document.documentElement,{childList:true,subtree:true});
 })();
