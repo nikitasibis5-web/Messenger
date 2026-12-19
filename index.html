@@ -1709,7 +1709,7 @@ if(chatId===AI_ID&&isPigeonAppRequest(text)){
  let aiProgress=null,catalogProgress=null;
  const updateProgress=async info=>{
   const label='🛠 '+(info?.detail||'Обработка приложения…');
-  for(const [id,msg] of [[AI_ID,aiProgress],[APPS_AI_ID,catalogProgress]])if(msg){msg.text=label;msg.progress=info?.percent||0;saveMsg(msg);touchLast(state.chats[id],msg);saveChat(state.chats[id]);if(state.activeChat===id){const el=document.querySelector('[data-id="'+msg.id+'"]');if(el){const textEl=el.querySelector('.bubble > div');if(textEl)textEl.innerHTML=formatText(label);else renderMessages();}else renderMessages();}}
+  for(const [id,msg] of [[AI_ID,aiProgress],[APPS_AI_ID,catalogProgress]])if(msg){msg.text=label;msg.progress=info?.percent||0;saveMsg(msg);touchLast(state.chats[id],msg);saveChat(state.chats[id]);if(state.activeChat===id){const el=document.querySelector('[data-id="'+msg.id+'"]');if(el){const textEl=el.querySelector('.bubble > div');renderMessages();}else renderMessages();}}
  };
  try{
   await ensureMessages(AI_ID);await ensureMessages(APPS_AI_ID);
@@ -1731,7 +1731,7 @@ if(chatId===AI_ID&&isPigeonAppRequest(text)){
  }catch(e){
   const msg='Не получилось выполнить задачу: '+String(e.message||e);
   if(aiProgress){aiProgress.text='❌ '+msg;saveMsg(aiProgress);touchLast(state.chats[AI_ID],aiProgress);saveChat(state.chats[AI_ID]);}
-  if(catalogProgress){catalogProgress.text='❌ '+msg+'\\nПубликация не выполнена.';saveMsg(catalogProgress);touchLast(state.chats[APPS_AI_ID],catalogProgress);saveChat(state.chats[APPS_AI_ID]);}
+  if(catalogProgress){catalogProgress.text='❌ '+msg+'\nПубликация не выполнена.';saveMsg(catalogProgress);touchLast(state.chats[APPS_AI_ID],catalogProgress);saveChat(state.chats[APPS_AI_ID]);}
   if(state.activeChat===AI_ID||state.activeChat===APPS_AI_ID)renderMessages();
  }finally{hideTyping();renderChats();}
  return;
