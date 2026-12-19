@@ -1708,7 +1708,7 @@ if(state.activeChat===chatId)showTyping();
 if(chatId===AI_ID&&isPigeonAppRequest(text)){
  let aiProgress=null,catalogProgress=null;
  const updateProgress=async info=>{
-  const label='🛠 '+(info?.detail||'Обработка приложения…');
+  const label='🛠 '+(info?.percent!=null?info.percent+'% · ':'')+(info?.detail||'Обработка приложения…');
   for(const [id,msg] of [[AI_ID,aiProgress],[APPS_AI_ID,catalogProgress]])if(msg){msg.text=label;msg.progress=info?.percent||0;saveMsg(msg);touchLast(state.chats[id],msg);saveChat(state.chats[id]);if(state.activeChat===id){const el=document.querySelector('[data-id="'+msg.id+'"]');if(el){const textEl=el.querySelector('.bubble > div');renderMessages();}else renderMessages();}}
  };
  try{
