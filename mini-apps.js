@@ -1,6 +1,6 @@
 /* Pigeon Mini Apps: AI creation, mandatory AI review, and in-messenger runtime. */
 (()=>{'use strict';
-const API='https://cyberforce-ai.nikitasib5.workers.dev/api/apps';
+const API='https://cyberforce-ai.nikitasibis5.workers.dev/api/apps';
 const $=s=>document.querySelector(s);
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let draft='',opened=null;
