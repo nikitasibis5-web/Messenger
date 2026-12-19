@@ -687,12 +687,8 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 <div class="phone-row" id="a-phone-row" style="display:flex"><select class="ctry country-select" id="a-cc" aria-label="Код страны"></select><input type="tel" id="a-phone" placeholder="Номер телефона" inputmode="tel" autocomplete="tel" maxlength="20" aria-label="Номер телефона" required></div>
 <input type="text" id="a-name" placeholder="Ваше имя (обязательно)" maxlength="20" autocomplete="name" required style="display:block;margin-bottom:12px">
 <button class="btn-primary" id="a-go" onclick="authSubmit()">Войти</button>
-<div class="seg" id="a-delivery-choice" style="margin-top:12px">
- <button type="button" class="seg-btn active" data-delivery="email" onclick="setAuthDelivery('email')">По почте</button>
- <button type="button" class="seg-btn" data-delivery="sms" onclick="setAuthDelivery('sms')">SMS недоступно</button>
-</div>
 <button class="btn-secondary" id="a-reset" onclick="resetEmailPassword()" style="display:block">Забыли пароль?</button>
-<div id="email-code-panel" style="display:none;margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface2)"><b>Подтверждение почты</b><p id="email-code-hint" style="font-size:13px;color:var(--text2)">Мы отправили шестизначный код на твою почту.</p><input id="a-email-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="letter-spacing:8px;text-align:center;font-size:22px"><button class="btn-primary" id="a-verify-code" onclick="verifyEmailCode()">Подтвердить код</button><button class="btn-secondary" id="a-cancel-code" onclick="cancelEmailCode()">Назад</button></div>
+<p style="font-size:12px;color:var(--text2);margin-top:10px">Вход и регистрация без подтверждения по электронной почте.</p>
 <div class="auth-status" id="auth-status"></div>
 </div></div>
 
@@ -1157,13 +1153,9 @@ async function waitForFirebaseAuth(){await Promise.race([firebaseReady,new Promi
 async function registerWithFirebase(f){
  const auth=await waitForFirebaseAuth();
  const credential=await auth.createUserWithEmailAndPassword(f.email,f.password);
- try{
-  await credential.user.updateProfile({displayName:f.phone});
-  try{localStorage.setItem('pigeon_pending_name_'+credential.user.uid,f.name);}catch(_){}
-  await credential.user.sendEmailVerification();
- }catch(e){await auth.signOut().catch(()=>{});throw e;}
- await auth.signOut().catch(()=>{});
- authMsg('Числовой код не отправлен: серверная отправка писем пока не настроена. Вместо кода Firebase отправил письмо со ссылкой на '+f.email+'. Открой ссылку, затем вернись и войди.','ok');
+ await credential.user.updateProfile({displayName:f.phone});
+ try{localStorage.setItem('pigeon_pending_name_'+credential.user.uid,f.name);}catch(_){}
+ await finishFirebaseLogin(credential.user,f);
 }
 let pendingEmailChallenge=null;
 function showEmailCode(challengeId,email,mode,name,channel){
@@ -1207,12 +1199,6 @@ async function verifyEmailCode(){
 async function finishFirebaseLogin(user,f){
  await user.reload();
  user=cfAuth.currentUser||user;
- if(!user.emailVerified){
-  let resendError=null;try{await user.sendEmailVerification();}catch(e){resendError=e;}
-  await cfAuth.signOut().catch(()=>{});
-  if(resendError)throw new Error('Почта ещё не подтверждена. Firebase не смог повторно отправить письмо: '+authErrorMessage(resendError));
-  throw new Error('Почта ещё не подтверждена. Firebase отправил новую ссылку на '+user.email+'. Проверь почту и папку «Спам».');
- }
  const phone=cleanPhone(user.displayName||'');
  if(phone.length<10||phone.length>15){await cfAuth.signOut().catch(()=>{});throw new Error('В аккаунте не найден номер телефона. Повтори регистрацию или обратись к администратору.');}
  let rec=null;
@@ -1237,71 +1223,27 @@ async function finishFirebaseLogin(user,f){
  if(!directorySynced)toast('Вход через Firebase выполнен. Синхронизация профиля с сервером пока отложена.','info',5000);
 }
 async function authSubmit(){
- const f=readAuth(),btn=document.getElementById('a-go'),reg=state.authMode==='reg',channel=authDeliveryMethod;
- if(channel==='sms'){authMsg('SMS недоступно. Выбери подтверждение по электронной почте.','err');return;}
+ const f=readAuth(),btn=document.getElementById('a-go'),reg=state.authMode==='reg';
  if(!f.email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))return authMsg('Введи корректную электронную почту.','err');
  if(f.password.length<6)return authMsg('Пароль должен содержать минимум 6 символов.','err');
  if(f.phone.length<10||f.phone.length>15)return authMsg('Введи полный номер телефона с кодом страны.','err');
  if(f.name.length<2)return authMsg('Обязательно укажи имя (минимум 2 символа).','err');
  btn.disabled=true;
  try{
+  await waitForFirebaseAuth();
   if(reg){
-   try{
-    authMsg(channel==='sms'?'Отправляем SMS-код…':'Отправляем шестизначный код на почту…');
-    const startResult=await authApi('/api/auth/register/start',{email:f.email,password:f.password,phone:f.phone,name:f.name,channel});
-    showEmailCode(startResult.challengeId,f.email,'register',f.name,channel);
-    return;
-   }catch(codeError){
-    if(!canFallbackToFirebaseEmail(codeError))throw codeError;
-    authMsg('Сервер кодов недоступен. Переключаемся на подтверждение через Firebase…');
-    await registerWithFirebase(f);
-    return;
-   }
+   authMsg('Создаём аккаунт без отправки письма…');
+   await registerWithFirebase(f);
   }else{
-   try{
-    authMsg(channel==='sms'?'Проверяем аккаунт для SMS-входа…':'Проверяем аккаунт…');
-    const startResult=await authApi('/api/auth/login/start',{email:f.email,password:f.password,phone:f.phone,name:f.name,channel});
-    showEmailCode(startResult.challengeId,f.email,'login',f.name,channel);
-    return;
-   }catch(loginError){
-    if(loginError.code!=='account_not_found'&&!canFallbackToFirebaseEmail(loginError))throw loginError;
-    authMsg(loginError.code==='account_not_found'?'Проверяем старый аккаунт через Firebase…':'Сервер кодов недоступен. Пробуем вход через Firebase…');
-   }
-   await waitForFirebaseAuth();
-   authMsg('Проверяем старый аккаунт…');
+   authMsg('Входим в аккаунт…');
    const credential=await cfAuth.signInWithEmailAndPassword(f.email,f.password);
-   await credential.user.reload();
-   const user=cfAuth.currentUser||credential.user;
-   if(!user.emailVerified){
-    let resendError=null;try{await user.sendEmailVerification();}catch(e){resendError=e;}
-    await cfAuth.signOut().catch(()=>{});
-    if(resendError)throw new Error('Почта не подтверждена, Firebase не смог повторно отправить письмо: '+authErrorMessage(resendError));
-    throw new Error('Сначала подтверди почту по ссылке из письма Firebase на '+user.email+', затем войди снова.');
-   }
-   const phone=cleanPhone(user.displayName||'');
-   if(phone.length<10||phone.length>15){
-    if(channel==='sms')throw new Error('Для SMS-входа сначала привяжи номер телефона к старому аккаунту.');
-    await finishFirebaseLogin(user,f);
-    return;
-   }
-   let legacyName=f.name;
-   try{legacyName=legacyName||localStorage.getItem('pigeon_pending_name_'+user.uid)||'';}catch(_){}
-   legacyName=legacyName||state.profile.name||'Пользователь';
-   const token=await user.getIdToken(true);
-   authMsg('Переносим подтверждённый Firebase-аккаунт…');
-   const migration=await authApi('/api/auth/migrate',{email:f.email,password:f.password,phone,name:legacyName},token);
-   saveCustomSession(migration);
-   await finishFirebaseLogin(user,f);
-   await cfAuth.signOut().catch(()=>{});
-   return;
-   }
-  }catch(e){
-  const msg=e.code==='auth/operation-not-allowed'?'В Firebase не включён способ «Email/Password». Включи его в Authentication → Sign-in method.':
-   e.code==='auth/unauthorized-domain'?'Адрес сайта не разрешён в Firebase. Добавь nikitasibis5-web.github.io в Authentication → Settings → Authorized domains.':
+   await finishFirebaseLogin(credential.user,f);
+  }
+ }catch(e){
+  const msg=e.code==='auth/operation-not-allowed'?'В Firebase не включён способ «Email/Password».':
+   e.code==='auth/unauthorized-domain'?'Адрес сайта не разрешён в Firebase.':
    e.code==='auth/email-already-in-use'?'Эта почта уже зарегистрирована. Переключись на «Вход».':
-   e.code==='auth/invalid-credential'?'Неверная почта или пароль.':
-   e.code==='auth/user-not-found'?'Аккаунт с такой почтой не найден.':
-   e.code==='auth/wrong-password'?'Неверная почта или пароль.':
+   (e.code==='auth/invalid-credential'||e.code==='auth/user-not-found'||e.code==='auth/wrong-password')?'Неверная почта или пароль.':
    e.code==='auth/too-many-requests'?'Слишком много попыток. Попробуй позже.':
    e.code==='auth/network-request-failed'?'Нет связи с Firebase. Проверь интернет.':
    e.code==='auth/weak-password'?'Пароль должен содержать минимум 6 символов.':
