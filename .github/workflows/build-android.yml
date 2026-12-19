@@ -14,6 +14,7 @@ on:
       - "capacitor.config.json"
       - "native-bridge.js"
       - "enhancements.js"
+      - "mini-apps.js"
       - "desktop-mode.js"
       - "version.json"
       - "scripts/**"
@@ -57,7 +58,7 @@ jobs:
         run: npm install
 
       - name: Validate JavaScript
-        run: node --check enhancements.js && node --check native-bridge.js && node --check scripts/patch-android-manifest.js
+        run: node --check enhancements.js && node --check mini-apps.js && node --check native-bridge.js && node --check scripts/patch-android-manifest.js
 
       - name: Prepare web files
         run: npm run build:web
