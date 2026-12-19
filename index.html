@@ -1297,10 +1297,12 @@ const ms=[{id:'ai_w1',chatId:AI_ID,kind:'text',content:'',text:'Привет! Я
 {id:'ai_w2',chatId:AI_ID,kind:'text',content:'',text:'Отправь **голосовое** или **видеокружок** — я прочитаю расшифровку и отвечу. Звонки мне пока недоступны 📵',out:false,ts:now-7100000,time:getTime(now-7100000),reactions:{},status:'read',commentsCount:0}];
 await dbBulk('messages',ms);state.msgCache[AI_ID]=ms;touchLast(c,ms[1]);state.chats[AI_ID]=c;saveChat(c);}
 if(!state.chats[APPS_AI_ID]){
-const ac={id:APPS_AI_ID,name:'Pigeon Apps',isAI:true,isAppsAI:true,unread:1,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
-const am={id:'apps_ai_w1',chatId:APPS_AI_ID,kind:'text',content:'',text:'🧩 **Pigeon Apps — ИИ-разработчик**\nОпиши приложение обычными словами или отправь свой HTML-код. Я создам или проверю код, проведу обязательную проверку безопасности и опубликую приложение, если проверка пройдёт.\n\nМожно попросить создать сайт, игру, бота или другой веб-инструмент.',out:false,ts:now-7000000,time:getTime(now-7000000),reactions:{},status:'read',commentsCount:0};
+const ac={id:APPS_AI_ID,name:'Pigeon Apps',isAppsCatalog:true,unread:0,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
+const am={id:'apps_ai_w1',chatId:APPS_AI_ID,kind:'text',content:'',text:'🧩 **Pigeon Apps — каталог приложений**\nЗдесь появляются игры и приложения, которые Pigeon Mail AI создал и проверил. Самостоятельного ИИ в этом разделе нет.\n\nЧтобы добавить игру или приложение, попроси об этом Pigeon Mail AI — после проверки карточка появится здесь.',out:false,ts:now-7000000,time:getTime(now-7000000),reactions:{},status:'read',commentsCount:0};
 await dbPut('messages',am);state.msgCache[APPS_AI_ID]=[am];touchLast(ac,am);state.chats[APPS_AI_ID]=ac;saveChat(ac);
 }
+const appsCatalog=state.chats[APPS_AI_ID];appsCatalog.name='Pigeon Apps';appsCatalog.isAppsCatalog=true;appsCatalog.isAI=false;delete appsCatalog.isAppsAI;saveChat(appsCatalog);
+const appsWelcome=(state.msgCache[APPS_AI_ID]||[]).find(m=>m.id==='apps_ai_w1');if(appsWelcome){appsWelcome.text='🧩 **Pigeon Apps — каталог приложений**\nЗдесь появляются игры и приложения, которые Pigeon Mail AI создал и проверил. Самостоятельного ИИ в этом разделе нет.\n\nЧтобы добавить игру или приложение, попроси об этом Pigeon Mail AI — после проверки карточка появится здесь.';saveMsg(appsWelcome);}
 if(!state.chats[FAV_ID]){const c={id:FAV_ID,name:'Избранное',isFav:true,unread:0,updatedAt:now,lastText:'',lastTs:0,lastTime:''};const m={id:'fav_w1',chatId:FAV_ID,kind:'text',content:'',text:'⭐ Это твоё личное пространство.\nСохраняй заметки, ссылки и медиа — они видны только тебе.',out:true,ts:now-3600000,time:getTime(now-3600000),reactions:{},status:'read',commentsCount:0};await dbPut('messages',m);state.msgCache[FAV_ID]=[m];touchLast(c,m);state.chats[FAV_ID]=c;saveChat(c);}
 if(!state.chats[NEWS_ID]){
 const c={id:NEWS_ID,name:'Pigeon Mail Новости',desc:'Официальный канал Pigeon Mail — одинаковые публикации для всех',isChannel:true,admins:ADMIN_PHONES.slice(),members:[],creatorId:ADMIN_PHONE,commentsEnabled:true,unread:0,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
@@ -1425,13 +1427,13 @@ async function queueSend(id,m){
 }
 async function flushOutbox(phone){const keep=[];for(const it of state.outbox){if(phone&&it.chatId!==phone){keep.push(it);continue;}const a=await ensureMessages(it.chatId),m=a.find(x=>x.id===it.msgId);if(!m)continue;try{await sendStoredMessage(it.chatId,m);setMsgStatus(it.chatId,m.id,'sent');}catch(e){const c=getConnection(it.chatId);if(c&&c.open){try{c.send(buildPayload(m));setMsgStatus(it.chatId,m.id,'sent');continue;}catch(_){}}keep.push(it);}}state.outbox=keep;saveOutbox();}
 function setMsgStatus(chatId,msgId,status){const a=state.msgCache[chatId],m=a&&a.find(x=>x.id===msgId);if(!m)return;const ord={queued:0,sent:1,delivered:2,read:3};if(ord[status]<=ord[m.status||'queued'])return;m.status=status;saveMsg(m);if(state.activeChat===chatId){const el=document.querySelector('.msg-wrapper[data-id="'+msgId+'"] .msg-status');if(el)el.innerHTML=TICKS[status];}}
-function dispatchMessage(c,m){if(c.isAI){setMsgStatus(c.id,m.id,'sent');if(m.kind==='text')askAI(m.text,c.id);else if(m.transcript)askAI('[Пользователь отправил '+kindLabel(m.kind)+', расшифровка]: '+m.transcript,c.id);else askAI('[Пользователь отправил '+kindLabel(m.kind)+', но расшифровка недоступна. Ответь дружелюбно и попроси написать текстом, если нужно.]',c.id);return;}
+function dispatchMessage(c,m){if(c.isAppsCatalog){setMsgStatus(c.id,m.id,'read');toast('Pigeon Apps — каталог. Попроси Pigeon Mail AI добавить сюда игру или приложение.','info');return;}if(c.isAI){setMsgStatus(c.id,m.id,'sent');if(m.kind==='text')askAI(m.text,c.id);else if(m.transcript)askAI('[Пользователь отправил '+kindLabel(m.kind)+', расшифровка]: '+m.transcript,c.id);else askAI('[Пользователь отправил '+kindLabel(m.kind)+', но расшифровка недоступна. Ответь дружелюбно и попроси написать текстом, если нужно.]',c.id);return;}
 if(c.isFav){setMsgStatus(c.id,m.id,'read');return;}
 if(c.isGroup||c.isChannel){let any=false;(c.members||[]).forEach(mb=>{if(mb!==cleanPhone(state.profile.phone)){queueSend(mb,m);any=true;}});if(!any)setMsgStatus(c.id,m.id,'sent');}else queueSend(c.id,m);}
 window.getActiveMiniAppChat=()=>state.activeChat;
-window.listMiniAppChats=()=>Object.values(state.chats).filter(c=>c&&!c.isAI&&!c.isFav&&!c.isChannel).map(c=>({id:c.id,name:c.name||c.id,isGroup:!!c.isGroup}));
+window.listMiniAppChats=()=>Object.values(state.chats).filter(c=>c&&!c.isAI&&!c.isAppsCatalog&&!c.isFav&&!c.isChannel).map(c=>({id:c.id,name:c.name||c.id,isGroup:!!c.isGroup}));
 window.sendMiniAppCard=async function(chatId,app){
- const c=state.chats[chatId];if(!c||c.isAI||c.isFav)throw new Error('Сначала открой обычный чат или группу.');
+ const c=state.chats[chatId];if(!c||c.isAI||c.isAppsCatalog||c.isFav)throw new Error('Сначала открой обычный чат или группу.');
  if(c.isChannel)throw new Error('В каналы карточки приложений пока нельзя отправлять.');
  await ensureMessages(c.id);
  const m={id:uid(),chatId:c.id,kind:'miniapp',content:String(app.id),text:String(app.name||'Мини-приложение'),out:true,ts:Date.now(),time:getTime(),reactions:{},status:'queued',commentsCount:0};
@@ -1462,7 +1464,7 @@ const allRead=document.getElementById('mark-all-read'),tu=Object.values(state.ch
 if(!ids.length){list.innerHTML='<div class="empty-state"><div class="big">'+(state.filter==='archived'?'🗄':'💬')+'</div><b>'+(q?'Ничего не найдено':state.filter==='archived'?'Архив пуст':'Здесь пока пусто')+'</b>'+(q?'Попробуй другой запрос':'Проверь номер во вкладке «Контакты»')+'</div>';state.animateChats=false;}
 else{
 ids.forEach((id,idx)=>{const c=state.chats[id];let on=!!c.isAI;if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){const cn=getConnection(id);on=!!(cn&&cn.open);}
-let ac='avatar',at=getChatName(id).charAt(0).toUpperCase();if(c.isAI){ac+=' ai';at=c.isAppsAI?'🧩':'AI';}if(c.isFav){ac+=' fav';at='★';}if(c.isGroup){ac+=' group';at='Г';}if(c.isChannel){ac+=' channel';at='К';}
+let ac='avatar',at=getChatName(id).charAt(0).toUpperCase();if(c.isAI){ac+=' ai';at='AI';}if(c.isAppsCatalog){ac+=' ai';at='🧩';}if(c.isFav){ac+=' fav';at='★';}if(c.isGroup){ac+=' group';at='Г';}if(c.isChannel){ac+=' channel';at='К';}
 const div=document.createElement('div');div.className='chat-item'+(state.animateChats?' enter':'');div.dataset.chatId=String(id);if(state.animateChats)div.style.animationDelay=Math.min(idx*35,220)+'ms';div.onclick=()=>openChat(id);
 let pt=null;const sp=()=>{pt=setTimeout(()=>openChatSheet(id),500);},ep=()=>clearTimeout(pt);
 div.addEventListener('touchstart',sp,{passive:true});div.addEventListener('touchend',ep);div.addEventListener('touchmove',ep);div.addEventListener('mousedown',sp);div.addEventListener('mouseup',ep);div.addEventListener('mouseleave',ep);
@@ -1686,17 +1688,21 @@ try{unsubscribe=cfAuth.onAuthStateChanged(finish,()=>finish(null));}catch(e){fin
 setTimeout(()=>finish(getAuthUser()),6000);
 });
 }
-function isPigeonAppRequest(text){const s=String(text||'').trim();return /(?:создай|сделай|разработай|напиши|сгенерируй|построй|исправь|измени).{0,80}(?:приложени|веб.?приложени|сайт|мини.?приложени|игр[ау]|бота)|(?:приложени|мини.?приложени|сайт|игр[ау]|бота).{0,80}(?:создай|сделай|разработай|напиши|сгенерируй|исправь|измени)|^\s*(?:<!doctype\s+html|<html[\s>])/i.test(s);}
+function isPigeonAppRequest(text){const s=String(text||'').trim();return /(?:создай|сделай|разработай|напиши|сгенерируй|построй|исправь|измени|добавь|закинь|положи|опубликуй).{0,100}(?:приложени|веб.?приложени|сайт|мини.?приложени|игр[ау]|бота|pigeon\s*apps)|(?:приложени|мини.?приложени|сайт|игр[ау]|бота).{0,100}(?:создай|сделай|разработай|напиши|сгенерируй|исправь|измени|добавь|закинь|положи|опубликуй)|^\s*(?:<!doctype\s+html|<html[\s>])/i.test(s);}
 async function askAI(text,chatId=AI_ID){
 if(state.activeChat===chatId)showTyping();
-if(chatId===APPS_AI_ID||isPigeonAppRequest(text)){
+if(chatId===AI_ID&&isPigeonAppRequest(text)){
  try{
   const result=await window.PigeonMiniApps.createFromChat(String(text||''));
   await ensureMessages(chatId);
   const reply={id:uid(),chatId,kind:'text',content:'',text:result.message,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};
   state.msgCache[chatId].push(reply);saveMsg(reply);touchLast(state.chats[chatId],reply);saveChat(state.chats[chatId]);
   if(state.activeChat===chatId)appendMessage(reply);
-  if(result.app){const card={id:uid(),chatId,kind:'miniapp',content:result.app.id,text:result.app.name,out:false,ts:Date.now()+1,time:getTime(),reactions:{},status:'read',commentsCount:0};state.msgCache[chatId].push(card);saveMsg(card);touchLast(state.chats[chatId],card);saveChat(state.chats[chatId]);if(state.activeChat===chatId)appendMessage(card);}
+  if(result.app){
+   await ensureMessages(APPS_AI_ID);
+   const catalog=state.chats[APPS_AI_ID];
+   if(catalog){const card={id:uid(),chatId:APPS_AI_ID,kind:'miniapp',content:result.app.id,text:result.app.name,out:false,ts:Date.now()+1,time:getTime(),reactions:{},status:'read',commentsCount:0};state.msgCache[APPS_AI_ID].push(card);saveMsg(card);touchLast(catalog,card);saveChat(catalog);if(state.activeChat===APPS_AI_ID)appendMessage(card);}
+  }
   if(state.activeChat===chatId)scrollBottom();
  }catch(e){
   await ensureMessages(chatId);
