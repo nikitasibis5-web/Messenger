@@ -854,7 +854,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 
 <script>
 "use strict";
-const LOGGED_OUT='cf_logged_out',AI_ID='cyber_chat_ai',FAV_ID='favorites',NEWS_ID='channel_news',ADMIN_PHONES=['79960712790','79134760310'],ADMIN_PHONE=ADMIN_PHONES[0];
+const LOGGED_OUT='cf_logged_out',AI_ID='cyber_chat_ai',APPS_AI_ID='pigeon_apps_ai',FAV_ID='favorites',NEWS_ID='channel_news',ADMIN_PHONES=['79960712790','79134760310'],ADMIN_PHONE=ADMIN_PHONES[0];
 const COUNTRIES=[['7','+7'],['375','+375'],['380','+380'],['1','+1'],['44','+44'],['49','+49'],['33','+33'],['86','+86'],['81','+81'],['82','+82'],['91','+91'],['55','+55'],['61','+61'],['972','+972'],['90','+90'],['48','+48'],['77','+77'],['998','+998']];
 const API_URL='https://pigeon-mail-api.nikitasibis5.workers.dev',DIR_NS='cf12:';
 const LEVEL_BONUSES={1:'Голосовые сообщения',2:'Файлы до 25 МБ',3:'Невидимые сообщения',4:'Отложенные сообщения',5:'Файлы до 50 МБ',6:'Кастомные темы',7:'Приоритетная поддержка',8:'Файлы до 100 МБ',9:'Эксклюзивный значок',10:'Анимированные эмодзи',11:'Создание опросов',12:'Закрепление',13:'Реакции',14:'Редактирование',15:'Файлы до 250 МБ',16:'Создание каналов',17:'Группы до 50 человек',18:'Отложенные до 24ч',19:'Невидимые до 5 мин',20:'Премиум статус',21:'Кастомный фон',22:'Эксклюзивные темы',23:'VIP поддержка',24:'Группы до 100',25:'Файлы до 500 МБ',26:'Каналы 1000+',27:'Менеджер',28:'Приоритет',29:'Легендарный',30:'ВСЁ'};
@@ -1296,6 +1296,11 @@ if(!state.chats[AI_ID]){const c={id:AI_ID,name:'Pigeon Mail AI',isAI:true,unread
 const ms=[{id:'ai_w1',chatId:AI_ID,kind:'text',content:'',text:'Привет! Я **Pigeon Mail AI** 🤖\nЯ живу прямо внутри мессенджера Pigeon Mail — это твой раздел «Чаты», а я твой личный собеседник здесь.',out:false,ts:now-7200000,time:getTime(now-7200000),reactions:{},status:'read',commentsCount:0},
 {id:'ai_w2',chatId:AI_ID,kind:'text',content:'',text:'Отправь **голосовое** или **видеокружок** — я прочитаю расшифровку и отвечу. Звонки мне пока недоступны 📵',out:false,ts:now-7100000,time:getTime(now-7100000),reactions:{},status:'read',commentsCount:0}];
 await dbBulk('messages',ms);state.msgCache[AI_ID]=ms;touchLast(c,ms[1]);state.chats[AI_ID]=c;saveChat(c);}
+if(!state.chats[APPS_AI_ID]){
+const ac={id:APPS_AI_ID,name:'Pigeon Apps',isAI:true,isAppsAI:true,unread:1,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
+const am={id:'apps_ai_w1',chatId:APPS_AI_ID,kind:'text',content:'',text:'🧩 **Pigeon Apps — ИИ-разработчик**\nОпиши приложение обычными словами или отправь свой HTML-код. Я создам или проверю код, проведу обязательную проверку безопасности и опубликую приложение, если проверка пройдёт.\n\nМожно попросить создать сайт, игру, бота или другой веб-инструмент.',out:false,ts:now-7000000,time:getTime(now-7000000),reactions:{},status:'read',commentsCount:0};
+await dbPut('messages',am);state.msgCache[APPS_AI_ID]=[am];touchLast(ac,am);state.chats[APPS_AI_ID]=ac;saveChat(ac);
+}
 if(!state.chats[FAV_ID]){const c={id:FAV_ID,name:'Избранное',isFav:true,unread:0,updatedAt:now,lastText:'',lastTs:0,lastTime:''};const m={id:'fav_w1',chatId:FAV_ID,kind:'text',content:'',text:'⭐ Это твоё личное пространство.\nСохраняй заметки, ссылки и медиа — они видны только тебе.',out:true,ts:now-3600000,time:getTime(now-3600000),reactions:{},status:'read',commentsCount:0};await dbPut('messages',m);state.msgCache[FAV_ID]=[m];touchLast(c,m);state.chats[FAV_ID]=c;saveChat(c);}
 if(!state.chats[NEWS_ID]){
 const c={id:NEWS_ID,name:'Pigeon Mail Новости',desc:'Официальный канал Pigeon Mail — одинаковые публикации для всех',isChannel:true,admins:ADMIN_PHONES.slice(),members:[],creatorId:ADMIN_PHONE,commentsEnabled:true,unread:0,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
@@ -1420,7 +1425,7 @@ async function queueSend(id,m){
 }
 async function flushOutbox(phone){const keep=[];for(const it of state.outbox){if(phone&&it.chatId!==phone){keep.push(it);continue;}const a=await ensureMessages(it.chatId),m=a.find(x=>x.id===it.msgId);if(!m)continue;try{await sendStoredMessage(it.chatId,m);setMsgStatus(it.chatId,m.id,'sent');}catch(e){const c=getConnection(it.chatId);if(c&&c.open){try{c.send(buildPayload(m));setMsgStatus(it.chatId,m.id,'sent');continue;}catch(_){}}keep.push(it);}}state.outbox=keep;saveOutbox();}
 function setMsgStatus(chatId,msgId,status){const a=state.msgCache[chatId],m=a&&a.find(x=>x.id===msgId);if(!m)return;const ord={queued:0,sent:1,delivered:2,read:3};if(ord[status]<=ord[m.status||'queued'])return;m.status=status;saveMsg(m);if(state.activeChat===chatId){const el=document.querySelector('.msg-wrapper[data-id="'+msgId+'"] .msg-status');if(el)el.innerHTML=TICKS[status];}}
-function dispatchMessage(c,m){if(c.isAI){setMsgStatus(c.id,m.id,'sent');if(m.kind==='text')askAI(m.text);else if(m.transcript)askAI('[Пользователь отправил '+kindLabel(m.kind)+', расшифровка]: '+m.transcript);else askAI('[Пользователь отправил '+kindLabel(m.kind)+', но расшифровка недоступна. Ответь дружелюбно и попроси написать текстом, если нужно.]');return;}
+function dispatchMessage(c,m){if(c.isAI){setMsgStatus(c.id,m.id,'sent');if(m.kind==='text')askAI(m.text,c.id);else if(m.transcript)askAI('[Пользователь отправил '+kindLabel(m.kind)+', расшифровка]: '+m.transcript,c.id);else askAI('[Пользователь отправил '+kindLabel(m.kind)+', но расшифровка недоступна. Ответь дружелюбно и попроси написать текстом, если нужно.]',c.id);return;}
 if(c.isFav){setMsgStatus(c.id,m.id,'read');return;}
 if(c.isGroup||c.isChannel){let any=false;(c.members||[]).forEach(mb=>{if(mb!==cleanPhone(state.profile.phone)){queueSend(mb,m);any=true;}});if(!any)setMsgStatus(c.id,m.id,'sent');}else queueSend(c.id,m);}
 window.getActiveMiniAppChat=()=>state.activeChat;
@@ -1681,12 +1686,28 @@ try{unsubscribe=cfAuth.onAuthStateChanged(finish,()=>finish(null));}catch(e){fin
 setTimeout(()=>finish(getAuthUser()),6000);
 });
 }
-async function askAI(text){
-if(state.activeChat===AI_ID)showTyping();
+function isPigeonAppRequest(text){const s=String(text||'').trim();return /(?:создай|сделай|разработай|напиши|сгенерируй|построй|исправь|измени).{0,80}(?:приложени|веб.?приложени|сайт|мини.?приложени|игр[ау]|бота)|(?:приложени|мини.?приложени|сайт|игр[ау]|бота).{0,80}(?:создай|сделай|разработай|напиши|сгенерируй|исправь|измени)|^\s*(?:<!doctype\s+html|<html[\s>])/i.test(s);}
+async function askAI(text,chatId=AI_ID){
+if(state.activeChat===chatId)showTyping();
+if(chatId===APPS_AI_ID||isPigeonAppRequest(text)){
+ try{
+  const result=await window.PigeonMiniApps.createFromChat(String(text||''));
+  await ensureMessages(chatId);
+  const reply={id:uid(),chatId,kind:'text',content:'',text:result.message,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0};
+  state.msgCache[chatId].push(reply);saveMsg(reply);touchLast(state.chats[chatId],reply);saveChat(state.chats[chatId]);
+  if(result.app){const card={id:uid(),chatId,kind:'miniapp',content:result.app.id,text:result.app.name,out:false,ts:Date.now()+1,time:getTime(),reactions:{},status:'read',commentsCount:0};state.msgCache[chatId].push(card);saveMsg(card);touchLast(state.chats[chatId],card);saveChat(state.chats[chatId]);if(state.activeChat===chatId)appendMessage(card);}
+  if(state.activeChat===chatId){appendMessage(reply);scrollBottom();}
+ }catch(e){
+  await ensureMessages(chatId);
+  const reply={id:uid(),chatId,kind:'text',content:'',text:'Не получилось выполнить задачу: '+String(e.message||e),out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0,isError:true};
+  state.msgCache[chatId].push(reply);saveMsg(reply);touchLast(state.chats[chatId],reply);saveChat(state.chats[chatId]);if(state.activeChat===chatId){appendMessage(reply);scrollBottom();}
+ }finally{hideTyping();renderChats();}
+ return;
+}
 let answer='',failure='';
 try{
 const user=await waitForAIUser();if(!user)throw new Error('Войди в Pigeon Mail, чтобы пользоваться ИИ и его памятью.');
-const history=(state.msgCache[AI_ID]||[]).filter(m=>m&&!m.isError&&typeof m.text==='string'&&m.text.trim()).slice(-14).map(m=>({role:m.out?'user':'assistant',content:m.text.slice(0,3500)}));
+const history=(state.msgCache[chatId]||[]).filter(m=>m&&!m.isError&&typeof m.text==='string'&&m.text.trim()).slice(-14).map(m=>({role:m.out?'user':'assistant',content:m.text.slice(0,3500)}));
 if(history.length&&history[history.length-1].role==='user'&&history[history.length-1].content.trim()===String(text).trim())history.pop();
 const requestId='ai_'+uid();let data=null;
 for(let attempt=0;attempt<2;attempt++){
@@ -1713,10 +1734,10 @@ answer=data.answer;
 }catch(e){
 failure=String(e&&e.name==='AbortError'?'Сервер ИИ слишком долго отвечает. Попробуй ещё раз.':e.message||'не удалось подключиться.');
 }finally{hideTyping();}
-await ensureMessages(AI_ID);
-const m={id:uid(),chatId:AI_ID,kind:'text',content:'',text:failure?'Pigeon Mail AI: '+failure:answer,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0,isError:!!failure};
-state.msgCache[AI_ID].push(m);saveMsg(m);const c=state.chats[AI_ID];touchLast(c,m);saveChat(c);
-if(state.activeChat===AI_ID){appendMessage(m);scrollBottom();}
+await ensureMessages(chatId);
+const m={id:uid(),chatId:chatId,kind:'text',content:'',text:failure?'Pigeon Mail AI: '+failure:answer,out:false,ts:Date.now(),time:getTime(),reactions:{},status:'read',commentsCount:0,isError:!!failure};
+state.msgCache[chatId].push(m);saveMsg(m);const c=state.chats[chatId];touchLast(c,m);saveChat(c);
+if(state.activeChat===chatId){appendMessage(m);scrollBottom();}
 if(!failure)playSound('receive');
 renderChats();
 }
