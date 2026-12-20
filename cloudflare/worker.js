@@ -187,7 +187,7 @@ async function runGroqFallback(env, messages, maxTokens) {
     headers: { "Authorization": "Bearer " + env.GROQ_API_KEY, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: "openai/gpt-oss-120b",
-      messages: messages.map(item => ({ role: item.role === "assistant" ? "assistant" : "user", content: String(item.content || "").slice(0, 12000) })),
+      messages: messages.map(item => ({ role: item.role === "assistant" ? "assistant" : item.role === "system" ? "system" : "user", content: String(item.content || "").slice(0, 12000) })),
       max_tokens: maxTokens,
       temperature: 0.35,
       top_p: 0.9
