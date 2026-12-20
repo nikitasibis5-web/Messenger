@@ -505,7 +505,7 @@ export default {
       const memoryCommand = typeof body.memoryCommand === "string" && body.memoryCommand.trim()
         ? body.memoryCommand.trim().slice(0, 500)
         : prompt;
-      const memoryDirective = memoryCommand.replace(/^\\s*[A-Za-zА-Яа-яЁё0-9_-]{2,30}[,:]?\\s+(?=(?:запомни|сохрани в память|забудь всё|забудь все|очисти память)\\b)/i, "");
+      const memoryDirective = memoryCommand.replace(/^\s*[A-Za-zА-Яа-яЁё0-9_-]{2,30}[,:]?\s+(?=(?:запомни|сохрани в память|забудь всё|забудь все|очисти память)\b)/i, "");
       const requestId = typeof body.requestId === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(body.requestId) ? body.requestId : "";
       const cacheKey = requestId ? "request:" + uid + ":" + requestId : "";
       if (cacheKey) {
