@@ -176,7 +176,8 @@ async function runAmveraFallback(env, messages, maxTokens) {
       temperature: 0.35,
       top_p: 0.9,
       stream: false
-    })
+    }),
+    signal: AbortSignal.timeout(8000)
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error("Резервный Amvera API: " + String(payload?.error?.message || payload?.detail || response.statusText || response.status).slice(0, 240));
@@ -196,7 +197,8 @@ async function runGroqFallback(env, messages, maxTokens) {
       max_tokens: maxTokens,
       temperature: 0.35,
       top_p: 0.9
-    })
+    }),
+    signal: AbortSignal.timeout(8000)
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error("Резервный Groq API: " + String(payload?.error?.message || response.statusText || response.status).slice(0, 220));
@@ -218,7 +220,8 @@ async function runGeminiFallback(env, messages, maxTokens) {
       systemInstruction: { parts: [{ text: system.slice(0, 18000) }] },
       contents,
       generationConfig: { maxOutputTokens: maxTokens, temperature: 0.35, topP: 0.9 }
-    })
+    }),
+    signal: AbortSignal.timeout(8000)
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error("Резервный Gemini API: " + String(payload?.error?.message || response.statusText || response.status).slice(0, 220));
@@ -240,7 +243,8 @@ async function runOpenAICompatibleFallback({ env, key, endpoint, model, provider
       max_tokens: maxTokens,
       temperature: 0.35,
       stream: false
-    })
+    }),
+    signal: AbortSignal.timeout(8000)
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(provider + " API: " + String(payload?.error?.message || payload?.message || response.statusText || response.status).slice(0, 220));
@@ -258,11 +262,11 @@ async function runDeepSeekFallback(env, messages, maxTokens) {
 async function runMistralFallback(env, messages, maxTokens) {
   return runOpenAICompatibleFallback({ env, key: env.MISTRAL_API_KEY, endpoint: "https://api.mistral.ai/openai/v1/chat/completions", model: "mistral-small-latest", provider: "Mistral Small", maxTokens, messages });
 }
-async function runAIHordeAnonymousFallback(messages, maxTokens) {
+async function runAIHordeAnonymousFallback(messages, maxTokens, totalTimeLeft = 18000) {
   const base = "https://oai.aihorde.net";
   const modelResponse = await fetch(base + "/v1/models", {
     headers: { "Accept": "application/json" },
-    signal: AbortSignal.timeout(12000)
+    signal: AbortSignal.timeout(Math.min(5000, Math.max(1000, totalTimeLeft - 1000)))
   });
   if (!modelResponse.ok) throw new Error("AI Horde: не удалось получить список доступных моделей (" + modelResponse.status + ").");
   const modelPayload = await modelResponse.json().catch(() => ({}));
@@ -294,11 +298,12 @@ async function runAIHordeAnonymousFallback(messages, maxTokens) {
         role: item.role === "assistant" ? "assistant" : item.role === "system" ? "system" : "user",
         content: String(item.content || "").slice(0, 10000)
       })),
-      max_tokens: Math.min(Math.max(128, maxTokens), Number(chosen?.top_provider?.max_completion_tokens || 512), 700),
+      max_tokens: Math.min(Math.max(96, Math.min(maxTokens, 192)), Number(chosen?.top_provider?.max_completion_tokens || 256), 192),
       temperature: 0.35,
-      stream: false
+      stream: false,
+      horde: { include_reasoning: false }
     }),
-    signal: AbortSignal.timeout(90000)
+    signal: AbortSignal.timeout(Math.min(12000, Math.max(1000, totalTimeLeft - 5500)))
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error("AI Horde: " + String(result?.error?.message || result?.message || response.statusText || response.status).slice(0, 220));
@@ -342,13 +347,43 @@ async function runAITunnelFallback(env, messages, maxTokens) {
 }
 async function runExternalFallback(env, messages, maxTokens) {
   const failures = [];
-  for (const [name, run] of [["Amvera Llama 70B", runAmveraFallback], ["AITUNNEL Llama 3.3 70B", runAITunnelFallback], ["Novita DeepSeek V4.1 Flash", runNovitaFallback], ["SiliconFlow DeepSeek V4 Flash", runSiliconFlowFallback], ["Cerebras Qwen 3.8 27B", runCerebrasFallback], ["SambaNova GLM-5.3", runSambaNovaFallback], ["NVIDIA NIM Llama 3.3 70B", runNvidiaFallback], ["Fireworks GLM-5.3 Flash", runFireworksFallback], ["Together Qwen 3.5 9B", runTogetherFallback], ["Hyperbolic GLM-5.3 Flash", runHyperbolicFallback], ["OpenRouter Llama 3.3 70B", runOpenRouterFallback], ["DeepSeek V4.1 Flash", runDeepSeekFallback], ["Mistral Small", runMistralFallback], ["Groq", runGroqFallback], ["Gemini", runGeminiFallback], ["AI Horde anonymous", (env, msgs, limit) => runAIHordeAnonymousFallback(msgs, limit)]]) {
+  const startedAt = Date.now();
+  const totalBudgetMs = 30000;
+  const providers = [
+    ["Amvera Llama 70B", runAmveraFallback],
+    ["AITUNNEL Llama 3.3 70B", runAITunnelFallback],
+    ["Novita DeepSeek V4.1 Flash", runNovitaFallback],
+    ["SiliconFlow DeepSeek V4 Flash", runSiliconFlowFallback],
+    ["Cerebras Qwen 3.8 27B", runCerebrasFallback],
+    ["SambaNova GLM-5.3", runSambaNovaFallback],
+    ["NVIDIA NIM Llama 3.3 70B", runNvidiaFallback],
+    ["Fireworks GLM-5.3 Flash", runFireworksFallback],
+    ["Together Qwen 3.5 9B", runTogetherFallback],
+    ["Hyperbolic GLM-5.3 Flash", runHyperbolicFallback],
+    ["OpenRouter Llama 3.3 70B", runOpenRouterFallback],
+    ["DeepSeek V4.1 Flash", runDeepSeekFallback],
+    ["Mistral Small", runMistralFallback],
+    ["Groq", runGroqFallback],
+    ["Gemini", runGeminiFallback]
+  ];
+  for (const [name, run] of providers) {
+    if (Date.now() - startedAt >= totalBudgetMs - 12500) break;
     try {
       const result = await run(env, messages, maxTokens);
       if (result) return result;
     } catch (error) {
-      failures.push(name + ": " + String(error?.message || error).slice(0, 170));
-      console.error(name + " fallback failed", String(error?.message || error).slice(0, 220));
+      failures.push(name + ": " + String(error?.message || error).slice(0, 120));
+      console.error(name + " fallback failed", String(error?.message || error).slice(0, 160));
+    }
+  }
+  const remaining = totalBudgetMs - (Date.now() - startedAt);
+  if (remaining > 6500) {
+    try {
+      const result = await runAIHordeAnonymousFallback(messages, maxTokens, remaining);
+      if (result) return result;
+    } catch (error) {
+      failures.push("AI Horde anonymous: " + String(error?.message || error).slice(0, 140));
+      console.error("AI Horde anonymous fallback failed", String(error?.message || error).slice(0, 180));
     }
   }
   if (failures.length) throw new Error(failures.join(" | "));
