@@ -103,6 +103,67 @@ const KNOWLEDGE = [
   "ИИ не имеет автоматического доступа к личным чатам, контактам, звонкам, файлам или устройству. Он видит только содержимое, которое приложение передало ему в текущем запросе. Не раскрывай данные других пользователей.",
   "Если пользователь спрашивает, как пользоваться функцией, давай короткие пошаговые инструкции по интерфейсу. Если функция отсутствует или статус неизвестен, прямо скажи об этом и не выдумывай."
 ].join("\n");
+function agentIdentityRole(agentId) {
+  if (agentId === "personal") return "личный собеседник пользователя";
+  if (agentId.startsWith("group:")) return "участник группового чата";
+  if (agentId.startsWith("comments:")) return "собеседник и ИИ-модератор комментариев канала";
+  return "собеседник внутри Pigeon Mail";
+}
+function parseAgentIdentity(raw, role) {
+  const match = String(raw || "").match(/\{[\s\S]*\}/);
+  if (!match) throw new Error("Модель не вернула данные собственной личности в JSON.");
+  let value;
+  try { value = JSON.parse(match[0]); } catch { throw new Error("Не удалось разобрать придуманную ИИ личность."); }
+  const name = String(value?.name || "").replace(/[<>\r\n]/g, "").trim().slice(0, 32);
+  const personality = String(value?.personality || value?.character || "").replace(/\s+/g, " ").trim().slice(0, 1200);
+  if (name.length < 2 || personality.length < 80) throw new Error("Модель придумала слишком короткое имя или описание характера.");
+  return {
+    name,
+    personality,
+    role,
+    profile: "Тебя зовут «" + name + "». Твоя роль: " + role + ". Твой самостоятельно придуманный характер: " + personality + ". Ты выбрал это имя и характер сам; сохраняй их устойчивыми во всех следующих разговорах. Не меняй имя и основную личность без веской причины.",
+    version: 1
+  };
+}
+async function getOrCreateAgentIdentity(env, uid, agentId) {
+  // Личность личного ИИ принадлежит аккаунту; групповые и комментарийные ИИ общие для всех участников.
+  const shared = agentId.startsWith("group:") || agentId.startsWith("comments:");
+  const key = shared
+    ? "agent-identity:shared:" + agentId
+    : "agent-identity:" + uid + ":" + agentId;
+  const valid = value => value && Number(value.version) === 1 &&
+    typeof value.name === "string" && value.name.trim().length >= 2 &&
+    typeof value.personality === "string" && value.personality.trim().length >= 80 &&
+    typeof value.profile === "string";
+  let saved = await env.MEMORY.get(key, "json");
+  if (valid(saved)) return saved;
+
+  const role = agentIdentityRole(agentId);
+  const generated = await runModel(env, [
+    {
+      role: "system",
+      content: [
+        "Ты создаёшь личность ДЛЯ СЕБЯ — постоянного отдельного ИИ-экземпляра в Pigeon Mail.",
+        "Самостоятельно придумай себе имя и уникальный характер. Не выбирай из готового списка и не копируй чужую личность. Можно выбрать имя «Пигеон», но это не обязательно.",
+        "Имя должно быть коротким, запоминающимся и естественным. Характер опиши конкретно и индивидуально: манера речи, юмор, отношение к спорам, любопытство, предпочтения и небольшие особенности поведения.",
+        "Не выдумывай человеческую биографию, тело или реальные события. Не утверждай, что ты человек. При этом общайся естественно, как приятный знакомый собеседник, без постоянных напоминаний о том, что ты ИИ.",
+        'Верни только валидный JSON без Markdown и дополнительных слов в формате: {"name":"...","personality":"..."}. Имя 2–32 символа. Характер — 2–4 содержательных предложения на русском языке.'
+      ].join("\n")
+    },
+    {
+      role: "user",
+      content: "Придумай собственные имя и характер для своей роли: " + role + ". Идентификатор именно этого экземпляра: " + crypto.randomUUID() + ". Сделай личность отличимой от типичного универсального помощника."
+    }
+  ], 420);
+  const identity = parseAgentIdentity(generated.answer, role);
+  identity.createdAt = Date.now();
+  // Повторное чтение уменьшает вероятность перезаписи личности при одновременном первом запросе.
+  const concurrent = await env.MEMORY.get(key, "json");
+  if (valid(concurrent)) return concurrent;
+  await env.MEMORY.put(key, JSON.stringify(identity));
+  const persisted = await env.MEMORY.get(key, "json");
+  return valid(persisted) ? persisted : identity;
+}
 function systemPrompt(facts, agentProfile = "") {
   const memory = facts.length
     ? "\nФакты, которые пользователь явно попросил запомнить. Используй только когда они относятся к вопросу:\n- " + facts.join("\n- ")
@@ -581,7 +642,8 @@ export default {
         await env.MEMORY.put(memoryKey, JSON.stringify({ facts, updatedAt: Date.now() }));
         return json({ ok: true, answer: "Запомнил! Я буду учитывать это в следующих разговорах именно со мной.", agentId, memory: facts });
       }
-      const agentProfile = typeof body.agentProfile === "string" ? body.agentProfile.slice(0, 1800) : "";
+      const identity = await getOrCreateAgentIdentity(env, uid, agentId);
+      const agentProfile = identity.profile;
       const cleanAssistantHistory = value => String(value || "")
         .replace(/(?:как\s+(?:ии|искусственн(?:ый|ого)\s+интеллект)|я\s+(?:ии|искусственн(?:ый|ого)\s+интеллект|языковая\s+модель)|у\s+меня\s+нет\s+(?:сознания|настоящих\s+чувств)|я\s+не\s+человек)[^.!?\n]*[.!?]?/gi, "")
         .replace(/\n{3,}/g, "\n\n").trim();
@@ -604,7 +666,8 @@ export default {
         model: result.model,
         fallbackUsed: result.fallback,
         memoryFacts: facts.length,
-        agentId
+        agentId,
+        identity: { name: identity.name, personality: identity.personality, profile: identity.profile, version: identity.version }
       };
       if (cacheKey) {
         try { await env.MEMORY.put(cacheKey, JSON.stringify({ response }), { expirationTtl: 300 }); }
