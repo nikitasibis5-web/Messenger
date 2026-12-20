@@ -221,9 +221,44 @@ async function runGeminiFallback(env, messages, maxTokens) {
   if (!answer) throw new Error("Резервная модель Gemini вернула пустой ответ.");
   return { answer, model: "gemini-2.5-flash", fallback: true, provider: "Google Gemini", usage: payload?.usageMetadata || null };
 }
+async function runOpenAICompatibleFallback({ env, key, endpoint, model, provider, maxTokens, messages, extraHeaders = {} }) {
+  if (!key) return null;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json", ...extraHeaders },
+    body: JSON.stringify({
+      model,
+      messages: messages.map(item => ({
+        role: item.role === "assistant" ? "assistant" : item.role === "system" ? "system" : "user",
+        content: String(item.content || "").slice(0, 16000)
+      })),
+      max_tokens: maxTokens,
+      temperature: 0.35,
+      stream: false
+    })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(provider + " API: " + String(payload?.error?.message || payload?.message || response.statusText || response.status).slice(0, 220));
+  const raw = payload?.choices?.[0]?.message?.content;
+  const answer = (Array.isArray(raw) ? raw.map(part => typeof part === "string" ? part : String(part?.text || "")).join("") : String(raw || "")).trim();
+  if (!answer) throw new Error(provider + " вернул пустой ответ.");
+  return { answer, model, fallback: true, provider, usage: payload?.usage || null };
+}
+async function runOpenRouterFallback(env, messages, maxTokens) {
+  return runOpenAICompatibleFallback({ env, key: env.OPENROUTER_API_KEY, endpoint: "https://openrouter.ai/api/v1/chat/completions", model: "meta-llama/llama-3.3-70b-instruct:free", provider: "OpenRouter Llama 3.3 70B", maxTokens, messages });
+}
+async function runDeepSeekFallback(env, messages, maxTokens) {
+  return runOpenAICompatibleFallback({ env, key: env.DEEPSEEK_API_KEY, endpoint: "https://api.deepseek.com/chat/completions", model: "deepseek-flash", provider: "DeepSeek V4.1 Flash", maxTokens, messages });
+}
+async function runMistralFallback(env, messages, maxTokens) {
+  return runOpenAICompatibleFallback({ env, key: env.MISTRAL_API_KEY, endpoint: "https://api.mistral.ai/openai/v1/chat/completions", model: "mistral-small-latest", provider: "Mistral Small", maxTokens, messages });
+}
+async function runAITunnelFallback(env, messages, maxTokens) {
+  return runOpenAICompatibleFallback({ env, key: env.AITUNNEL_API_KEY, endpoint: "https://api.aitunnel.ru/v1/chat/completions", model: "llama-3.3-70b-instruct", provider: "AITUNNEL Llama 3.3 70B", maxTokens, messages });
+}
 async function runExternalFallback(env, messages, maxTokens) {
   const failures = [];
-  for (const [name, run] of [["Amvera Llama 70B", runAmveraFallback], ["Groq", runGroqFallback], ["Gemini", runGeminiFallback]]) {
+  for (const [name, run] of [["Amvera Llama 70B", runAmveraFallback], ["AITUNNEL Llama 3.3 70B", runAITunnelFallback], ["OpenRouter Llama 3.3 70B", runOpenRouterFallback], ["DeepSeek V4.1 Flash", runDeepSeekFallback], ["Mistral Small", runMistralFallback], ["Groq", runGroqFallback], ["Gemini", runGeminiFallback]]) {
     try {
       const result = await run(env, messages, maxTokens);
       if (result) return result;
@@ -265,7 +300,7 @@ async function runModel(env, messages, maxTokens = 1200) {
       fallbackError.code = "AI_DAILY_QUOTA_EXCEEDED";
       throw fallbackError;
     }
-    const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Добавь секрет AMVERA_API_TOKEN в настройках Worker для резервной Llama 70B (или GROQ_API_KEY / GEMINI_API_KEY как дополнительные резервы).");
+    const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Добавь API-ключ хотя бы одного резервного провайдера: AMVERA_API_TOKEN, AITUNNEL_API_KEY, OPENROUTER_API_KEY, DEEPSEEK_API_KEY, MISTRAL_API_KEY, GROQ_API_KEY или GEMINI_API_KEY.");
     quota.code = "AI_DAILY_QUOTA_EXCEEDED";
     throw quota;
   }
@@ -326,7 +361,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/" || url.pathname === "/health") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-      return json({ ok: true, name: "Pigeon Mail AI", status: "online", primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL, externalFallbackConfigured: !!(env.AMVERA_API_TOKEN || env.GROQ_API_KEY || env.GEMINI_API_KEY), amveraFallbackConfigured: !!env.AMVERA_API_TOKEN, groqFallbackConfigured: !!env.GROQ_API_KEY, geminiFallbackConfigured: !!env.GEMINI_API_KEY, memory: "Account UID scoped KV" });
+      return json({ ok: true, name: "Pigeon Mail AI", status: "online", primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL, externalFallbackConfigured: !!(env.AMVERA_API_TOKEN || env.AITUNNEL_API_KEY || env.OPENROUTER_API_KEY || env.DEEPSEEK_API_KEY || env.MISTRAL_API_KEY || env.GROQ_API_KEY || env.GEMINI_API_KEY), amveraFallbackConfigured: !!env.AMVERA_API_TOKEN, aitunnelFallbackConfigured: !!env.AITUNNEL_API_KEY, openrouterFallbackConfigured: !!env.OPENROUTER_API_KEY, deepseekFallbackConfigured: !!env.DEEPSEEK_API_KEY, mistralFallbackConfigured: !!env.MISTRAL_API_KEY, groqFallbackConfigured: !!env.GROQ_API_KEY, geminiFallbackConfigured: !!env.GEMINI_API_KEY, memory: "Account UID scoped KV" });
     }
     if (url.pathname === "/api/ai/status" && request.method === "GET") {
       try {
