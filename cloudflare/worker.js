@@ -253,6 +253,12 @@ async function runDeepSeekFallback(env, messages, maxTokens) {
 async function runMistralFallback(env, messages, maxTokens) {
   return runOpenAICompatibleFallback({ env, key: env.MISTRAL_API_KEY, endpoint: "https://api.mistral.ai/openai/v1/chat/completions", model: "mistral-small-latest", provider: "Mistral Small", maxTokens, messages });
 }
+async function runNovitaFallback(env, messages, maxTokens) {
+  return runOpenAICompatibleFallback({ env, key: env.NOVITA_API_KEY, endpoint: "https://api.novita.ai/openai/v1/chat/completions", model: "deepseek/deepseek-v4.1-flash-1214", provider: "Novita DeepSeek V4.1 Flash", maxTokens, messages });
+}
+async function runSiliconFlowFallback(env, messages, maxTokens) {
+  return runOpenAICompatibleFallback({ env, key: env.SILICONFLOW_API_KEY, endpoint: "https://api.siliconflow.com/v1/chat/completions", model: "deepseek-ai/DeepSeek-V4-Flash", provider: "SiliconFlow DeepSeek V4 Flash", maxTokens, messages });
+}
 async function runCerebrasFallback(env, messages, maxTokens) {
   return runOpenAICompatibleFallback({ env, key: env.CEREBRAS_API_KEY, endpoint: "https://api.cerebras.ai/v1/chat/completions", model: "qwen-3.8-27b", provider: "Cerebras Qwen 3.8 27B", maxTokens, messages });
 }
@@ -276,7 +282,7 @@ async function runAITunnelFallback(env, messages, maxTokens) {
 }
 async function runExternalFallback(env, messages, maxTokens) {
   const failures = [];
-  for (const [name, run] of [["Amvera Llama 70B", runAmveraFallback], ["AITUNNEL Llama 3.3 70B", runAITunnelFallback], ["Cerebras Qwen 3.8 27B", runCerebrasFallback], ["SambaNova GLM-5.3", runSambaNovaFallback], ["NVIDIA NIM Llama 3.3 70B", runNvidiaFallback], ["Fireworks GLM-5.3 Flash", runFireworksFallback], ["Together Qwen 3.5 9B", runTogetherFallback], ["Hyperbolic GLM-5.3 Flash", runHyperbolicFallback], ["OpenRouter Llama 3.3 70B", runOpenRouterFallback], ["DeepSeek V4.1 Flash", runDeepSeekFallback], ["Mistral Small", runMistralFallback], ["Groq", runGroqFallback], ["Gemini", runGeminiFallback]]) {
+  for (const [name, run] of [["Amvera Llama 70B", runAmveraFallback], ["AITUNNEL Llama 3.3 70B", runAITunnelFallback], ["Novita DeepSeek V4.1 Flash", runNovitaFallback], ["SiliconFlow DeepSeek V4 Flash", runSiliconFlowFallback], ["Cerebras Qwen 3.8 27B", runCerebrasFallback], ["SambaNova GLM-5.3", runSambaNovaFallback], ["NVIDIA NIM Llama 3.3 70B", runNvidiaFallback], ["Fireworks GLM-5.3 Flash", runFireworksFallback], ["Together Qwen 3.5 9B", runTogetherFallback], ["Hyperbolic GLM-5.3 Flash", runHyperbolicFallback], ["OpenRouter Llama 3.3 70B", runOpenRouterFallback], ["DeepSeek V4.1 Flash", runDeepSeekFallback], ["Mistral Small", runMistralFallback], ["Groq", runGroqFallback], ["Gemini", runGeminiFallback]]) {
     try {
       const result = await run(env, messages, maxTokens);
       if (result) return result;
@@ -318,7 +324,7 @@ async function runModel(env, messages, maxTokens = 1200) {
     throw fallbackError;
   }
   if (quotaExceeded) {
-    const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Добавь API-ключ хотя бы одного резервного провайдера: AMVERA_API_TOKEN, AITUNNEL_API_KEY, CEREBRAS_API_KEY, SAMBANOVA_API_KEY, NVIDIA_API_KEY, FIREWORKS_API_KEY, TOGETHER_API_KEY, HYPERBOLIC_API_KEY, OPENROUTER_API_KEY, DEEPSEEK_API_KEY, MISTRAL_API_KEY, GROQ_API_KEY или GEMINI_API_KEY.");
+    const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Добавь API-ключ хотя бы одного резервного провайдера: AMVERA_API_TOKEN, AITUNNEL_API_KEY, NOVITA_API_KEY, SILICONFLOW_API_KEY, CEREBRAS_API_KEY, SAMBANOVA_API_KEY, NVIDIA_API_KEY, FIREWORKS_API_KEY, TOGETHER_API_KEY, HYPERBOLIC_API_KEY, OPENROUTER_API_KEY, DEEPSEEK_API_KEY, MISTRAL_API_KEY, GROQ_API_KEY или GEMINI_API_KEY.");
     quota.code = "AI_DAILY_QUOTA_EXCEEDED";
     throw quota;
   }
@@ -379,7 +385,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/" || url.pathname === "/health") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-      return json({ ok: true, name: "Pigeon Mail AI", status: "online", primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL, externalFallbackConfigured: !!(env.AMVERA_API_TOKEN || env.AITUNNEL_API_KEY || env.CEREBRAS_API_KEY || env.SAMBANOVA_API_KEY || env.NVIDIA_API_KEY || env.FIREWORKS_API_KEY || env.TOGETHER_API_KEY || env.HYPERBOLIC_API_KEY || env.OPENROUTER_API_KEY || env.DEEPSEEK_API_KEY || env.MISTRAL_API_KEY || env.GROQ_API_KEY || env.GEMINI_API_KEY), amveraFallbackConfigured: !!env.AMVERA_API_TOKEN, aitunnelFallbackConfigured: !!env.AITUNNEL_API_KEY, cerebrasFallbackConfigured: !!env.CEREBRAS_API_KEY, sambanovaFallbackConfigured: !!env.SAMBANOVA_API_KEY, nvidiaFallbackConfigured: !!env.NVIDIA_API_KEY, fireworksFallbackConfigured: !!env.FIREWORKS_API_KEY, togetherFallbackConfigured: !!env.TOGETHER_API_KEY, hyperbolicFallbackConfigured: !!env.HYPERBOLIC_API_KEY, openrouterFallbackConfigured: !!env.OPENROUTER_API_KEY, deepseekFallbackConfigured: !!env.DEEPSEEK_API_KEY, mistralFallbackConfigured: !!env.MISTRAL_API_KEY, groqFallbackConfigured: !!env.GROQ_API_KEY, geminiFallbackConfigured: !!env.GEMINI_API_KEY, memory: "Account UID scoped KV" });
+      return json({ ok: true, name: "Pigeon Mail AI", status: "online", primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL, externalFallbackConfigured: !!(env.AMVERA_API_TOKEN || env.AITUNNEL_API_KEY || env.NOVITA_API_KEY || env.SILICONFLOW_API_KEY || env.CEREBRAS_API_KEY || env.SAMBANOVA_API_KEY || env.NVIDIA_API_KEY || env.FIREWORKS_API_KEY || env.TOGETHER_API_KEY || env.HYPERBOLIC_API_KEY || env.OPENROUTER_API_KEY || env.DEEPSEEK_API_KEY || env.MISTRAL_API_KEY || env.GROQ_API_KEY || env.GEMINI_API_KEY), amveraFallbackConfigured: !!env.AMVERA_API_TOKEN, aitunnelFallbackConfigured: !!env.AITUNNEL_API_KEY, novitaFallbackConfigured: !!env.NOVITA_API_KEY, siliconflowFallbackConfigured: !!env.SILICONFLOW_API_KEY, cerebrasFallbackConfigured: !!env.CEREBRAS_API_KEY, sambanovaFallbackConfigured: !!env.SAMBANOVA_API_KEY, nvidiaFallbackConfigured: !!env.NVIDIA_API_KEY, fireworksFallbackConfigured: !!env.FIREWORKS_API_KEY, togetherFallbackConfigured: !!env.TOGETHER_API_KEY, hyperbolicFallbackConfigured: !!env.HYPERBOLIC_API_KEY, openrouterFallbackConfigured: !!env.OPENROUTER_API_KEY, deepseekFallbackConfigured: !!env.DEEPSEEK_API_KEY, mistralFallbackConfigured: !!env.MISTRAL_API_KEY, groqFallbackConfigured: !!env.GROQ_API_KEY, geminiFallbackConfigured: !!env.GEMINI_API_KEY, memory: "Account UID scoped KV" });
     }
     if (url.pathname === "/api/ai/status" && request.method === "GET") {
       try {
