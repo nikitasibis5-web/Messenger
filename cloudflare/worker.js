@@ -156,6 +156,30 @@ function extractModelAnswer(result) {
 function isWorkersAIDailyQuotaError(error) {
   return /(?:4006|used up.*daily free allocation|daily free allocation.*neurons|daily.*allocation.*neurons|workers paid plan)/i.test(String(error?.message || error || ""));
 }
+async function runAmveraFallback(env, messages, maxTokens) {
+  if (!env.AMVERA_API_TOKEN) return null;
+  const response = await fetch("https://inference.waw0.amvera.ru/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + env.AMVERA_API_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "llama70b",
+      messages: messages.map(item => ({
+        role: item.role === "assistant" ? "assistant" : item.role === "system" ? "system" : "user",
+        content: String(item.content || "").slice(0, 16000)
+      })),
+      max_tokens: maxTokens,
+      temperature: 0.35,
+      top_p: 0.9,
+      stream: false
+    })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("Резервный Amvera API: " + String(payload?.error?.message || payload?.detail || response.statusText || response.status).slice(0, 240));
+  const raw = payload?.choices?.[0]?.message?.content;
+  const answer = (Array.isArray(raw) ? raw.map(part => typeof part === "string" ? part : String(part?.text || "")).join("") : String(raw || "")).trim();
+  if (!answer) throw new Error("Резервная модель Amvera Llama 70B вернула пустой ответ.");
+  return { answer, model: "llama70b", fallback: true, provider: "Amvera Llama 3.3 70B", usage: payload?.usage || null };
+}
 async function runGroqFallback(env, messages, maxTokens) {
   if (!env.GROQ_API_KEY) return null;
   const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -199,7 +223,7 @@ async function runGeminiFallback(env, messages, maxTokens) {
 }
 async function runExternalFallback(env, messages, maxTokens) {
   const failures = [];
-  for (const [name, run] of [["Groq", runGroqFallback], ["Gemini", runGeminiFallback]]) {
+  for (const [name, run] of [["Amvera Llama 70B", runAmveraFallback], ["Groq", runGroqFallback], ["Gemini", runGeminiFallback]]) {
     try {
       const result = await run(env, messages, maxTokens);
       if (result) return result;
@@ -241,7 +265,7 @@ async function runModel(env, messages, maxTokens = 1200) {
       fallbackError.code = "AI_DAILY_QUOTA_EXCEEDED";
       throw fallbackError;
     }
-    const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Добавь секрет GROQ_API_KEY и/или GEMINI_API_KEY в настройках Worker для автоматического переключения.");
+    const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Добавь секрет AMVERA_API_TOKEN в настройках Worker для резервной Llama 70B (или GROQ_API_KEY / GEMINI_API_KEY как дополнительные резервы).");
     quota.code = "AI_DAILY_QUOTA_EXCEEDED";
     throw quota;
   }
@@ -302,7 +326,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/" || url.pathname === "/health") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-      return json({ ok: true, name: "Pigeon Mail AI", status: "online", primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL, externalFallbackConfigured: !!(env.GROQ_API_KEY || env.GEMINI_API_KEY), groqFallbackConfigured: !!env.GROQ_API_KEY, geminiFallbackConfigured: !!env.GEMINI_API_KEY, memory: "Account UID scoped KV" });
+      return json({ ok: true, name: "Pigeon Mail AI", status: "online", primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL, externalFallbackConfigured: !!(env.AMVERA_API_TOKEN || env.GROQ_API_KEY || env.GEMINI_API_KEY), amveraFallbackConfigured: !!env.AMVERA_API_TOKEN, groqFallbackConfigured: !!env.GROQ_API_KEY, geminiFallbackConfigured: !!env.GEMINI_API_KEY, memory: "Account UID scoped KV" });
     }
     if (url.pathname === "/api/ai/status" && request.method === "GET") {
       try {
