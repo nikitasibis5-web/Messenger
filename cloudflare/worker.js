@@ -70,6 +70,10 @@ async function verifyFirebaseToken(request, env) {
   }
   return claims.sub;
 }
+function normalizeAgentId(value) {
+  const raw = String(value || "personal").trim().slice(0, 100);
+  return /^[A-Za-z0-9:_-]{1,100}$/.test(raw) ? raw : "personal";
+}
 const isSecret = value => /(парол[ья]|password|api[ _-]?key|токен|token|секрет|secret|bearer)\s*[:=]/i.test(value) ||
   /\b(sk-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,})\b/.test(value);
 const KNOWLEDGE = [
@@ -91,7 +95,7 @@ const KNOWLEDGE = [
   "Pigeon Apps — отдельная система мини-приложений внутри Pigeon Mail. В отдельном чате с ИИ-разработчиком пользователь описывает приложение, ИИ генерирует или изменяет HTML/CSS/JS, затем обязательная ИИ-проверка решает, разрешать ли публикацию. Пользователь также может загрузить собственный HTML-код; он проходит ту же обязательную проверку. Только приложения с verdict=pass и низким риском появляются в каталоге. В чатах можно пересылать интерактивные карточки с кнопками «Открыть приложение» и «Получить исходный код». Приложения запускаются в sandbox iframe с ограниченной CSP. Проверка — анализ исходного кода ИИ и статические эвристики, а не гарантия абсолютной безопасности или полноценное динамическое антивирусное сканирование.",
   "Вход по SMS сейчас отключён. Не путай коды подтверждения электронной почты с SMS. Старые Firebase-аккаунты могут переноситься при следующем входе; не обещай автоматический перенос в каждом случае.",
   "Не обещай секретные E2E-чаты, двухэтапную проверку, управление активными устройствами или автоматический перевод как готовые возможности. Для создания и публикации веб-мини-приложений используй Pigeon Apps; не направляй пользователя в Studio для этого процесса.",
-  "Pigeon Mail AI работает на Cloudflare Workers AI: основная модель Llama 3.3 70B, резервная Llama 3.1 8B. Долговременная память хранится отдельно для каждого аккаунта в Cloudflare KV.",
+  "Pigeon Mail AI использует несколько моделей и провайдеров. Идентичность (имя и характер) закрепляется за конкретным ИИ: личный помощник, каждый групповой ИИ и каждый ИИ-модератор имеют собственный стабильный профиль. Долговременная память хранится отдельно для каждого ИИ внутри аккаунта в Cloudflare KV.",
   "Пользователь может написать «Запомни: ...», чтобы сохранить обычный факт или предпочтение, и «Забудь всё» или «Очисти память», чтобы удалить долговременную память ИИ для своего аккаунта. Никогда не сохраняй пароли, токены или секретные ключи.",
   "ИИ не имеет автоматического доступа к личным чатам, контактам, звонкам, файлам или устройству. Он видит только содержимое, которое приложение передало ему в текущем запросе. Не раскрывай данные других пользователей.",
   "Если пользователь спрашивает, как пользоваться функцией, давай короткие пошаговые инструкции по интерфейсу. Если функция отсутствует или статус неизвестен, прямо скажи об этом и не выдумывай."
@@ -101,7 +105,7 @@ function systemPrompt(facts, agentProfile = "") {
     ? "\nФакты, которые пользователь явно попросил запомнить. Используй только когда они относятся к вопросу:\n- " + facts.join("\n- ")
     : "\nДолговременная память пока пуста. Пользователь может написать «Запомни: ...», чтобы сохранить обычный факт.";
   return [
-    "Ты Пигеон (Pigeon) — встроенный ИИ-помощник мессенджера Pigeon Mail. Если пользователь называет тебя Голубь, Пигеон, Pigeon или выбрал другое имя для текущего помощника, естественно откликайся на него.",
+    "Ты — конкретный экземпляр ИИ внутри Pigeon Mail. Твоё имя, роль и характер определяются постоянным профилем ниже; не подменяй их именем Пигеон или профилем другого ИИ. Если у тебя в профиле другое имя, используй именно его во всех разговорах.",
     "Отвечай на языке пользователя. Если он пишет по-русски — отвечай по-русски.",
     "Будь дружелюбным, внимательным, терпеливым, инициативным и умным. Не будь шаблонным: меняй структуру ответов, объясняй на понятных примерах, учитывай прошлые решения и сам замечай, что может сломаться. Сначала отвечай по существу, затем добавляй полезные детали. Не растягивай простой ответ.",
     "Будь самостоятельным собеседником: если это уместно, сам предлагай следующий шаг, замечай противоречия, проверяй предположения, задавай один хороший уточняющий вопрос или предлагай улучшение. Не жди буквального обращения по имени, чтобы дать полезный ответ. Не спамь повторениями и не выдумывай события.",
@@ -457,8 +461,18 @@ export default {
     if (url.pathname === "/api/ai/memory" && request.method === "GET") {
       try {
         const uid = await verifyFirebaseToken(request, env);
-        const saved = await env.MEMORY.get("user:" + uid, "json");
-        return json({ ok: true, memory: Array.isArray(saved?.facts) ? saved.facts : [] });
+        const agentId = normalizeAgentId(url.searchParams.get("agentId"));
+        const memoryKey = "agent-memory:" + uid + ":" + agentId;
+        let saved = await env.MEMORY.get(memoryKey, "json");
+        if (!saved && agentId === "personal") {
+          const legacy = await env.MEMORY.get("user:" + uid, "json");
+          if (legacy) {
+            saved = legacy;
+            await env.MEMORY.put(memoryKey, JSON.stringify(legacy));
+            await env.MEMORY.delete("user:" + uid);
+          }
+        }
+        return json({ ok: true, agentId, memory: Array.isArray(saved?.facts) ? saved.facts : [] });
       } catch (error) {
         return json({ error: error.message || "Не удалось получить память." }, authStatus(error));
       }
@@ -466,8 +480,10 @@ export default {
     if (url.pathname === "/api/ai/memory" && request.method === "DELETE") {
       try {
         const uid = await verifyFirebaseToken(request, env);
-        await env.MEMORY.delete("user:" + uid);
-        return json({ ok: true, memory: [] });
+        const agentId = normalizeAgentId(url.searchParams.get("agentId"));
+        await env.MEMORY.delete("agent-memory:" + uid + ":" + agentId);
+        if (agentId === "personal") await env.MEMORY.delete("user:" + uid);
+        return json({ ok: true, agentId, memory: [] });
       } catch (error) {
         return json({ error: error.message || "Не удалось очистить память." }, authStatus(error));
       }
@@ -495,12 +511,22 @@ export default {
           console.warn("AI idempotency cache read failed");
         }
       }
-      const memoryKey = "user:" + uid;
-      const saved = await env.MEMORY.get(memoryKey, "json") || { facts: [] };
+      const agentId = normalizeAgentId(body.agentId);
+      const memoryKey = "agent-memory:" + uid + ":" + agentId;
+      let saved = await env.MEMORY.get(memoryKey, "json");
+      if (!saved && agentId === "personal") {
+        const legacy = await env.MEMORY.get("user:" + uid, "json");
+        if (legacy) {
+          saved = legacy;
+          await env.MEMORY.put(memoryKey, JSON.stringify(legacy));
+          await env.MEMORY.delete("user:" + uid);
+        }
+      }
+      saved = saved || { facts: [] };
       let facts = Array.isArray(saved.facts) ? saved.facts.filter(x => typeof x === "string").slice(0, 40) : [];
       if (/^\s*(?:забудь всё|забудь все|очисти память)\s*[.!]?\s*$/i.test(prompt)) {
         await env.MEMORY.delete(memoryKey);
-        return json({ ok: true, answer: "Хорошо, я очистил долговременную память Pigeon Mail AI для этого аккаунта.", memory: [] });
+        return json({ ok: true, answer: "Хорошо, я очистил долговременную память этого ИИ.", agentId, memory: [] });
       }
       const remember = prompt.match(/^\s*(?:запомни|сохрани в память)\s*[:,-]?\s*(.{3,400})$/i);
       if (remember) {
@@ -509,7 +535,7 @@ export default {
         if (!facts.some(item => item.toLowerCase() === fact.toLowerCase())) facts.unshift(fact);
         facts = facts.slice(0, 40);
         await env.MEMORY.put(memoryKey, JSON.stringify({ facts, updatedAt: Date.now() }));
-        return json({ ok: true, answer: "Запомнил! Буду учитывать это в следующих разговорах на твоём аккаунте Pigeon Mail.", memory: facts });
+        return json({ ok: true, answer: "Запомнил! Я буду учитывать это в следующих разговорах именно со мной.", agentId, memory: facts });
       }
       const agentProfile = typeof body.agentProfile === "string" ? body.agentProfile.slice(0, 1800) : "";
       let history = Array.isArray(body.messages) ? body.messages.slice(-14).map(item => ({
@@ -528,7 +554,8 @@ export default {
         answer: result.answer,
         model: result.model,
         fallbackUsed: result.fallback,
-        memoryFacts: facts.length
+        memoryFacts: facts.length,
+        agentId
       };
       if (cacheKey) {
         try { await env.MEMORY.put(cacheKey, JSON.stringify({ response }), { expirationTtl: 300 }); }
