@@ -291,15 +291,15 @@ async function runModel(env, messages, maxTokens = 1200) {
       if (isWorkersAIDailyQuotaError(error)) { quotaExceeded = true; break; }
     }
   }
+  try {
+    const external = await runExternalFallback(env, messages, maxTokens);
+    if (external) return external;
+  } catch (error) {
+    const fallbackError = new Error((quotaExceeded ? "Квота Cloudflare Workers AI исчерпана; " : "Модели Cloudflare Workers AI недоступны; ") + "резервные провайдеры тоже не ответили: " + String(error?.message || error).slice(0, 300));
+    if (quotaExceeded) fallbackError.code = "AI_DAILY_QUOTA_EXCEEDED";
+    throw fallbackError;
+  }
   if (quotaExceeded) {
-    try {
-      const external = await runExternalFallback(env, messages, maxTokens);
-      if (external) return external;
-    } catch (error) {
-      const fallbackError = new Error("Квота Cloudflare Workers AI исчерпана; резервные провайдеры тоже не ответили: " + String(error?.message || error).slice(0, 300));
-      fallbackError.code = "AI_DAILY_QUOTA_EXCEEDED";
-      throw fallbackError;
-    }
     const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Добавь API-ключ хотя бы одного резервного провайдера: AMVERA_API_TOKEN, AITUNNEL_API_KEY, OPENROUTER_API_KEY, DEEPSEEK_API_KEY, MISTRAL_API_KEY, GROQ_API_KEY или GEMINI_API_KEY.");
     quota.code = "AI_DAILY_QUOTA_EXCEEDED";
     throw quota;
