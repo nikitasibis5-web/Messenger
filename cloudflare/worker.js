@@ -502,6 +502,9 @@ export default {
       try { body = await request.json(); } catch { return json({ error: "Некорректный формат сообщения." }, 400); }
       const prompt = typeof body.message === "string" ? body.message.trim().slice(0, 5000) : "";
       if (!prompt) return json({ error: "Введите сообщение." }, 400);
+      const memoryCommand = typeof body.memoryCommand === "string" && body.memoryCommand.trim()
+        ? body.memoryCommand.trim().slice(0, 500)
+        : prompt;
       const requestId = typeof body.requestId === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(body.requestId) ? body.requestId : "";
       const cacheKey = requestId ? "request:" + uid + ":" + requestId : "";
       if (cacheKey) {
@@ -525,11 +528,11 @@ export default {
       }
       saved = saved || { facts: [] };
       let facts = Array.isArray(saved.facts) ? saved.facts.filter(x => typeof x === "string").slice(0, 40) : [];
-      if (/^\s*(?:забудь всё|забудь все|очисти память)\s*[.!]?\s*$/i.test(prompt)) {
+      if (/^\s*(?:забудь всё|забудь все|очисти память)\s*[.!]?\s*$/i.test(memoryCommand)) {
         await env.MEMORY.delete(memoryKey);
         return json({ ok: true, answer: "Хорошо, я очистил долговременную память этого ИИ.", agentId, memory: [] });
       }
-      const remember = prompt.match(/^\s*(?:запомни|сохрани в память)\s*[:,-]?\s*(.{3,400})$/i);
+      const remember = memoryCommand.match(/^\s*(?:запомни|сохрани в память)\s*[:,-]?\s*(.{3,400})$/i);
       if (remember) {
         const fact = remember[1].trim();
         if (isSecret(fact)) return json({ ok: true, answer: "Я не сохраняю пароли, токены и секретные ключи. Могу запомнить обычные факты и предпочтения." });
