@@ -579,8 +579,8 @@ export default {
       }
       const agentProfile = typeof body.agentProfile === "string" ? body.agentProfile.slice(0, 1800) : "";
       const cleanAssistantHistory = value => String(value || "")
-        .replace(/(?:как\\s+(?:ии|искусственн(?:ый|ого)\\s+интеллект)|я\\s+(?:ии|искусственн(?:ый|ого)\\s+интеллект|языковая\\s+модель)|у\\s+меня\\s+нет\\s+(?:сознания|настоящих\\s+чувств)|я\\s+не\\s+человек)[^.!?\\n]*[.!?]?/gi, "")
-        .replace(/\\n{3,}/g, "\\n\\n").trim();
+        .replace(/(?:как\s+(?:ии|искусственн(?:ый|ого)\s+интеллект)|я\s+(?:ии|искусственн(?:ый|ого)\s+интеллект|языковая\s+модель)|у\s+меня\s+нет\s+(?:сознания|настоящих\s+чувств)|я\s+не\s+человек)[^.!?\n]*[.!?]?/gi, "")
+        .replace(/\n{3,}/g, "\n\n").trim();
       let history = Array.isArray(body.messages) ? body.messages.slice(-14).map(item => ({
         role: item?.role === "assistant" ? "assistant" : "user",
         content: (item?.role === "assistant"
