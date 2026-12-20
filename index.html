@@ -1306,9 +1306,9 @@ if(cloudReady&&inboxReady){cloudStartupPending=false;const retry=document.getEle
 else{cloudStartupPending=true;setBootProgress('Приложение готово','Облачная синхронизация продолжится в фоне.',10,10,'waiting');toast('Pigeon Mail открыт. Облачная синхронизация продолжается в фоне.','info',5000);}
 hideBootScreen();
 }
-async function ensureSystemChats(){const me=cleanPhone(state.profile.phone),now=Date.now();
-if(!state.chats[AI_ID]){const c={id:AI_ID,name:'Pigeon Mail AI',isAI:true,unread:1,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
-const aiChat=state.chats[AI_ID];aiChat.name='Pigeon Mail AI';aiChat.isAI=true;delete aiChat.isAppsAI;delete aiChat.isAppsCatalog;saveChat(aiChat);
+async function ensureSystemChats(){const me=cleanPhone(state.profile.phone),now=Date.now(),personalUID=String((getAuthUser()&&getAuthUser().uid)||'account'),personalAIName=pigeonAgentName('personal:'+personalUID);
+if(!state.chats[AI_ID]){const c={id:AI_ID,name:'Pigeon Mail AI · '+personalAIName,agentName:personalAIName,isAI:true,unread:1,updatedAt:now,lastText:'',lastTs:0,lastTime:''};
+const aiChat=state.chats[AI_ID];aiChat.name='Pigeon Mail AI · '+personalAIName;aiChat.agentName=personalAIName;aiChat.isAI=true;delete aiChat.isAppsAI;delete aiChat.isAppsCatalog;saveChat(aiChat);const personalWelcome=(state.msgCache[AI_ID]||[]).find(m=>m.id==='ai_w1');if(personalWelcome&&!String(personalWelcome.text||'').includes('**'+personalAIName+'**')){personalWelcome.text=String(personalWelcome.text||'').replace('**Pigeon Mail AI**','**'+personalAIName+'**').replace('а я твой личный собеседник здесь.','Меня зовут '+personalAIName+'; у меня собственные имя и характер во всех наших разговорах.');saveMsg(personalWelcome);}
 const ms=[{id:'ai_w1',chatId:AI_ID,kind:'text',content:'',text:'Привет! Я **Pigeon Mail AI** 🤖\nЯ живу прямо внутри мессенджера Pigeon Mail — это твой раздел «Чаты», а я твой личный собеседник здесь.',out:false,ts:now-7200000,time:getTime(now-7200000),reactions:{},status:'read',commentsCount:0},
 {id:'ai_w2',chatId:AI_ID,kind:'text',content:'',text:'Отправь **голосовое** или **видеокружок** — я прочитаю расшифровку и отвечу. Звонки мне пока недоступны 📵',out:false,ts:now-7100000,time:getTime(now-7100000),reactions:{},status:'read',commentsCount:0}];
 await dbBulk('messages',ms);state.msgCache[AI_ID]=ms;touchLast(c,ms[1]);state.chats[AI_ID]=c;saveChat(c);}
