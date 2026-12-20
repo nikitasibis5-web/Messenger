@@ -156,6 +156,25 @@ function extractModelAnswer(result) {
 function isWorkersAIDailyQuotaError(error) {
   return /(?:4006|used up.*daily free allocation|daily free allocation.*neurons|daily.*allocation.*neurons|workers paid plan)/i.test(String(error?.message || error || ""));
 }
+async function runGroqFallback(env, messages, maxTokens) {
+  if (!env.GROQ_API_KEY) return null;
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + env.GROQ_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "openai/gpt-oss-120b",
+      messages: messages.map(item => ({ role: item.role === "assistant" ? "assistant" : "user", content: String(item.content || "").slice(0, 12000) })),
+      max_tokens: maxTokens,
+      temperature: 0.35,
+      top_p: 0.9
+    })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("Резервный Groq API: " + String(payload?.error?.message || response.statusText || response.status).slice(0, 220));
+  const answer = String(payload?.choices?.[0]?.message?.content || "").trim();
+  if (!answer) throw new Error("Резервная модель Groq вернула пустой ответ.");
+  return { answer, model: "openai/gpt-oss-120b", fallback: true, provider: "Groq", usage: payload?.usage || null };
+}
 async function runGeminiFallback(env, messages, maxTokens) {
   if (!env.GEMINI_API_KEY) return null;
   const system = messages.find(item => item.role === "system")?.content || "";
@@ -177,6 +196,20 @@ async function runGeminiFallback(env, messages, maxTokens) {
   const answer = (payload?.candidates?.[0]?.content?.parts || []).map(part => part?.text || "").join("").trim();
   if (!answer) throw new Error("Резервная модель Gemini вернула пустой ответ.");
   return { answer, model: "gemini-2.5-flash", fallback: true, provider: "Google Gemini", usage: payload?.usageMetadata || null };
+}
+async function runExternalFallback(env, messages, maxTokens) {
+  const failures = [];
+  for (const [name, run] of [["Groq", runGroqFallback], ["Gemini", runGeminiFallback]]) {
+    try {
+      const result = await run(env, messages, maxTokens);
+      if (result) return result;
+    } catch (error) {
+      failures.push(name + ": " + String(error?.message || error).slice(0, 170));
+      console.error(name + " fallback failed", String(error?.message || error).slice(0, 220));
+    }
+  }
+  if (failures.length) throw new Error(failures.join(" | "));
+  return null;
 }
 async function runModel(env, messages, maxTokens = 1200) {
   let lastError = null, quotaExceeded = false;
@@ -201,15 +234,14 @@ async function runModel(env, messages, maxTokens = 1200) {
   }
   if (quotaExceeded) {
     try {
-      const external = await runGeminiFallback(env, messages, maxTokens);
+      const external = await runExternalFallback(env, messages, maxTokens);
       if (external) return external;
     } catch (error) {
-      console.error("Gemini fallback failed", String(error?.message || error).slice(0, 220));
-      const fallbackError = new Error("Квота Cloudflare Workers AI исчерпана, а резервный Gemini не сработал: " + String(error?.message || error).slice(0, 180));
+      const fallbackError = new Error("Квота Cloudflare Workers AI исчерпана; резервные провайдеры тоже не ответили: " + String(error?.message || error).slice(0, 300));
       fallbackError.code = "AI_DAILY_QUOTA_EXCEEDED";
       throw fallbackError;
     }
-    const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Для автоматического переключения нужен секрет GEMINI_API_KEY в настройках Worker; без него доступен только сброс дневной квоты или платный Workers AI.");
+    const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Добавь секрет GROQ_API_KEY и/или GEMINI_API_KEY в настройках Worker для автоматического переключения.");
     quota.code = "AI_DAILY_QUOTA_EXCEEDED";
     throw quota;
   }
@@ -270,7 +302,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/" || url.pathname === "/health") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-      return json({ ok: true, name: "Pigeon Mail AI", status: "online", primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL, externalFallbackConfigured: !!env.GEMINI_API_KEY, memory: "Account UID scoped KV" });
+      return json({ ok: true, name: "Pigeon Mail AI", status: "online", primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL, externalFallbackConfigured: !!(env.GROQ_API_KEY || env.GEMINI_API_KEY), groqFallbackConfigured: !!env.GROQ_API_KEY, geminiFallbackConfigured: !!env.GEMINI_API_KEY, memory: "Account UID scoped KV" });
     }
     if (url.pathname === "/api/ai/status" && request.method === "GET") {
       try {
