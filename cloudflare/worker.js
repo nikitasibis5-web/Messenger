@@ -253,6 +253,61 @@ async function runDeepSeekFallback(env, messages, maxTokens) {
 async function runMistralFallback(env, messages, maxTokens) {
   return runOpenAICompatibleFallback({ env, key: env.MISTRAL_API_KEY, endpoint: "https://api.mistral.ai/openai/v1/chat/completions", model: "mistral-small-latest", provider: "Mistral Small", maxTokens, messages });
 }
+async function runAIHordeAnonymousFallback(messages, maxTokens) {
+  const base = "https://oai.aihorde.net";
+  const modelResponse = await fetch(base + "/v1/models", {
+    headers: { "Accept": "application/json" },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!modelResponse.ok) throw new Error("AI Horde: не удалось получить список доступных моделей (" + modelResponse.status + ").");
+  const modelPayload = await modelResponse.json().catch(() => ({}));
+  const available = (Array.isArray(modelPayload?.data) ? modelPayload.data : [])
+    .filter(item => item?.id && Number(item?.x_horde?.workers || 0) > 0 &&
+      String(item?.architecture?.modality || "").startsWith("text") &&
+      Number(item?.top_provider?.max_completion_tokens || 0) >= 256);
+  if (!available.length) throw new Error("AI Horde: сейчас нет доступных текстовых моделей с работающими исполнителями.");
+  available.sort((a, b) => {
+    const aWorkers = Math.max(1, Number(a?.x_horde?.workers || 1));
+    const bWorkers = Math.max(1, Number(b?.x_horde?.workers || 1));
+    const aQueue = Number(a?.x_horde?.queued || 0) / aWorkers;
+    const bQueue = Number(b?.x_horde?.queued || 0) / bWorkers;
+    const aContext = Number(a?.context_length || 0);
+    const bContext = Number(b?.context_length || 0);
+    return (aQueue - bQueue) || (bContext - aContext) || (bWorkers - aWorkers);
+  });
+  const chosen = available[0];
+  const response = await fetch(base + "/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer 0000000000",
+      "Content-Type": "application/json",
+      "Accept": "application/json"
+    },
+    body: JSON.stringify({
+      model: chosen.id,
+      messages: messages.map(item => ({
+        role: item.role === "assistant" ? "assistant" : item.role === "system" ? "system" : "user",
+        content: String(item.content || "").slice(0, 10000)
+      })),
+      max_tokens: Math.min(Math.max(128, maxTokens), Number(chosen?.top_provider?.max_completion_tokens || 512), 700),
+      temperature: 0.35,
+      stream: false
+    }),
+    signal: AbortSignal.timeout(90000)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("AI Horde: " + String(result?.error?.message || result?.message || response.statusText || response.status).slice(0, 220));
+  const raw = result?.choices?.[0]?.message?.content;
+  const answer = (Array.isArray(raw) ? raw.map(part => typeof part === "string" ? part : String(part?.text || "")).join("") : String(raw || "")).trim();
+  if (!answer) throw new Error("AI Horde вернул пустой ответ.");
+  return {
+    answer,
+    model: chosen.id,
+    fallback: true,
+    provider: "AI Horde (anonymous volunteer workers)",
+    usage: result?.usage || null
+  };
+}
 async function runNovitaFallback(env, messages, maxTokens) {
   return runOpenAICompatibleFallback({ env, key: env.NOVITA_API_KEY, endpoint: "https://api.novita.ai/openai/v1/chat/completions", model: "deepseek/deepseek-v4.1-flash-1214", provider: "Novita DeepSeek V4.1 Flash", maxTokens, messages });
 }
@@ -282,7 +337,7 @@ async function runAITunnelFallback(env, messages, maxTokens) {
 }
 async function runExternalFallback(env, messages, maxTokens) {
   const failures = [];
-  for (const [name, run] of [["Amvera Llama 70B", runAmveraFallback], ["AITUNNEL Llama 3.3 70B", runAITunnelFallback], ["Novita DeepSeek V4.1 Flash", runNovitaFallback], ["SiliconFlow DeepSeek V4 Flash", runSiliconFlowFallback], ["Cerebras Qwen 3.8 27B", runCerebrasFallback], ["SambaNova GLM-5.3", runSambaNovaFallback], ["NVIDIA NIM Llama 3.3 70B", runNvidiaFallback], ["Fireworks GLM-5.3 Flash", runFireworksFallback], ["Together Qwen 3.5 9B", runTogetherFallback], ["Hyperbolic GLM-5.3 Flash", runHyperbolicFallback], ["OpenRouter Llama 3.3 70B", runOpenRouterFallback], ["DeepSeek V4.1 Flash", runDeepSeekFallback], ["Mistral Small", runMistralFallback], ["Groq", runGroqFallback], ["Gemini", runGeminiFallback]]) {
+  for (const [name, run] of [["Amvera Llama 70B", runAmveraFallback], ["AITUNNEL Llama 3.3 70B", runAITunnelFallback], ["Novita DeepSeek V4.1 Flash", runNovitaFallback], ["SiliconFlow DeepSeek V4 Flash", runSiliconFlowFallback], ["Cerebras Qwen 3.8 27B", runCerebrasFallback], ["SambaNova GLM-5.3", runSambaNovaFallback], ["NVIDIA NIM Llama 3.3 70B", runNvidiaFallback], ["Fireworks GLM-5.3 Flash", runFireworksFallback], ["Together Qwen 3.5 9B", runTogetherFallback], ["Hyperbolic GLM-5.3 Flash", runHyperbolicFallback], ["OpenRouter Llama 3.3 70B", runOpenRouterFallback], ["DeepSeek V4.1 Flash", runDeepSeekFallback], ["Mistral Small", runMistralFallback], ["Groq", runGroqFallback], ["Gemini", runGeminiFallback], ["AI Horde anonymous", (env, msgs, limit) => runAIHordeAnonymousFallback(msgs, limit)]]) {
     try {
       const result = await run(env, messages, maxTokens);
       if (result) return result;
@@ -324,7 +379,7 @@ async function runModel(env, messages, maxTokens = 1200) {
     throw fallbackError;
   }
   if (quotaExceeded) {
-    const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Добавь API-ключ хотя бы одного резервного провайдера: AMVERA_API_TOKEN, AITUNNEL_API_KEY, NOVITA_API_KEY, SILICONFLOW_API_KEY, CEREBRAS_API_KEY, SAMBANOVA_API_KEY, NVIDIA_API_KEY, FIREWORKS_API_KEY, TOGETHER_API_KEY, HYPERBOLIC_API_KEY, OPENROUTER_API_KEY, DEEPSEEK_API_KEY, MISTRAL_API_KEY, GROQ_API_KEY или GEMINI_API_KEY.");
+    const quota = new Error("Дневная бесплатная квота Cloudflare Workers AI исчерпана (код 4006). Добавь API-ключ хотя бы одного резервного провайдера: AMVERA_API_TOKEN, AITUNNEL_API_KEY, NOVITA_API_KEY, SILICONFLOW_API_KEY, CEREBRAS_API_KEY, SAMBANOVA_API_KEY, NVIDIA_API_KEY, FIREWORKS_API_KEY, TOGETHER_API_KEY, HYPERBOLIC_API_KEY, OPENROUTER_API_KEY, DEEPSEEK_API_KEY, MISTRAL_API_KEY, GROQ_API_KEY или GEMINI_API_KEY. Без ключа также доступен резерв AI Horde, но очередь зависит от добровольных исполнителей.");
     quota.code = "AI_DAILY_QUOTA_EXCEEDED";
     throw quota;
   }
