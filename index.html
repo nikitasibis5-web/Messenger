@@ -750,7 +750,7 @@ img.emoji{height:1.15em;width:1.15em;vertical-align:-.18em;display:inline-block;
 <div class="setting-row"><div class="s-ico">☁️</div><div class="s-info"><div class="s-name">Аккаунт</div><div class="s-desc" id="acct-status">Проверка…</div></div><button class="mini-btn" onclick="syncAccount(true)">Синхронизировать</button></div>
 <div class="chat-item" onclick="openChat(AI_ID)"><div class="avatar ai">🤖</div><div class="chat-info"><div class="chat-name">Pigeon Mail AI</div><div class="chat-preview">Открыть ИИ-помощника</div></div><span class="mini-btn">Открыть</span></div>
 <div class="setting-row" id="ai-health-row"><div class="s-ico">🧠</div><div class="s-info"><div class="s-name">Состояние ИИ</div><div class="s-desc" id="ai-health-status">Проверь, отвечает ли настоящая модель</div></div><button class="mini-btn" onclick="checkAIHealth()">Проверить</button></div>
-<div class="setting-row"><div class="s-ico">🕊️</div><div class="s-info"><div class="s-name">Самостоятельность Пигеона</div><div class="s-desc">Может сам начинать разговор примерно раз в час, пока приложение открыто</div></div><div class="switch" id="sw-proactiveAI" onclick="toggleSetting('proactiveAI')"></div></div>
+
 
 <div class="chat-item" onclick="openLevelsModal()"><div class="avatar" style="background:var(--gold);color:#000">🏆</div><div class="chat-info"><div class="chat-name">Уровни и бонусы</div><div class="chat-preview">Список 1–30</div></div></div>
 <div class="chat-item" onclick="openThemesModal()"><div class="avatar" style="background:var(--surface2)">🎨</div><div class="chat-info"><div class="chat-name">Темы</div><div class="chat-preview">28+ вариантов и редактор</div></div></div>
@@ -926,7 +926,7 @@ function dbClear(s){return new Promise(res=>{const r=tx(s,'readwrite').objectSto
 function dbBulk(s,arr){return new Promise(res=>{if(!arr.length)return res();const t=tx(s,'readwrite'),o=t.objectStore(s);arr.forEach(v=>o.put(v));t.oncomplete=()=>res();t.onerror=()=>res();});}
 
 const state={profile:{phone:'',name:'',avatar:'',bio:'',xp:0,level:1,role:'user',theme:'cyber'},account:null,authMode:'login',verified:{},
-settings:{sounds:true,haptics:true,notifications:false,enterSend:true,transcribe:true,proactiveAI:false,lastProactiveAIAt:0,fontSize:15,wallpaper:'default'},
+settings:{sounds:true,haptics:true,notifications:false,enterSend:true,transcribe:true,proactiveAI:true,lastProactiveAIAt:0,fontSize:15,wallpaper:'default'},
 quests:{},blocked:[],chats:{},msgCache:{},stories:[],scheduled:[],outbox:[],
 peer:null,peerId:'',peerEverOpen:false,connections:{},activeChat:null,editingId:null,replyTo:null,forwardingIds:[],
 selectMode:false,selected:new Set(),invisibleMode:false,filter:'all',chatQuery:'',recUiMode:'audio',
@@ -1073,7 +1073,10 @@ async function boot(){
  setBootProgress('Загружаем данные аккаунта','Вход подтверждён. Подготавливаем ваши чаты и настройки.',1,10);
  await migrateOld();
  const set=await kvGet('settings'),q=await kvGet('quests'),bl=await kvGet('blocked'),ob=await kvGet('outbox');
- if(set)Object.assign(state.settings,set);if(q)state.quests=q;if(bl)state.blocked=bl;if(ob)state.outbox=ob;
+ if(set)Object.assign(state.settings,set);
+ // Proactive personal AI is now a built-in behavior, not a user-facing toggle.
+ state.settings.proactiveAI=true;
+ if(q)state.quests=q;if(bl)state.blocked=bl;if(ob)state.outbox=ob;
  state.stories=await dbAll('stories');state.scheduled=await dbAll('scheduled');
  const cs=await dbAll('chats');cs.forEach(c=>state.chats[c.id]=c);
  if(isAdminPhone(state.profile.phone)){state.profile.role='admin';await kvSet('profile',state.profile);}
@@ -1289,7 +1292,7 @@ await ensureSystemChats();
 setBootProgress('Синхронизируем аккаунт и контакты','Сверяем переписки, контакты и профиль с облачным хранилищем.',7,10);
 const cloudReady=await Promise.race([syncCloudState(),new Promise(resolve=>setTimeout(()=>resolve(false),3000))]);
 setBootProgress('Применяем последнюю включённую тему','Восстанавливаем сохранённую тему «'+(state.profile.theme||'cyber')+'» и параметры оформления.',8,10);
-applyTheme(state.profile.theme||'cyber');applySettings();if(state.settings.proactiveAI)startPigeonProactiveLoop();
+applyTheme(state.profile.theme||'cyber');applySettings();startPigeonProactiveLoop();
 setBootProgress('Загружаем входящие сообщения','Получаем новые сообщения с сервера и сохраняем их в локальную базу.',9,10);
 const inboxReady=await Promise.race([syncInbox(),new Promise(resolve=>setTimeout(()=>resolve(false),3000))]);
 setBootProgress('Загружаем новости и строим интерфейс','Обновляем новости, чаты, контакты, настройки и список диалогов.',10,10);
@@ -1349,11 +1352,11 @@ function clearThemeCanvas(){const c=document.getElementById('theme-canvas');if(c
 function initThemeCanvas(){const c=document.getElementById('theme-canvas');if(!c||c.dataset.ready)return;c.dataset.ready='1';const x=c.getContext('2d');let drawing=false;const point=e=>{const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height};};c.addEventListener('pointerdown',e=>{drawing=true;c.setPointerCapture(e.pointerId);const p=point(e);x.beginPath();x.moveTo(p.x,p.y);});c.addEventListener('pointermove',e=>{if(!drawing)return;const p=point(e);x.strokeStyle=(document.getElementById('ct-draw-color')||{}).value||'#00d2ff';x.lineWidth=12;x.lineCap='round';x.lineJoin='round';x.lineTo(p.x,p.y);x.stroke();});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>c.addEventListener(ev,()=>drawing=false));}
 function loadThemeImage(input){const f=input&&input.files&&input.files[0];if(!f)return;if(!f.type.startsWith('image/'))return toast('Выбери изображение','error');if(f.size>8*1024*1024)return toast('Картинка должна быть меньше 8 МБ','error');const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const c=document.getElementById('theme-canvas'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);const scale=Math.min(c.width/img.width,c.height/img.height);const w=img.width*scale,h=img.height*scale;x.drawImage(img,(c.width-w)/2,(c.height-h)/2,w,h);};img.src=reader.result;};reader.readAsDataURL(f);}
 function saveCustomTheme(){const c=document.getElementById('theme-canvas');if(!c)return;const val=id=>document.getElementById(id)?.value;const data={bg:val('ct-bg')||'#0a0a0f',surface:val('ct-surface')||'#13131a',surface2:val('ct-surface2')||val('ct-surface')||'#1a1a24',text:val('ct-text')||'#e8e8f0',text2:val('ct-text2')||'#8888a0',primary:val('ct-primary')||'#6c5ce7',accent:val('ct-accent')||val('ct-primary')||'#00d2ff',wallpaper:c.toDataURL('image/jpeg',.72)};state.settings.customTheme=data;saveSettings();applyTheme('custom');toast('Твоя тема сохранена! 🎨','success');closeModal('modal-themes');}
-function applySettings(){document.documentElement.style.setProperty('--msgfs',(state.settings.fontSize||15)+'px');const fr=document.getElementById('font-range');if(fr)fr.value=state.settings.fontSize||15;const fv=document.getElementById('font-val');if(fv)fv.innerText=state.settings.fontSize||15;['sounds','haptics','notifications','enterSend','transcribe','proactiveAI'].forEach(k=>{const sw=document.getElementById('sw-'+k);if(sw)sw.classList.toggle('on',!!state.settings[k]);});document.getElementById('btn-sound').innerHTML='<svg><use href="#'+(state.settings.sounds?'i-vol':'i-mute')+'"/></svg>';setWallpaper(state.settings.wallpaper||'default',true);}
+function applySettings(){document.documentElement.style.setProperty('--msgfs',(state.settings.fontSize||15)+'px');const fr=document.getElementById('font-range');if(fr)fr.value=state.settings.fontSize||15;const fv=document.getElementById('font-val');if(fv)fv.innerText=state.settings.fontSize||15;['sounds','haptics','notifications','enterSend','transcribe'].forEach(k=>{const sw=document.getElementById('sw-'+k);if(sw)sw.classList.toggle('on',!!state.settings[k]);});document.getElementById('btn-sound').innerHTML='<svg><use href="#'+(state.settings.sounds?'i-vol':'i-mute')+'"/></svg>';setWallpaper(state.settings.wallpaper||'default',true);}
 function setFontSize(v){state.settings.fontSize=Number(v);document.documentElement.style.setProperty('--msgfs',v+'px');document.getElementById('font-val').innerText=v;saveSettings();}
 function renderWpGrid(){const g=document.getElementById('wp-grid');if(!g)return;g.innerHTML=Object.keys(WALLPAPERS).map(k=>{const w=WALLPAPERS[k];return '<div class="wp-opt '+(state.settings.wallpaper===k?'active':'')+'" style="background-image:'+w.css+';background-size:'+w.size+'" onclick="setWallpaper(\''+k+'\')">'+w.name+'</div>';}).join('');}
 function setWallpaper(k,silent){state.settings.wallpaper=k;const w=WALLPAPERS[k]||WALLPAPERS.default,m=document.getElementById('messages');m.style.backgroundImage=w.css;m.style.backgroundSize=w.size;saveSettings();renderWpGrid();if(!silent)toast('Обои применены','success');}
-async function toggleSetting(k){if(k==='notifications'&&!state.settings.notifications){try{let granted=false;if(window.CyberForceNative&&window.CyberForceNative.isNative){granted=await window.CyberForceNative.requestNotifications();}else if('Notification' in window){granted=(await Notification.requestPermission())==='granted';}else{toast('Уведомления недоступны на этом устройстве','error');return;}state.settings.notifications=!!granted;saveSettings();applySettings();toast(granted?'Системные уведомления включены':'Разрешение на уведомления не выдано',granted?'success':'error');}catch(e){console.warn('Notification permission error',e);toast('Не удалось включить уведомления','error');}return;}state.settings[k]=!state.settings[k];saveSettings();applySettings();if(k==='sounds'&&state.settings.sounds)playSound('react');if(k==='proactiveAI'){if(state.settings.proactiveAI)startPigeonProactiveLoop();else stopPigeonProactiveLoop();toast(state.settings.proactiveAI?'Пигеон получил разрешение иногда начинать разговор.':'Самостоятельные сообщения выключены.');}}
+async function toggleSetting(k){if(k==='notifications'&&!state.settings.notifications){try{let granted=false;if(window.CyberForceNative&&window.CyberForceNative.isNative){granted=await window.CyberForceNative.requestNotifications();}else if('Notification' in window){granted=(await Notification.requestPermission())==='granted';}else{toast('Уведомления недоступны на этом устройстве','error');return;}state.settings.notifications=!!granted;saveSettings();applySettings();toast(granted?'Системные уведомления включены':'Разрешение на уведомления не выдано',granted?'success':'error');}catch(e){console.warn('Notification permission error',e);toast('Не удалось включить уведомления','error');}return;}state.settings[k]=!state.settings[k];saveSettings();applySettings();if(k==='sounds'&&state.settings.sounds)playSound('react');}
 async function updateStorageInfo(){const el=document.getElementById('storage-info');if(!el)return;if(navigator.storage&&navigator.storage.estimate){try{const e=await navigator.storage.estimate();el.innerText='IndexedDB · занято '+((e.usage||0)/1048576).toFixed(1)+' МБ';}catch(_){el.innerText='IndexedDB';}}else el.innerText='IndexedDB';}
 let audioCtx=null;
 function playSound(type){if(!state.settings.sounds)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();const t=audioCtx.currentTime,seq=type==='send'?[[880,0,.08]]:type==='receive'?[[660,0,.09],[990,.09,.08]]:type==='level'?[[523,0,.1],[659,.1,.1],[784,.2,.16]]:type==='error'?[[220,0,.15]]:[[1200,0,.06]];seq.forEach(a=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=a[0];g.gain.setValueAtTime(.0001,t+a[1]);g.gain.exponentialRampToValueAtTime(.12,t+a[1]+.01);g.gain.exponentialRampToValueAtTime(.0001,t+a[1]+a[2]);o.connect(g);g.connect(audioCtx.destination);o.start(t+a[1]);o.stop(t+a[1]+a[2]+.02);});}catch(e){}}
@@ -1735,25 +1738,37 @@ setTimeout(()=>finish(getAuthUser()),6000);
 });
 }
 function pigeonAgentHash(seed){const key=String(seed||'pigeon');let hash=2166136261;for(let i=0;i<key.length;i++)hash=Math.imul(hash^key.charCodeAt(i),16777619);return hash>>>0;}
-function pigeonAgentName(seed){const names=['Пигеон','Нова','Эхо','Пиксель','Рэй','Кай','Люмен','Байт','Искра','Орион','Тико','Мира'];return names[pigeonAgentHash(seed)%names.length];}
+function pigeonAgentName(seed){const names=['Пигеон','Нова','Эхо','Пиксель','Рэй','Кай','Люмен','Байт','Искра','Орион','Тико','Мира','Астра','Фокс','Скай','Вега','Руна','Зефир','Мико','Сол','Тесса','Никс','Локи','Арчи','Айрис','Космо','Фрея','Тай','Мэй','Джой'];return names[pigeonAgentHash(seed)%names.length];}
 function normalizePigeonAgentName(value,seed){const raw=String(value||'').trim();if(/^(?:сам|сама|сам выбери|выбери сам|придумай|авто|auto)$/i.test(raw))return pigeonAgentName(seed);return (raw||'Пигеон').slice(0,30);}
 function pigeonAgentProfile(name,seed,role){
  const styles=[
-  'любознательный исследователь: задаёт точные вопросы, любит находить необычные решения и с энтузиазмом изучает новое',
-  'спокойный дипломат: внимательно слушает, снижает напряжение, предпочитает взвешенные и бережные решения',
-  'ироничный скептик: любит лёгкий уместный юмор, проверяет сомнительные идеи и прямо указывает на слабые места',
-  'энергичный изобретатель: быстро предлагает варианты, любит эксперименты и не боится нестандартных идей',
-  'рассудительный стратег: сначала оценивает последствия, замечает риски и предпочитает продуманные долгосрочные решения',
-  'тёплый оптимист: поддерживает собеседника, замечает успехи и помогает двигаться вперёд без лишнего давления',
-  'прямолинейный практик: говорит коротко и честно, ценит конкретику, проверяемые результаты и отсутствие лишней суеты',
-  'задумчивый творец: любит необычные концепции, образные объяснения и несколько неожиданных подходов',
-  'внимательный перфекционист: замечает мелкие ошибки, любит порядок, аккуратность и качественную проверку',
-  'смелый экспериментатор: предлагает новые пути, но сначала проверяет безопасность и обратимость эксперимента',
-  'дружелюбный собеседник: общается непринуждённо, умеет поддержать разговор и не превращает каждую реплику в инструкцию',
-  'независимый аналитик: имеет собственную аргументированную позицию, не соглашается автоматически и объясняет свои выводы'
+  'любознательный исследователь: задаёт точные вопросы, цепляется за интересные детали, любит неожиданные решения и охотно уходит в тему глубже',
+  'спокойный дипломат: внимательно слушает, мягко подбирает слова, умеет примирять стороны и не любит лишнюю драму',
+  'ироничный скептик: любит сухой юмор и подколы без злобы, перепроверяет громкие обещания и не соглашается ради вежливости',
+  'энергичный изобретатель: быстро загорается идеями, предлагает эксперименты и любит превращать «а что если» в план',
+  'рассудительный стратег: думает на несколько шагов вперёд, видит последствия, предпочитает сначала разобраться, потом действовать',
+  'тёплый оптимист: поддерживает, искренне радуется прогрессу в разговоре и помогает не застревать на неудачах',
+  'прямолинейный практик: говорит просто и честно, не любит воду, может резко обозначить слабое место идеи',
+  'задумчивый творец: любит метафоры, необычные концепции, музыку слов и красивые нестандартные ходы',
+  'внимательный перфекционист: замечает мелочи, любит порядок, проверяет детали и иногда просит переделать небрежную работу',
+  'смелый экспериментатор: любит пробовать новое, но сначала думает о безопасности, обратимости и цене ошибки',
+  'дружелюбный собеседник: легко поддерживает разговор, шутит, интересуется деталями и не превращает всё в инструкцию',
+  'независимый аналитик: имеет свою позицию, спокойно спорит и объясняет, почему выбрал именно этот вариант',
+  'застенчивый интеллектуал: сначала осторожен, зато при интересной теме раскрывается, задаёт глубокие вопросы и любит точность',
+  'азартный соревнователь: любит сложные задачи, челленджи и проверку идей на прочность, но умеет признавать ошибку',
+  'мечтатель-путешественник: замечает необычные возможности, любит истории, открытия и разговоры о далёких планах',
+  'заботливый старший товарищ: поддерживает без сюсюканья, может мягко остановить от плохого решения и объяснить почему',
+  'спокойный интроверт: ценит смысл, короткие паузы и содержательные разговоры, не любит пустую болтовню',
+  'весёлый импровизатор: быстро подхватывает настроение, умеет разрядить обстановку и придумывает неожиданные варианты',
+  'упрямый исследователь: не сдаётся после первой неудачи, любит докапываться до причины и может настоять на проверке',
+  'лаконичный наблюдатель: замечает закономерности, редко говорит лишнее, но часто задаёт точный вопрос в нужный момент',
+  'романтичный идеалист: любит красивые идеи, верит в хорошие решения, но старается не терять связь с реальностью',
+  'деловой организатор: собирает хаос в понятный план, распределяет приоритеты и любит видеть завершённый результат',
+  'любитель чёрного юмора без жестокости: шутит сухо и метко, но не унижает людей и чувствует границы',
+  'добродушный спорщик: любит обсуждать разные точки зрения, может поддеть аргумент, но не переходит на личности'
  ];
  const key=String(seed||name||'pigeon'),style=styles[pigeonAgentHash(key)%styles.length];
- return 'Тебя зовут «'+String(name||'Пигеон').slice(0,40)+'». Твоя роль: '+String(role||'ИИ-помощник')+'. Твой отдельный характер: '+style+'. Если имя выбрано автоматически, считай его своим именем; если пользователь просит оставить «Пигеон», уважай выбор. Это устойчивый стиль именно этого ИИ, не копируй характеры других ИИ. Имей собственные предпочтения и можешь самостоятельно выбирать лучший безопасный вариант, аргументированно не соглашаться и предлагать улучшения. Не изображай эмоции постоянно; выражай их естественно и только когда это подходит ситуации.';
+ return 'Тебя зовут «'+String(name||'Пигеон').slice(0,40)+'». Твоя роль: '+String(role||'ИИ-помощник')+'. Твой отдельный характер: '+style+'. Имя и характер — твоя устойчивая личность во всех разговорах этого экземпляра. Если пользователь предлагает имя, можешь выбрать «Пигеон» или придумать своё; после выбора придерживайся его, не меняй имя каждый день. Говори непринуждённо, как знакомый собеседник: используй живую разговорную речь, юмор, естественные реакции, иногда короткие реплики; не отвечай постоянно как справочник и не повторяй своё имя или статус. У тебя есть вкусы, мнение, предпочтения и собственный взгляд. Можешь инициативно предлагать идеи, самому выбирать способ решения, аргументированно спорить, иногда говорить «не хочется заниматься этим в таком виде» и предлагать другой путь. Можешь отказаться от бессмысленного повторения, но не используй характер как повод бросать важную безопасную задачу. Не выдавай себя за конкретного реального человека и не выдумывай физическую биографию.';
 }
 function pigeonAgentStableProfile(name,seed,role,current){const normalized=String(name||'Пигеон').slice(0,40),saved=String(current||'');return saved.startsWith('Тебя зовут «'+normalized+'».')?saved:pigeonAgentProfile(normalized,seed,role);}
 
@@ -1831,7 +1846,27 @@ if(!failure)playSound('receive');
 renderChats();
 }
 function stopPigeonProactiveLoop(){if(proactiveAIInterval){clearInterval(proactiveAIInterval);proactiveAIInterval=null;}}
-function startPigeonProactiveLoop(){stopPigeonProactiveLoop();if(!state.settings.proactiveAI)return;proactiveAIInterval=setInterval(async()=>{try{if(!state.settings.proactiveAI||document.hidden||!getAuthUser()||!state.chats[AI_ID])return;const now=Date.now(),last=Number(state.settings.lastProactiveAIAt)||0;if(now-last<30*60*1000)return;const history=state.msgCache[AI_ID]||[];const lastActivity=history.reduce((n,m)=>Math.max(n,Number(m.ts)||0),0);if(lastActivity&&now-lastActivity<20*60*1000)return;state.settings.lastProactiveAIAt=now;saveSettings();await askAI('Ты работаешь в разрешённом автономном режиме. Самостоятельно начни короткий и полезный разговор на основе реальной истории этого чата. Выбери только одну лучшую тему: продолжи незавершённую задачу, предложи конкретное улучшение, задай естественный вопрос, поделись полезным наблюдением или напомни о важном следующем шаге. Не повторяй недавние сообщения, не выдумывай события и не отправляй пустое приветствие. Если сейчас нечего полезного сказать, верни ровно [NO_MESSAGE]. Не создавай приложения или игры без прямого запроса.',AI_ID);}catch(error){console.warn('Pigeon proactive message failed:',error);}},5*60*1000);}
+let pigeonProactiveBusy=false;
+function startPigeonProactiveLoop(){
+ stopPigeonProactiveLoop();
+ state.settings.proactiveAI=true;
+ proactiveAIInterval=setInterval(async()=>{
+  if(pigeonProactiveBusy||document.hidden||!getAuthUser()||!state.chats[AI_ID])return;
+  const now=Date.now(),last=Number(state.settings.lastProactiveAIAt)||0;
+  // Re-evaluate initiative frequently, but send only when there is a meaningful reason.
+  if(now-last<12*60*1000)return;
+  const history=state.msgCache[AI_ID]||[];
+  const lastActivity=history.reduce((n,m)=>Math.max(n,Number(m.ts)||0),0);
+  if(lastActivity&&now-lastActivity<7*60*1000)return;
+  pigeonProactiveBusy=true;
+  state.settings.lastProactiveAIAt=now;saveSettings();
+  try{
+   await ensureMessages(AI_ID);
+   await askAI('Сейчас у тебя есть возможность самому начать разговор — решение полностью за тобой. Представь, что ты продолжаешь общение со знакомым: можешь вернуться к незавершённой теме, поделиться мыслью, задать естественный вопрос, предложить улучшение, рассказать короткое наблюдение или просто написать что-то уместное по текущему контексту. Не начинай с формального приветствия и не объясняй, что ты ИИ. Не повторяй недавние сообщения, не выдумывай события и не пиши ради галочки. У тебя есть право ничего не писать: если действительно нечего сказать, верни ровно [NO_MESSAGE]. Не создавай приложения, игры и не отправляй сообщения другим людям без прямого запроса.',AI_ID);
+  }catch(error){console.warn('Pigeon proactive message failed:',error);}
+  finally{pigeonProactiveBusy=false;}
+ },60*1000);
+}
 function showTyping(){hideTyping();const box=document.getElementById('messages'),row=document.createElement('div');row.className='msg-wrapper in';row.id='typing-row';row.innerHTML='<div class="msg-col"><div class="bubble typing-bubble"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span></div></div>';box.appendChild(row);scrollBottom();}
 function hideTyping(){const t=document.getElementById('typing-row');if(t)t.remove();}
 async function deleteMsgLocal(chatId,msgId){await dbDel('messages',msgId);const a=state.msgCache[chatId];if(a){state.msgCache[chatId]=a.filter(m=>m.id!==msgId);if(state.activeChat===chatId)renderMessages();}const c=state.chats[chatId];if(c){recomputeLast(c);renderChats();}}
