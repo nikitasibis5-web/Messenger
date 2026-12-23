@@ -593,6 +593,49 @@ export default {
       try { return await appsRoute(request, env, url); }
       catch (error) { console.error("Mini Apps API:", String(error?.message||error).slice(0,180)); const status=authStatus(error); return json({ok:false,error:error.message||"Ошибка Mini Apps API"},status===401?401:503); }
     }
+    if (url.pathname === "/api/ai/image" && request.method === "POST") {
+      try {
+        const uid = await verifyFirebaseToken(request, env);
+        const length = Number(request.headers.get("Content-Length") || 0);
+        if (length > 12000) return json({ error: "Запрос слишком большой." }, 413);
+        let body;
+        try { body = await request.json(); } catch { return json({ error: "Некорректный запрос генерации." }, 400); }
+        const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 1400) : "";
+        if (prompt.length < 3) return json({ error: "Опиши, что нужно нарисовать." }, 400);
+        const rateKey = "image-rate:" + uid;
+        const now = Date.now();
+        const previous = await env.MEMORY.get(rateKey, "json") || [];
+        const recent = (Array.isArray(previous) ? previous : []).filter(ts => Number(ts) > now - 60000);
+        if (recent.length >= 3) return json({ error: "Слишком много генераций подряд. Подожди минуту." }, 429);
+        recent.push(now);
+        await env.MEMORY.put(rateKey, JSON.stringify(recent));
+        const width = Math.max(512, Math.min(1280, Math.round(Number(body.width) || 1024)));
+        const height = Math.max(512, Math.min(1280, Math.round(Number(body.height) || 1024)));
+        let generated = null, model = "";
+        const models = ["@cf/black-forest-labs/flux-2-klein-4b", "@cf/black-forest-labs/flux-1-schnell"];
+        let lastError = null;
+        for (const candidate of models) {
+          try {
+            const options = candidate.endsWith("flux-1-schnell") ? { prompt, steps: 4 } : { prompt, width, height };
+            const result = await env.AI.run(candidate, options);
+            const image = typeof result === "string" ? result : result?.image || result?.result?.image;
+            if (typeof image === "string" && image.length > 1000) { generated = image; model = candidate; break; }
+            throw new Error("Модель вернула пустое изображение.");
+          } catch (error) {
+            lastError = error;
+            console.error("Pigeon image model failed", candidate, String(error?.message || error).slice(0, 180));
+          }
+        }
+        if (!generated) {
+          const message = String(lastError?.message || "Image models are unavailable").slice(0, 300);
+          return json({ ok: false, error: "Генерация изображений сейчас недоступна.", details: message }, 503);
+        }
+        return json({ ok: true, image: generated, model, createdAt: Date.now() });
+      } catch (error) {
+        const status = authStatus(error);
+        return json({ ok: false, error: error.message || "Не удалось создать изображение." }, status === 401 ? 401 : 503);
+      }
+    }
     if (url.pathname !== "/api/ai/chat" || request.method !== "POST") return json({ error: "Not found" }, 404);
     try {
       const length = Number(request.headers.get("Content-Length") || 0);
