@@ -928,7 +928,7 @@ function dbBulk(s,arr){return new Promise(res=>{if(!arr.length)return res();cons
 const state={profile:{phone:'',name:'',avatar:'',bio:'',xp:0,level:1,role:'user',theme:'cyber'},account:null,authMode:'login',verified:{},
 settings:{sounds:true,haptics:true,notifications:false,enterSend:true,transcribe:true,proactiveAI:true,lastProactiveAIAt:0,fontSize:15,wallpaper:'default'},
 quests:{},blocked:[],chats:{},msgCache:{},stories:[],scheduled:[],outbox:[],
-peer:null,peerId:'',peerEverOpen:false,connections:{},activeChat:null,editingId:null,replyTo:null,forwardingIds:[],
+peer:null,peerId:'',peerEverOpen:false,connections:{},activeChat:null,hiddenChatAccess:false,hiddenChatAccessTimer:null,editingId:null,replyTo:null,forwardingIds:[],
 selectMode:false,selected:new Set(),invisibleMode:false,filter:'all',chatQuery:'',recUiMode:'audio',
 mediaRecorder:null,recMode:'audio',recChunks:[],recStart:0,recInterval:null,recCancelled:false,isRecordingVoice:false,recLocked:false,recognition:null,recTranscript:'',
 recStarting:false,micBlocked:false,lastMicToast:0,animateChats:true,animateContacts:true,
@@ -1480,14 +1480,58 @@ window.sendMiniAppCard=async function(chatId,app){
 function switchTab(i){document.querySelectorAll('.tab').forEach((t,j)=>t.classList.toggle('active',j===i));document.querySelectorAll('.tab-content').forEach((c,j)=>c.classList.toggle('active',j===i));const t=document.querySelectorAll('.tab')[i];if(t)t.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});if(i===0)renderChats(true);else if(i===1)renderContacts(true);else if(i===3)checkAdminAccess();moveInk();}
 function moveInk(){const ink=document.getElementById('tab-ink'),t=document.querySelector('.tab.active');if(!ink||!t)return;ink.style.left=t.offsetLeft+'px';ink.style.width=t.offsetWidth+'px';}
 function setFilter(f){state.filter=f;document.querySelectorAll('.filter-chip').forEach(c=>c.classList.toggle('active',c.dataset.f===f));renderChats(true);}
-function onChatSearch(){state.chatQuery=document.getElementById('chat-search').value.trim().toLowerCase();renderChats();}
+async function onChatSearch(){
+ const input=document.getElementById('chat-search'),raw=input.value.trim();
+ if(raw&&state.profile.hiddenChatCodeHash&&!state.hiddenChatAccess){
+  try{const hash=await hashHiddenChatCode(raw);if(hash===state.profile.hiddenChatCodeHash){state.hiddenChatAccess=true;clearTimeout(state.hiddenChatAccessTimer);state.hiddenChatAccessTimer=setTimeout(()=>{state.hiddenChatAccess=false;state.chatQuery='';renderChats(true);},5*60*1000);input.value='';state.chatQuery='';renderChats(true);toast('Секретные чаты открыты на 5 минут','success');return;}}catch(e){console.warn('Secret code check:',e);}
+ }
+ state.chatQuery=raw.toLowerCase();renderChats();
+}
+async function hashHiddenChatCode(code){
+ const bytes=new TextEncoder().encode('PigeonMail:hidden-chat:v1:'+String(code));
+ const digest=await crypto.subtle.digest('SHA-256',bytes);
+ return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function setChatHidden(id){
+ const c=state.chats[id];if(!c)return;
+ if(c.hiddenSecret){c.hiddenSecret=false;saveChat(c);renderChats(true);closeSheet('chat-sheet');toast('Чат возвращён в общий список','success');return;}
+ if(!state.profile.hiddenChatCodeHash){
+  const code=prompt('Придумай секретный код для скрытых чатов. Он понадобится в строке поиска.');
+  if(code===null)return;
+  if(code.trim().length<4)return toast('Код должен содержать минимум 4 символа','error');
+  const confirmCode=prompt('Повтори секретный код для проверки.');
+  if(confirmCode===null)return;
+  if(code!==confirmCode)return toast('Коды не совпали','error');
+  state.profile.hiddenChatCodeHash=await hashHiddenChatCode(code);saveProfile();
+ }
+ c.hiddenSecret=true;saveChat(c);renderChats(true);closeSheet('chat-sheet');toast('Чат скрыт. Введи секретный код в поиск, чтобы открыть скрытые чаты.','success',4500);
+}
+function showChatPreview(id){
+ const c=state.chats[id];if(!c)return;
+ const existing=document.getElementById('chat-preview-overlay');if(existing)existing.remove();
+ const arr=(state.msgCache[id]||[]).slice(-5);
+ const overlay=document.createElement('div');overlay.id='chat-preview-overlay';
+ overlay.style.cssText='position:fixed;inset:0;z-index:850;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(8px)';
+ const card=document.createElement('div');card.style.cssText='width:min(100%,420px);max-height:70vh;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:16px;box-shadow:0 20px 70px rgba(0,0,0,.45)';
+ const head=document.createElement('div');head.style.cssText='font-weight:800;font-size:1.05rem;margin-bottom:12px';head.textContent=getChatName(id)+' · Предпросмотр';
+ card.appendChild(head);
+ if(!arr.length){const empty=document.createElement('div');empty.style.cssText='color:var(--text2);padding:16px 0';empty.textContent=c.lastText||'Сообщений пока нет';card.appendChild(empty);}
+ arr.forEach(m=>{const line=document.createElement('div');line.style.cssText='padding:9px 10px;margin:6px 0;border-radius:12px;background:var(--surface2);font-size:.9rem;overflow-wrap:anywhere';const who=document.createElement('b');who.textContent=m.out?'Вы: ':((m.senderName||c.name||'Собеседник')+': ');line.appendChild(who);const body=document.createElement('span');body.textContent=m.kind==='text'?(m.text||''):m.kind==='image'?'📷 Фото':m.kind==='audio'?'🎤 Голосовое':m.kind==='video'?'📹 Видео':m.kind==='location'?'📍 Геолокация':m.kind==='poll'?'📊 Опрос':m.kind==='sticker'?'Стикер':'Вложение';line.appendChild(body);card.appendChild(line);});
+ const note=document.createElement('div');note.style.cssText='font-size:.75rem;color:var(--text2);margin:10px 0';note.textContent='Предпросмотр не открывает чат и не отправляет отметку о прочтении.';card.appendChild(note);
+ const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;margin-top:12px';
+ const open=document.createElement('button');open.className='btn-primary';open.style.flex='1';open.textContent='Открыть чат';open.onclick=()=>{overlay.remove();openChat(id);};
+ const menu=document.createElement('button');menu.className='btn-secondary';menu.textContent='Меню';menu.onclick=()=>{overlay.remove();openChatSheet(id);};
+ const close=document.createElement('button');close.className='btn-cancel';close.textContent='Закрыть';close.onclick=()=>overlay.remove();
+ actions.append(open,menu,close);card.appendChild(actions);overlay.appendChild(card);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.appendChild(overlay);
+}
+
 function markAllRead(){Object.values(state.chats).forEach(c=>{c.unread=0;saveChat(c);});renderChats();toast('Все чаты прочитаны','success');}
 function chatPreview(c){if(c.draft&&state.activeChat!==c.id)return '<span style="color:var(--danger)">Черновик:</span> '+escapeHtml(c.draft);return escapeHtml(c.lastText||'Нет сообщений');}
-function listSignature(){let s=state.filter+'|'+state.chatQuery+'|';for(const id of Object.keys(state.chats)){const c=state.chats[id];let on=c.isAI?1:0;if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){const cn=getConnection(id);on=(cn&&cn.open)?1:0;}s+=id+':'+(c.name||'')+':'+(c.unread||0)+':'+(c.lastTs||0)+':'+(c.lastText||'')+':'+(c.pinned?1:0)+':'+(c.muted?1:0)+':'+(c.archived?1:0)+':'+(c.draft?1:0)+':'+(c.avatar?1:0)+':'+on+';';}return s;}
+function listSignature(){let s=state.filter+'|'+state.chatQuery+'|';for(const id of Object.keys(state.chats)){const c=state.chats[id];let on=c.isAI?1:0;if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){const cn=getConnection(id);on=(cn&&cn.open)?1:0;}s+=id+':'+(c.name||'')+':'+(c.unread||0)+':'+(c.lastTs||0)+':'+(c.lastText||'')+':'+(c.hiddenSecret?1:0)+':'+(c.pinned?1:0)+':'+(c.muted?1:0)+':'+(c.archived?1:0)+':'+(c.draft?1:0)+':'+(c.avatar?1:0)+':'+on+';';}return s;}
 function renderChats(force){
 const list=document.getElementById('chats-list');if(!list)return;
 const sig=listSignature(),q=state.chatQuery;
-let ids=Object.keys(state.chats).filter(id=>{const c=state.chats[id];if(!c)return false;if(state.filter==='archived')return !!c.archived;if(c.archived)return false;if(state.filter==='unread')return (c.unread||0)>0;if(state.filter==='personal')return !c.isGroup&&!c.isChannel&&!c.isAI&&!c.isFav;if(state.filter==='groups')return !!c.isGroup;if(state.filter==='channels')return !!c.isChannel;return true;});
+let ids=Object.keys(state.chats).filter(id=>{const c=state.chats[id];if(!c)return false;if(c.hiddenSecret&&!state.hiddenChatAccess)return false;if(state.filter==='archived')return !!c.archived;if(c.archived)return false;if(state.filter==='unread')return (c.unread||0)>0;if(state.filter==='personal')return !c.isGroup&&!c.isChannel&&!c.isAI&&!c.isFav;if(state.filter==='groups')return !!c.isGroup;if(state.filter==='channels')return !!c.isChannel;return true;});
 if(q)ids=ids.filter(id=>(state.chats[id].name||'').toLowerCase().includes(q)||(state.chats[id].lastText||'').toLowerCase().includes(q));
 ids.sort((a,b)=>{const ca=state.chats[a],cb=state.chats[b];if(!!ca.pinned!==!!cb.pinned)return ca.pinned?-1:1;return (cb.lastTs||0)-(ca.lastTs||0);});
 const expected=ids.length||1;
@@ -1500,8 +1544,8 @@ if(!ids.length){list.innerHTML='<div class="empty-state"><div class="big">'+(sta
 else{
 ids.forEach((id,idx)=>{const c=state.chats[id];let on=!!c.isAI;if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel){const cn=getConnection(id);on=!!(cn&&cn.open);}
 let ac='avatar',at=getChatName(id).charAt(0).toUpperCase();if(c.isAI){ac+=' ai';at='AI';}if(c.isAppsCatalog){at='🧩';}if(c.isFav){ac+=' fav';at='★';}if(c.isGroup){ac+=' group';at='Г';}if(c.isChannel){ac+=' channel';at='К';}
-const div=document.createElement('div');div.className='chat-item'+(state.animateChats?' enter':'');div.dataset.chatId=String(id);if(state.animateChats)div.style.animationDelay=Math.min(idx*35,220)+'ms';div.onclick=()=>openChat(id);
-let pt=null;const sp=()=>{pt=setTimeout(()=>openChatSheet(id),500);},ep=()=>clearTimeout(pt);
+const div=document.createElement('div');div.className='chat-item'+(state.animateChats?' enter':'');div.dataset.chatId=String(id);if(state.animateChats)div.style.animationDelay=Math.min(idx*35,220)+'ms';div.onclick=()=>{if(longPressed){longPressed=false;return;}openChat(id);};
+let pt=null,longPressed=false;const sp=()=>{longPressed=false;pt=setTimeout(()=>{longPressed=true;showChatPreview(id);},500);},ep=()=>clearTimeout(pt);
 div.addEventListener('touchstart',sp,{passive:true});div.addEventListener('touchend',ep);div.addEventListener('touchmove',ep);div.addEventListener('mousedown',sp);div.addEventListener('mouseup',ep);div.addEventListener('mouseleave',ep);
 div.innerHTML='<div class="'+ac+'">'+(c.avatar?'<img src="'+c.avatar+'">':at)+(!c.isGroup&&!c.isChannel&&!c.isFav?'<div class="online-dot '+(on?'online':'')+'"></div>':'')+'</div><div class="chat-info"><div class="chat-name"><span class="name">'+(c.pinned?'<svg class="pin-ico"><use href="#i-pin"/></svg>':'')+'<span style="overflow:hidden;text-overflow:ellipsis">'+escapeHtml(getChatName(id))+verifiedBadgeHtml(id)+'</span>'+(c.muted?'🔇':'')+'</span><span class="time">'+(c.lastTime||'')+'</span></div><div class="chat-preview">'+chatPreview(c)+'</div></div>'+((c.unread||0)>0?'<div class="badge '+(c.muted?'muted':'')+'">'+c.unread+'</div>':'');
 list.appendChild(div);});
@@ -2155,6 +2199,7 @@ html+='<div class="action-item" onclick="togglePinChat(\''+id+'\')">'+(c.pinned?
 html+='<div class="action-item" onclick="toggleMuteChat(\''+id+'\')">'+(c.muted?'🔔 Включить звук':'🔇 Выключить звук')+'</div>';
 html+='<div class="action-item" onclick="archiveChat(\''+id+'\')">'+(c.archived?'📂 Вернуть из архива':'🗄 В архив')+'</div>';
 html+='<div class="action-item" onclick="markChatRead(\''+id+'\')">✅ Прочитать</div>';
+html+='<div class="action-item" onclick="setChatHidden(\''+id+'\')">'+(c.hiddenSecret?'👁 Вернуть из скрытых':'🔒 Скрыть секретным кодом')+'</div>';
 if(!c.isAI&&!c.isFav&&!c.isGroup&&!c.isChannel)html+='<div class="action-item" onclick="toggleBlockChat(\''+id+'\')">'+(state.blocked.includes(id)?'✅ Разблокировать':'🚫 Заблокировать')+'</div>';
 html+='<div class="action-item danger" onclick="deleteChat(\''+id+'\')">🗑 Удалить чат</div>';
 document.getElementById('chat-sheet-content').innerHTML=html;openSheet('chat-sheet');}
